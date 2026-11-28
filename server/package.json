@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Backend Express.js + Socket.IO + PostgreSQL (Supabase) + Auth0 + OpenAI para CodeMentor C",
+  "description": "Backend Express.js + Socket.IO + PostgreSQL (Supabase) + OpenAI para CodeMentor C",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",

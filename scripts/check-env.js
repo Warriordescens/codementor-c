@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * CodeMentor C — Diagnóstico de entorno, PostgreSQL (Supabase) y Auth0/OpenAI
+ * CodeMentor C — Diagnóstico de entorno, PostgreSQL (Supabase), sesiones y OpenAI
  * Cero dependencias externas. Compatible con Node.js 22.5+.
  *
  * SEGURIDAD: Este script NUNCA imprime valores de claves ni secretos de .env.
@@ -14,7 +14,6 @@ const path = require('node:path');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const ENV_PATH = path.join(ROOT_DIR, '.env');
-const APP_URL = 'http://localhost:5173';
 const DEFAULT_DB_URL = 'postgresql://codementor:codementor_hack_2026@localhost:5433/codementor_c';
 
 function parseNodeVersion(versionStr) {
@@ -120,20 +119,14 @@ async function main() {
     `   - ${'DATABASE_URL'.padEnd(24)} ${dbUrlSet ? '[CONFIGURADA]' : '[POR DEFECTO localhost:5433]'}`
   );
 
-  // 4. Auth0 check (without ever printing values)
-  const auth0Keys = [
-    'AUTH0_DOMAIN',
-    'AUTH0_AUDIENCE',
-    'VITE_AUTH0_DOMAIN',
-    'VITE_AUTH0_CLIENT_ID',
-  ];
-  const auth0AllSet = auth0Keys.every((k) => hasKey(present, k));
+  // 4. Cuentas y sesiones (sin imprimir valores)
+  const secretSet = hasKey(present, 'SESSION_SECRET');
+  console.log(`\n4. Cuentas y sesiones: ${secretSet ? '[LISTO]' : '[MODO DESARROLLO]'}`);
   console.log(
-    `\n4. Auth0 (Universal Login + JWT RS256): ${auth0AllSet ? '[LISTO]' : '[MODO DEMO]'}`
+    `   - ${'SESSION_SECRET'.padEnd(24)} ${secretSet ? '[CONFIGURADA]' : '[VACÍA — obligatoria con NODE_ENV=production]'}`
   );
-  for (const key of auth0Keys) {
-    const ok = hasKey(present, key);
-    console.log(`   - ${key.padEnd(24)} ${ok ? '[CONFIGURADA]' : '[VACÍA]'}`);
+  for (const key of ['ADMIN_SIGNUP_CODE', 'TEACHER_SIGNUP_CODE']) {
+    console.log(`   - ${key.padEnd(24)} ${hasKey(present, key) ? '[PERSONALIZADA]' : '[POR DEFECTO]'}`);
   }
 
   // 5. OpenAI check (without ever printing the key)
@@ -145,14 +138,7 @@ async function main() {
     `   - ${'OPENAI_API_KEY'.padEnd(24)} ${openAiReady ? '[CONFIGURADA]' : '[VACÍA]'}`
   );
 
-  // 6. Auth0 URLs reference
-  console.log('\n--------------------------------------------------------------');
-  console.log('  URLs exactas para Auth0 Dashboard (SPA Settings)');
-  console.log('--------------------------------------------------------------');
-  console.log(`  Allowed Callback URLs : ${APP_URL}`);
-  console.log(`  Allowed Logout URLs   : ${APP_URL}`);
-  console.log(`  Allowed Web Origins   : ${APP_URL}`);
-  console.log('  Post-Login Action     : scripts/auth0-post-login-action.js');
+  console.log('\n  Cuentas de demo: admin, profe, alumno1, alumno2 (contraseña demo1234)');
   console.log('==============================================================\n');
 
   if (!nodeOk) {
