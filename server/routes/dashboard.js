@@ -1,0 +1,383 @@
+import express from 'express';
+import {
+  getDb,
+  getGlobalPedagogyMode,
+  setGlobalPedagogyMode,
+  formatUserRow,
+} from '../db/database.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
+import { ERROR_LABELS, ERROR_CONCEPTS } from '../services/evaluator.js';
+import { formatAnalyticsRow } from '../services/analytics.js';
+import { formatChatLogRow } from './chat.js';
+import { emitPedagogy, emitChat } from '../websocket.js';
+
+const router = express.Router();
+const VALID_PEDAGOGY_MODES = new Set(['analogies', 'socratic', 'c_memory']);
+
+router.use(requireAuth, requireRole('teacher', 'admin'));
+
+// GET /api/dashboard/overview
+router.get('/overview', (req, res) => {
+  const db = getDb();
+  const globalPedagogyMode = getGlobalPedagogyMode(db);
+  const challenges = db.prepare('SELECT id, slug, title, order_index FROM challenges ORDER BY order_index ASC').all();
+  const challengesById = new Map(challenges.map((c) => [Number(c.id), c]));
+  const totalChallenges = challenges.length || 3;
+
+  const studentRows = db
+    .prepare("SELECT * FROM users WHERE role = 'student' ORDER BY is_simulated ASC, id ASC")
+    .all();
+
+  const analyticsRows = db
+    .prepare('SELECT * FROM analytics ORDER BY updated_at DESC, id DESC')
+    .all();
+
+  const analyticsByUser = new Map();
+  for (const row of analyticsRows) {
+    const uid = Number(row.user_id);
+    if (!analyticsByUser.has(uid)) analyticsByUser.set(uid, []);
+    analyticsByUser.get(uid).push(row);
+  }
+
+  let reasoning = 0;
+  let stuck = 0;
+  let guessing = 0;
+  let totalCompletedChallenges = 0;
+  let totalAttemptsAll = 0;
+
+  const students = studentRows.map((u) => {
+    const uid = Number(u.id);
+    const list = analyticsByUser.get(uid) || [];
+
+    const completedChallenges = list.filter((a) => Boolean(a.passed)).length;
+    const totalAttempts = list.reduce((acc, a) => acc + Number(a.attempts || 0), 0);
+    const cCodeToggles = list.reduce((acc, a) => acc + Number(a.c_code_toggles || 0), 0);
+    const chatCount = list.reduce((acc, a) => acc + Number(a.chat_count || 0), 0);
+
+    // Determinar el reto activo más reciente (priorizando retos aún no completados)
+    const activeUnpassed = list.filter((a) => !a.passed);
+    const focusRow = activeUnpassed[0] || list[0] || null;
+    const behaviorStatus = focusRow ? focusRow.behavior_status : 'reasoning';
+
+    if (behaviorStatus === 'guessing') guessing += 1;
+    else if (behaviorStatus === 'stuck') stuck += 1;
+    else reasoning += 1;
+
+    totalCompletedChallenges += completedChallenges;
+    totalAttemptsAll += totalAttempts;
+
+    const currentChallenge = focusRow
+      ? challengesById.get(Number(focusRow.challenge_id))
+      : challenges[0];
+
+    const lastErrorTag = focusRow?.last_error_tag || null;
+
+    return {
+      id: uid,
+      username: u.username,
+      name: u.name,
+      email: u.email,
+      classGroup: u.class_group || '1º DAW',
+      isSimulated: Boolean(u.is_simulated),
+      avatarColor: u.avatar_color || '#6366f1',
+      pedagogyMode: u.pedagogy_mode || null,
+      effectivePedagogyMode: u.pedagogy_mode || globalPedagogyMode,
+      behaviorStatus,
+      completedChallenges,
+      totalChallenges,
+      currentChallengeId: currentChallenge ? Number(currentChallenge.id) : null,
+      currentChallengeTitle: currentChallenge ? currentChallenge.title : null,
+      totalAttempts,
+      cCodeToggles,
+      chatCount,
+      lastErrorTag,
+      lastErrorLabel: lastErrorTag ? ERROR_LABELS[lastErrorTag] || lastErrorTag : null,
+      lastActivityAt: focusRow?.updated_at || u.created_at,
+    };
+  });
+
+  // Ordenar: alertas primero (guessing -> stuck -> reasoning) y actividad más reciente
+  const statusWeight = { guessing: 0, stuck: 1, reasoning: 2 };
+  students.sort((a, b) => {
+    const diff = statusWeight[a.behaviorStatus] - statusWeight[b.behaviorStatus];
+    if (diff !== 0) return diff;
+    return String(b.lastActivityAt || '').localeCompare(String(a.lastActivityAt || ''));
+  });
+
+  // Radar de errores conceptuales de toda la clase
+  const failedSubs = db
+    .prepare(
+      `SELECT s.error_tag, s.user_id, s.challenge_id, u.name AS user_name
+       FROM submissions s
+       JOIN users u ON u.id = s.user_id
+       WHERE s.error_tag IS NOT NULL AND u.role = 'student'`
+    )
+    .all();
+
+  const radarMap = new Map();
+  for (const row of failedSubs) {
+    const tag = row.error_tag;
+    if (!radarMap.has(tag)) {
+      radarMap.set(tag, {
+        errorTag: tag,
+        label: ERROR_LABELS[tag] || tag,
+        concept: ERROR_CONCEPTS[tag] || 'Concepto C',
+        count: 0,
+        studentsMap: new Map(),
+        challengeIds: new Set(),
+      });
+    }
+    const entry = radarMap.get(tag);
+    entry.count += 1;
+    entry.studentsMap.set(Number(row.user_id), { id: Number(row.user_id), name: row.user_name });
+    entry.challengeIds.add(Number(row.challenge_id));
+  }
+
+  const errorRadar = Array.from(radarMap.values())
+    .map((e) => ({
+      errorTag: e.errorTag,
+      label: e.label,
+      concept: e.concept,
+      count: e.count,
+      studentCount: e.studentsMap.size,
+      students: Array.from(e.studentsMap.values()),
+      challengeIds: Array.from(e.challengeIds),
+    }))
+    .sort((a, b) => b.count - a.count);
+
+  const recentChatRows = db
+    .prepare(
+      `SELECT cl.*, u.name AS user_name, c.title AS challenge_title
+       FROM chat_logs cl
+       JOIN users u ON u.id = cl.user_id
+       JOIN challenges c ON c.id = cl.challenge_id
+       ORDER BY cl.created_at DESC, cl.id DESC
+       LIMIT 25`
+    )
+    .all();
+
+  const maxPossibleCompletions = students.length * totalChallenges;
+  const avgProgressPercent =
+    maxPossibleCompletions > 0
+      ? Math.round((totalCompletedChallenges / maxPossibleCompletions) * 100)
+      : 0;
+
+  res.json({
+    summary: {
+      totalStudents: students.length,
+      reasoning,
+      stuck,
+      guessing,
+      completedChallenges: totalCompletedChallenges,
+      totalAttempts: totalAttemptsAll,
+      avgProgressPercent,
+    },
+    students,
+    errorRadar,
+    recentChats: recentChatRows.map(formatChatLogRow),
+    globalPedagogyMode,
+  });
+});
+
+// GET /api/dashboard/student/:userId
+router.get('/student/:userId', (req, res) => {
+  const db = getDb();
+  const userId = Number(req.params.userId);
+  const userRow = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+  if (!userRow) {
+    return res.status(404).json({ error: 'Estudiante no encontrado.' });
+  }
+
+  const globalPedagogyMode = getGlobalPedagogyMode(db);
+  const student = formatUserRow(userRow, globalPedagogyMode);
+
+  const analyticsRows = db
+    .prepare(
+      `SELECT a.*, c.title AS challenge_title, c.slug AS challenge_slug, c.order_index
+       FROM analytics a
+       JOIN challenges c ON c.id = a.challenge_id
+       WHERE a.user_id = ?
+       ORDER BY c.order_index ASC`
+    )
+    .all(userId);
+
+  const analytics = analyticsRows.map((row) => ({
+    ...formatAnalyticsRow(row),
+    challengeTitle: row.challenge_title,
+    challengeSlug: row.challenge_slug,
+    lastErrorLabel: row.last_error_tag ? ERROR_LABELS[row.last_error_tag] || row.last_error_tag : null,
+  }));
+
+  const submissionRows = db
+    .prepare(
+      `SELECT s.*, c.title AS challenge_title, c.slug AS challenge_slug
+       FROM submissions s
+       JOIN challenges c ON c.id = s.challenge_id
+       WHERE s.user_id = ?
+       ORDER BY s.created_at DESC, s.id DESC
+       LIMIT 20`
+    )
+    .all(userId);
+
+  const submissions = submissionRows.map((s) => ({
+    id: Number(s.id),
+    userId: Number(s.user_id),
+    challengeId: Number(s.challenge_id),
+    challengeTitle: s.challenge_title,
+    challengeSlug: s.challenge_slug,
+    blocks: JSON.parse(s.blocks_json),
+    generatedCCode: s.generated_c_code,
+    passed: Boolean(s.passed),
+    score: Number(s.score),
+    errorTag: s.error_tag || null,
+    errorLabel: s.error_tag ? ERROR_LABELS[s.error_tag] || s.error_tag : null,
+    errorSummary: s.error_summary || null,
+    testResults: JSON.parse(s.test_results_json),
+    viewedCCode: Boolean(s.viewed_c_code),
+    changedBlocksCount: Number(s.changed_blocks_count || 0),
+    createdAt: s.created_at,
+  }));
+
+  const chatRows = db
+    .prepare(
+      `SELECT cl.*, u.name AS user_name, c.title AS challenge_title
+       FROM chat_logs cl
+       JOIN users u ON u.id = cl.user_id
+       JOIN challenges c ON c.id = cl.challenge_id
+       WHERE cl.user_id = ?
+       ORDER BY cl.created_at ASC, cl.id ASC`
+    )
+    .all(userId);
+
+  res.json({
+    student,
+    analytics,
+    submissions,
+    chats: chatRows.map(formatChatLogRow),
+  });
+});
+
+// POST /api/dashboard/pedagogy
+router.post('/pedagogy', (req, res) => {
+  const { target = 'global', pedagogyMode } = req.body || {};
+
+  if (target === 'global') {
+    if (!VALID_PEDAGOGY_MODES.has(pedagogyMode)) {
+      return res.status(400).json({
+        error: 'pedagogyMode inválido. Usa "analogies", "socratic" o "c_memory".',
+      });
+    }
+    const db = getDb();
+    setGlobalPedagogyMode(pedagogyMode, db);
+    const payload = {
+      target: 'global',
+      userId: null,
+      pedagogyMode,
+      globalPedagogyMode: pedagogyMode,
+      updatedAt: new Date().toISOString(),
+    };
+    emitPedagogy(payload);
+    return res.json({ ok: true, ...payload });
+  }
+
+  // Override individual por estudiante (permite null para volver al global)
+  if (pedagogyMode !== null && !VALID_PEDAGOGY_MODES.has(pedagogyMode)) {
+    return res.status(400).json({
+      error: 'pedagogyMode inválido. Usa "analogies", "socratic", "c_memory" o null.',
+    });
+  }
+
+  const db = getDb();
+  const userId = Number(target);
+  const existing = db.prepare('SELECT id FROM users WHERE id = ?').get(userId);
+  if (!existing) {
+    return res.status(404).json({ error: 'Estudiante no encontrado.' });
+  }
+
+  db.prepare('UPDATE users SET pedagogy_mode = ? WHERE id = ?').run(pedagogyMode ?? null, userId);
+  const globalPedagogyMode = getGlobalPedagogyMode(db);
+  const effectiveMode = pedagogyMode || globalPedagogyMode;
+
+  const payload = {
+    target: userId,
+    userId,
+    pedagogyMode: effectiveMode,
+    overridePedagogyMode: pedagogyMode ?? null,
+    globalPedagogyMode,
+    updatedAt: new Date().toISOString(),
+  };
+  emitPedagogy(payload);
+
+  return res.json({ ok: true, ...payload });
+});
+
+// POST /api/dashboard/hint
+router.post('/hint', (req, res) => {
+  const { userId, challengeId, message } = req.body || {};
+  const trimmedMsg = String(message || '').trim();
+  if (!userId || !trimmedMsg) {
+    return res.status(400).json({ error: 'Se requiere userId y message para enviar una pista.' });
+  }
+
+  const db = getDb();
+  const student = db.prepare('SELECT * FROM users WHERE id = ?').get(Number(userId));
+  if (!student) {
+    return res.status(404).json({ error: 'Estudiante no encontrado.' });
+  }
+
+  let challenge = null;
+  if (challengeId) {
+    const numeric = Number(challengeId);
+    challenge =
+      Number.isInteger(numeric) && String(numeric) === String(challengeId)
+        ? db.prepare('SELECT * FROM challenges WHERE id = ?').get(numeric)
+        : db.prepare('SELECT * FROM challenges WHERE slug = ?').get(String(challengeId));
+  }
+  if (!challenge) {
+    // Usar el último reto activo del alumno o el Reto 1
+    const lastAnalytics = db
+      .prepare('SELECT challenge_id FROM analytics WHERE user_id = ? ORDER BY updated_at DESC LIMIT 1')
+      .get(student.id);
+    const fallbackId = lastAnalytics?.challenge_id || 1;
+    challenge = db.prepare('SELECT * FROM challenges WHERE id = ?').get(fallbackId);
+  }
+
+  if (!challenge) {
+    return res.status(404).json({ error: 'Reto no encontrado.' });
+  }
+
+  const globalMode = getGlobalPedagogyMode(db);
+  const activeMode = student.pedagogy_mode || globalMode;
+  const nowIso = new Date().toISOString();
+
+  const insert = db
+    .prepare(
+      `INSERT INTO chat_logs (user_id, challenge_id, sender, sender_name, message, pedagogy_mode, diagnosis_json, created_at)
+       VALUES (?, ?, 'teacher', ?, ?, ?, NULL, ?)`
+    )
+    .run(student.id, challenge.id, req.user.name, trimmedMsg, activeMode, nowIso);
+
+  const hintMessage = {
+    id: Number(insert.lastInsertRowid),
+    userId: Number(student.id),
+    userName: student.name,
+    challengeId: Number(challenge.id),
+    challengeTitle: challenge.title,
+    sender: 'teacher',
+    senderName: req.user.name,
+    message: trimmedMsg,
+    pedagogyMode: activeMode,
+    diagnosis: null,
+    suggestedQuestion: null,
+    createdAt: nowIso,
+  };
+
+  emitChat(hintMessage);
+
+  res.status(201).json({
+    ok: true,
+    hintMessage,
+  });
+});
+
+export default router;
