@@ -1,17 +1,22 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startTestServer } from './helpers.js';
-import { buildSolutionBlocks } from '../services/exerciseGenerator.js';
+import { setAiCompletionForTests } from '../services/aiExerciseGenerator.js';
+import { sampleAiExercise, aiSolutionBlocks } from './fixtures/aiExercise.js';
 
 describe('Profesor: ejercicios, publicación y notas (HTTP)', () => {
   let t;
   const ids = {};
   before(async () => {
     t = await startTestServer();
+    setAiCompletionForTests(async () => JSON.stringify(sampleAiExercise()));
+    const topics = await t.api('/api/topics', { user: 'profe' });
+    ids.topic = topics.data.topics[0].id;
     const students = await t.api('/api/teacher/students', { user: 'profe' });
     for (const s of students.data.students) ids[s.username] = s.id;
   });
   after(async () => {
+    setAiCompletionForTests(null);
     await t?.stop();
   });
 
@@ -24,22 +29,23 @@ describe('Profesor: ejercicios, publicación y notas (HTTP)', () => {
     const res = await t.api('/api/teacher/students', { user: 'profe' });
     assert.equal(res.status, 200);
     assert.ok(res.data.students.length >= 8);
-    assert.equal(res.data.totalAssignments, 6);
+    assert.equal(res.data.totalAssignments, 4);
     const classes = await t.api('/api/teacher/classes', { user: 'profe' });
     assert.equal(classes.data.classes[0].code, '1º DAW');
     assert.ok(classes.data.classes[0].students >= 8);
   });
 
-  it('genera un ejercicio con IA (banco local), lo edita y lo publica a un alumno concreto', async () => {
-    const gen = await t.api('/api/teacher/exercises/generate', {
+  it('genera un ejercicio con IA desde un tema, lo edita y lo publica a un alumno concreto', async () => {
+    const gen = await t.api(`/api/topics/${ids.topic}/generate`, {
       method: 'POST',
       user: 'profe',
-      body: { mode: 'correction', templateType: 'condition_guard', difficulty: 'Intermedio' },
+      body: { mode: 'correction', difficulty: 'Intermedio' },
     });
     assert.equal(gen.status, 201);
-    assert.equal(gen.data.generatedBy, 'banco');
-    const ch = gen.data.challenge;
+    const ch = gen.data.exercises[0];
     assert.equal(ch.mode, 'correction');
+    assert.equal(ch.aiGenerated, true);
+    assert.equal(ch.topicId, ids.topic);
 
     const edit = await t.api(`/api/teacher/exercises/${ch.id}`, {
       method: 'PATCH',
@@ -70,11 +76,12 @@ describe('Profesor: ejercicios, publicación y notas (HTTP)', () => {
   });
 
   it('publicación a la clase y validaciones', async () => {
-    const gen = await t.api('/api/teacher/exercises/generate', {
+    const genRes = await t.api(`/api/topics/${ids.topic}/generate`, {
       method: 'POST',
       user: 'profe',
-      body: { mode: 'learning', templateType: 'loop_accumulator' },
+      body: { mode: 'learning' },
     });
+    const gen = { data: { challenge: genRes.data.exercises[0] } };
     const bad = await t.api('/api/teacher/assignments', {
       method: 'POST',
       user: 'profe',
@@ -103,7 +110,7 @@ describe('Profesor: ejercicios, publicación y notas (HTTP)', () => {
     const solved = await t.api('/api/submissions', {
       method: 'POST',
       user: 'alumno1',
-      body: { challengeId: ch.id, blocks: buildSolutionBlocks(ch) },
+      body: { challengeId: ch.id, blocks: aiSolutionBlocks(ids.privateChallenge) },
     });
     assert.equal(solved.data.evaluation.passed, true);
 

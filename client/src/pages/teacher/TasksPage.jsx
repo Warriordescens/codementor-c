@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   CalendarClock,
   Eye,
@@ -12,174 +12,11 @@ import {
 } from 'lucide-react';
 import { api } from '../../api/client';
 import Badge from '../../components/ui/Badge';
+import { Field, ModeBadge, ModePicker, ExercisePreview, PublishModal } from '../../components/teacher/ExerciseModals';
+import { fieldClass } from '../../components/teacher/fieldStyles';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
-import { ACTIVITY_MODES } from '../../utils/activityModes';
-import { formatRelativeTime, substituteTemplate } from '../../utils/formatters';
-
-const fieldClass =
-  'w-full rounded-xl border border-slate-700/80 bg-slate-950/70 px-3 py-2 text-sm text-white outline-none placeholder:text-slate-500 focus:border-indigo-400/70';
-
-function Field({ label, children, hint }) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-xs font-semibold text-slate-300">{label}</span>
-      {children}
-      {hint && <span className="mt-1 block text-[11px] text-slate-500">{hint}</span>}
-    </label>
-  );
-}
-
-function ModeBadge({ mode }) {
-  const meta = ACTIVITY_MODES[mode] || ACTIVITY_MODES.correction;
-  const Icon = meta.icon;
-  return (
-    <Badge tone={meta.tone}>
-      <Icon className="h-3 w-3" /> {meta.short}
-    </Badge>
-  );
-}
-
-function ModePicker({ value, onChange }) {
-  return (
-    <div className="grid grid-cols-2 gap-2">
-      {['learning', 'correction'].map((m) => {
-        const meta = ACTIVITY_MODES[m];
-        const Icon = meta.icon;
-        return (
-          <button
-            key={m}
-            type="button"
-            onClick={() => onChange(m)}
-            className={`cursor-pointer rounded-xl border p-3 text-left transition ${
-              value === m ? 'border-indigo-500/60 bg-indigo-500/10' : 'border-slate-800 bg-slate-900/60 hover:border-slate-700'
-            }`}
-          >
-            <Icon className="mb-1 h-4 w-4 text-indigo-300" />
-            <div className="text-xs font-bold text-white">{meta.label}</div>
-            <div className="mt-0.5 text-[11px] leading-snug text-slate-400">{meta.text}</div>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/** Vista previa del ejercicio: enunciado + bloques iniciales como los verá el alumno. */
-function ExercisePreview({ exercise }) {
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <ModeBadge mode={exercise.mode} />
-        <Badge tone="slate">{exercise.concept}</Badge>
-        <Badge tone="slate">{exercise.difficulty}</Badge>
-        {exercise.aiGenerated && (
-          <Badge tone="cyan">
-            <Sparkles className="h-3 w-3" /> IA
-          </Badge>
-        )}
-      </div>
-      <p className="text-sm leading-relaxed text-slate-300">{exercise.description}</p>
-      {exercise.goalSummary && (
-        <p className="rounded-xl border border-indigo-500/25 bg-indigo-500/5 px-3 py-2 text-xs text-indigo-200">
-          <strong>Objetivo:</strong> {exercise.goalSummary}
-        </p>
-      )}
-      <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 font-mono text-xs text-slate-200">
-        {(exercise.initialBlocks || []).map((b) => (
-          <div key={b.id} style={{ paddingLeft: `${(b.indent || 0) * 18}px` }} className="py-0.5">
-            {substituteTemplate(b.label, b)}
-          </div>
-        ))}
-      </div>
-      <p className="text-[11px] text-slate-500">
-        {exercise.mode === 'correction'
-          ? 'El alumno ve estos bloques con errores; el código C se le muestra al corregirlos.'
-          : 'El alumno parte de estos bloques y debe configurarlos para cumplir el enunciado.'}
-      </p>
-    </div>
-  );
-}
-
-function GenerateModal({ open, onClose, aiMode, onCreated }) {
-  const [mode, setMode] = useState('learning');
-  const [templateType, setTemplateType] = useState('');
-  const [difficulty, setDifficulty] = useState('Básico');
-  const [topic, setTopic] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-
-  const submit = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await api.generateExercise({
-        mode,
-        difficulty,
-        ...(templateType ? { templateType } : {}),
-        ...(topic.trim() ? { topic: topic.trim() } : {}),
-      });
-      onCreated(res.challenge, res.generatedBy);
-      setTopic('');
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <Modal
-      open={open}
-      onClose={() => !loading && onClose()}
-      maxWidth="max-w-xl"
-      title="Generar ejercicio con IA"
-      subtitle="Se guarda como borrador: podrás revisarlo y editarlo antes de publicarlo."
-      footer={
-        <>
-          <Button variant="ghost" size="sm" onClick={onClose} disabled={loading}>
-            Cancelar
-          </Button>
-          <Button size="sm" onClick={submit} loading={loading}>
-            {!loading && <Sparkles className="h-3.5 w-3.5" />}
-            Generar
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-4">
-        <ModePicker value={mode} onChange={setMode} />
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Tipo de ejercicio">
-            <select className={fieldClass} value={templateType} onChange={(e) => setTemplateType(e.target.value)}>
-              <option value="">Que elija la IA</option>
-              <option value="condition_guard">Condicionales (if / else)</option>
-              <option value="loop_accumulator">Bucles (for)</option>
-            </select>
-          </Field>
-          <Field label="Dificultad">
-            <select className={fieldClass} value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
-              <option>Básico</option>
-              <option>Intermedio</option>
-              <option>Avanzado</option>
-            </select>
-          </Field>
-        </div>
-        <Field
-          label="Tema (opcional)"
-          hint={
-            aiMode === 'openai'
-              ? 'La IA inventará un contexto sobre este tema.'
-              : 'Sin clave de OpenAI se usa el banco local de ejercicios (el tema se ignora).'
-          }
-        >
-          <input className={fieldClass} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Ej.: fútbol, videojuegos, cocina..." />
-        </Field>
-        {error && <p className="text-xs text-rose-300">{error}</p>}
-      </div>
-    </Modal>
-  );
-}
+import { formatRelativeTime } from '../../utils/formatters';
 
 const OPS = ['==', '!=', '>=', '<=', '>', '<'];
 
@@ -390,143 +227,16 @@ function EditModal({ exercise, onClose, onSaved }) {
   );
 }
 
-function PublishModal({ exercise, classes, students, onClose, onPublished }) {
-  const [audienceType, setAudienceType] = useState('all');
-  const [audienceClass, setAudienceClass] = useState(classes[0]?.code || '');
-  const [selected, setSelected] = useState([]);
-  const [dueAt, setDueAt] = useState('');
-  const [query, setQuery] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-
-  const visibleStudents = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return q ? students.filter((s) => `${s.name} ${s.username}`.toLowerCase().includes(q)) : students;
-  }, [students, query]);
-
-  const toggle = (id) => setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-
-  const publish = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      await api.publishAssignment({
-        challengeId: exercise.id,
-        audienceType,
-        ...(audienceType === 'class' ? { audienceClass } : {}),
-        ...(audienceType === 'students' ? { studentIds: selected } : {}),
-        dueAt: dueAt ? new Date(dueAt).toISOString() : null,
-      });
-      onPublished();
-    } catch (err) {
-      setError(err.data?.details?.[0]?.message || err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const options = [
-    { id: 'all', label: 'Todos los alumnos' },
-    { id: 'class', label: 'Una clase' },
-    { id: 'students', label: 'Alumnos concretos' },
-  ];
-
-  return (
-    <Modal
-      open={Boolean(exercise)}
-      onClose={() => !loading && onClose()}
-      maxWidth="max-w-xl"
-      title="Publicar tarea"
-      subtitle={exercise?.title}
-      footer={
-        <>
-          <Button variant="ghost" size="sm" onClick={onClose} disabled={loading}>
-            Cancelar
-          </Button>
-          <Button size="sm" onClick={publish} loading={loading} disabled={audienceType === 'students' && !selected.length}>
-            {!loading && <Send className="h-3.5 w-3.5" />}
-            Publicar
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-4">
-        <div>
-          <span className="mb-1.5 block text-xs font-semibold text-slate-300">¿Para quién?</span>
-          <div className="grid grid-cols-3 gap-2">
-            {options.map((o) => (
-              <button
-                key={o.id}
-                type="button"
-                onClick={() => setAudienceType(o.id)}
-                className={`cursor-pointer rounded-xl border px-2 py-2.5 text-xs font-semibold transition ${
-                  audienceType === o.id
-                    ? 'border-indigo-500/60 bg-indigo-500/15 text-indigo-100'
-                    : 'border-slate-800 bg-slate-900/60 text-slate-300 hover:border-slate-700'
-                }`}
-              >
-                {o.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {audienceType === 'class' && (
-          <Field label="Clase">
-            <select className={fieldClass} value={audienceClass} onChange={(e) => setAudienceClass(e.target.value)}>
-              {classes.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.name} ({c.students} alumnos)
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-
-        {audienceType === 'students' && (
-          <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-300">Alumnos ({selected.length} elegidos)</span>
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar..."
-                className="w-36 rounded-lg border border-slate-800 bg-slate-950/60 px-2 py-1 text-xs text-white outline-none"
-              />
-            </div>
-            <div className="max-h-48 space-y-1 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/50 p-2">
-              {visibleStudents.map((s) => (
-                <label key={s.id} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-xs text-slate-200 hover:bg-slate-800/60">
-                  <input type="checkbox" checked={selected.includes(s.id)} onChange={() => toggle(s.id)} className="accent-indigo-500" />
-                  <span className="flex-1">{s.name}</span>
-                  <span className="text-[10px] text-slate-500">{s.classGroup}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <Field label="Fecha de entrega (opcional)">
-          <input type="datetime-local" className={fieldClass} value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
-        </Field>
-        {error && <p className="text-xs text-rose-300">{error}</p>}
-      </div>
-    </Modal>
-  );
-}
-
 export default function TasksPage() {
   const [exercises, setExercises] = useState([]);
   const [assignments, setAssignments] = useState([]);
   const [classes, setClasses] = useState([]);
   const [students, setStudents] = useState([]);
-  const [aiMode, setAiMode] = useState('demo');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
   const [filter, setFilter] = useState('all');
 
-  const [generateOpen, setGenerateOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [preview, setPreview] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -541,7 +251,6 @@ export default function TasksPage() {
         api.getTeacherStudents(),
       ]);
       setExercises(ex.exercises || []);
-      setAiMode(ex.aiMode || 'demo');
       setAssignments(as.assignments || []);
       setClasses(cl.classes || []);
       setStudents(st.students || []);
@@ -563,7 +272,6 @@ export default function TasksPage() {
   };
 
   const onCreated = async (challenge, generatedBy) => {
-    setGenerateOpen(false);
     setManualOpen(false);
     await load();
     setPreview({ ...challenge, justCreated: true, generatedBy });
@@ -607,15 +315,18 @@ export default function TasksPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">Tareas</h1>
-          <p className="mt-0.5 text-xs text-slate-400">Crea ejercicios (a mano o con IA) y publícalos para tus alumnos.</p>
+          <p className="mt-0.5 text-xs text-slate-400">Crea ejercicios a mano o genéralos con IA a partir de los apuntes de un tema, y publícalos.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" onClick={() => setManualOpen(true)}>
             <PenLine className="h-3.5 w-3.5" /> Crear a mano
           </Button>
-          <Button size="sm" onClick={() => setGenerateOpen(true)}>
-            <Sparkles className="h-3.5 w-3.5" /> Generar con IA
-          </Button>
+          <a
+            href="#/profesor/temas"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-400/30 bg-gradient-to-r from-indigo-500 to-violet-500 px-3 py-1.5 text-xs font-medium text-white shadow-lg shadow-indigo-500/25 hover:from-indigo-400 hover:to-violet-400"
+          >
+            <Sparkles className="h-3.5 w-3.5" /> Generar con IA desde un tema
+          </a>
         </div>
       </div>
 
@@ -734,7 +445,6 @@ export default function TasksPage() {
         </div>
       </section>
 
-      <GenerateModal open={generateOpen} onClose={() => setGenerateOpen(false)} aiMode={aiMode} onCreated={onCreated} />
       <ManualModal open={manualOpen} onClose={() => setManualOpen(false)} onCreated={onCreated} />
 
       <Modal

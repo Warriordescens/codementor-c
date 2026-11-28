@@ -105,6 +105,19 @@ export const api = {
   getActivity: (assignmentId) => apiFetch(`/api/classroom/activities/${assignmentId}`),
   getMyGrades: () => apiFetch('/api/classroom/grades'),
   getClassmates: () => apiFetch('/api/classroom/classmates'),
+  getPracticeTopics: () => apiFetch('/api/classroom/topics'),
+  createPractice: (payload) => apiFetch('/api/classroom/practice', { method: 'POST', body: payload }),
+
+  // Temas y apuntes (profesor)
+  getTopics: () => apiFetch('/api/topics'),
+  getTopic: (id) => apiFetch(`/api/topics/${id}`),
+  createTopic: (payload) => apiFetch('/api/topics', { method: 'POST', body: payload }),
+  updateTopic: (id, payload) => apiFetch(`/api/topics/${id}`, { method: 'PATCH', body: payload }),
+  deleteTopic: (id) => apiFetch(`/api/topics/${id}`, { method: 'DELETE' }),
+  uploadTopicFile: (id, payload) => apiFetch(`/api/topics/${id}/files`, { method: 'POST', body: payload }),
+  getTopicFile: (id, fileId) => apiFetch(`/api/topics/${id}/files/${fileId}`),
+  deleteTopicFile: (id, fileId) => apiFetch(`/api/topics/${id}/files/${fileId}`, { method: 'DELETE' }),
+  generateTopicExercises: (id, payload) => apiFetch(`/api/topics/${id}/generate`, { method: 'POST', body: payload }),
 
   // Mensajes directos
   getContacts: () => apiFetch('/api/messages/contacts'),
@@ -116,7 +129,6 @@ export const api = {
   getTeacherClasses: () => apiFetch('/api/teacher/classes'),
   getTeacherStudents: () => apiFetch('/api/teacher/students'),
   getExercises: () => apiFetch('/api/teacher/exercises'),
-  generateExercise: (payload) => apiFetch('/api/teacher/exercises/generate', { method: 'POST', body: payload }),
   createExercise: (payload) => apiFetch('/api/teacher/exercises', { method: 'POST', body: payload }),
   updateExercise: (id, payload) => apiFetch(`/api/teacher/exercises/${id}`, { method: 'PATCH', body: payload }),
   deleteExercise: (id) => apiFetch(`/api/teacher/exercises/${id}`, { method: 'DELETE' }),

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { BookOpenCheck, CalendarClock, CheckCircle2, ChevronRight, Circle, Gamepad2, Loader2 } from 'lucide-react';
+import { BookOpenCheck, CalendarClock, CheckCircle2, ChevronRight, Circle, Gamepad2, Loader2, Sparkles } from 'lucide-react';
+import PracticePanel from './PracticePanel';
 import { ACTIVITY_MODES, MODE_BY_SLUG } from '../../utils/activityModes';
 import Badge from '../../components/ui/Badge';
 import { formatRelativeTime } from '../../utils/formatters';
@@ -32,6 +33,11 @@ function ActivityCard({ activity }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="truncate text-sm font-semibold text-white">{activity.title}</span>
+          {activity.isPractice && (
+            <Badge tone="cyan">
+              <Sparkles className="h-3 w-3" /> Práctica IA
+            </Badge>
+          )}
           {activity.status === 'in_progress' && <Badge tone="amber">En curso · {activity.attempts} intentos</Badge>}
           {activity.grade !== null && activity.grade !== undefined && (
             <Badge tone={activity.grade >= 5 ? 'emerald' : 'rose'}>Nota: {activity.grade}</Badge>
@@ -74,7 +80,7 @@ function GameComingSoon() {
   );
 }
 
-export default function ActivitiesPage({ activities, loading, error, modeSlug }) {
+export default function ActivitiesPage({ activities, loading, error, modeSlug, onPracticeCreated }) {
   const mode = MODE_BY_SLUG[modeSlug] || 'learning';
 
   const counts = useMemo(() => {
@@ -126,6 +132,8 @@ export default function ActivitiesPage({ activities, loading, error, modeSlug })
       {error && (
         <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">{error}</div>
       )}
+
+      {mode === 'learning' && <PracticePanel onCreated={onPracticeCreated} />}
 
       {mode === 'game' ? (
         <GameComingSoon />

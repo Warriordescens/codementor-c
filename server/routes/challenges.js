@@ -8,6 +8,13 @@ import { findByUserAndChallenge } from '../repositories/analyticsRepo.js';
 
 const router = express.Router();
 
+/** Los alumnos nunca reciben la especificación de evaluación (contiene la solución). */
+function forViewer(challenge, user) {
+  if (!challenge || user?.role !== 'student') return challenge;
+  const { evalSpec: _hidden, ...rest } = challenge;
+  return rest;
+}
+
 function formatChatMessage(row) {
   let diagnosis = null;
   let suggestedQuestion = null;
@@ -43,7 +50,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const db = getDb();
     const challenges = await listForUser(db, req.user.id);
-    res.json({ challenges });
+    res.json({ challenges: challenges.map((c) => forViewer(c, req.user)) });
   })
 );
 
@@ -75,7 +82,7 @@ router.get(
 
     res.json({
       challenge: {
-        ...formatted,
+        ...forViewer(formatted, req.user),
         completed: Boolean(analytics?.passed || latestSubmission?.passed),
         attempts: Number(analytics?.attempts || 0),
         behaviorStatus: analytics?.behavior_status || 'reasoning',

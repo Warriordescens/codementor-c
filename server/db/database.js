@@ -5,8 +5,6 @@ import pg from 'pg';
 import { CHALLENGES_CATALOG } from '../services/evaluator.js';
 import { seedSimulatedActivity } from '../services/simulated.js';
 import { ensureDemoPasswords } from '../services/accounts.js';
-import { generateExercise } from '../services/exerciseGenerator.js';
-import { createCustomChallenge } from '../repositories/challengesRepo.js';
 
 const { Pool } = pg;
 
@@ -200,7 +198,7 @@ async function seedChallenges(db) {
 
 /**
  * Publica una sola vez los retos del catálogo como tareas para todos los alumnos,
- * firmadas por el primer profesor (los 4 retos del catálogo son de modo corrección).
+ * firmadas por el primer profesor (modo corrección), y crea un tema de demo con apuntes.
  */
 async function seedClassroom(db) {
   const flag = await db.get("SELECT value FROM settings WHERE key = 'classroom_seeded'");
@@ -214,24 +212,26 @@ async function seedClassroom(db) {
     await db.run(
       `INSERT INTO assignments (challenge_id, teacher_id, audience_type, published_at)
        VALUES ($1, $2, 'all', NOW() - ($3::int * INTERVAL '1 day'))`,
-      [ch.id, teacher?.id ?? null, catalog.length - Number(ch.order_index) + 2]
+      [ch.id, teacher?.id ?? null, catalog.length - Number(ch.order_index)]
     );
   }
 
-  // Dos ejercicios de modo aprendizaje (banco local, deterministas) publicados para todos
-  const learningSeeds = [
-    { templateType: 'condition_guard', seed: 1 },
-    { templateType: 'loop_accumulator', seed: 1 },
-  ];
-  for (const [i, opts] of learningSeeds.entries()) {
-    const def = await generateExercise({ ...opts, mode: 'learning', difficulty: 'Básico', useAi: false });
-    const challenge = await createCustomChallenge(db, { ...def, createdBy: teacher?.id ?? null });
+  // Tema de demostración con apuntes, para que el profesor genere ejercicios con IA
+  const notesPath = path.join(__dirname, 'seed-notes', 'condicionales-y-bucles.md');
+  if (fs.existsSync(notesPath)) {
+    const notes = fs.readFileSync(notesPath, 'utf8');
+    const topic = await db.run(
+      `INSERT INTO topics (title, description, visible_to_students, created_by)
+       VALUES ($1, $2, 1, $3) RETURNING id`,
+      ['Condicionales y bucles en C', 'if / else, operadores relacionales, for, while, contadores y acumuladores.', teacher?.id ?? null]
+    );
     await db.run(
-      `INSERT INTO assignments (challenge_id, teacher_id, audience_type, published_at)
-       VALUES ($1, $2, 'all', NOW() - ($3::int * INTERVAL '1 day'))`,
-      [challenge.id, teacher?.id ?? null, 1 - i]
+      `INSERT INTO topic_files (topic_id, filename, mime_type, size_bytes, text_content, uploaded_by)
+       VALUES ($1, $2, 'text/markdown', $3, $4, $5)`,
+      [topic.lastInsertRowid, 'apuntes-condicionales-y-bucles.md', Buffer.byteLength(notes), notes, teacher?.id ?? null]
     );
   }
+
   await db.run(
     `INSERT INTO settings (key, value) VALUES ('classroom_seeded', '1')
      ON CONFLICT (key) DO UPDATE SET value = '1', updated_at = NOW()`
@@ -348,6 +348,8 @@ export function formatChallengeRow(row) {
     createdBy: row.created_by ? Number(row.created_by) : null,
     mode: row.mode || 'correction',
     aiGenerated: Boolean(row.ai_generated),
+    topicId: row.topic_id ? Number(row.topic_id) : null,
+    isPractice: Boolean(row.is_practice),
   };
 }
 

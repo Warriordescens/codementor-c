@@ -31,6 +31,7 @@ import authRouter from './routes/auth.js';
 import classroomRouter from './routes/classroom.js';
 import messagesRouter from './routes/messages.js';
 import teacherRouter from './routes/teacher.js';
+import topicsRouter from './routes/topics.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -60,6 +61,8 @@ export async function createApp(options = {}) {
       credentials: true,
     })
   );
+  // Subida de apuntes (base64): límite mayor solo en /api/topics
+  app.use('/api/topics', express.json({ limit: '15mb' }));
   app.use(express.json({ limit: '1mb' }));
 
   const keyGenerator = (req) => (req.user?.id ? `u:${req.user.id}` : req.ip);
@@ -161,6 +164,7 @@ export async function createApp(options = {}) {
   app.use('/api/classroom', classroomRouter);
   app.use('/api/messages', messagesRouter);
   app.use('/api/teacher', teacherRouter);
+  app.use('/api/topics', topicsRouter);
   app.use('/api/challenges', challengesRouter);
   app.use('/api', submissionsRouter);
   app.use('/api/chat', chatRouter);

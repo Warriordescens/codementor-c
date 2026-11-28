@@ -1,3 +1,4 @@
+import { evaluateAiBlocks } from './aiBlocksEvaluator.js';
 /**
  * Evaluador puro de los 3 retos progresivos de CodeMentor C.
  * Modela fielmente la semántica de C (= vs ==, off-by-one en for, variables sin inicializar y desbordamiento de arrays).
@@ -2007,6 +2008,15 @@ export function evaluateSubmission(challengeOrSlug, blocks) {
     result = evaluateCustomConditionGuard(challenge, safeBlocks);
   } else if (challenge.evalSpec?.templateType === 'loop_accumulator') {
     result = evaluateSumaIncompleta(challenge, safeBlocks);
+  } else if (challenge.evalSpec?.templateType === 'ai_blocks') {
+    const { fullCode, lines } = generateCCode(challenge, safeBlocks);
+    const aiResult = evaluateAiBlocks(challenge, safeBlocks);
+    result = {
+      ...aiResult,
+      errorLabel: aiResult.errorTag ? ERROR_LABELS[aiResult.errorTag] : null,
+      generatedCCode: fullCode,
+      cLines: lines,
+    };
   } else {
     throw new Error(`Evaluador no definido para el reto: ${challenge.slug}`);
   }

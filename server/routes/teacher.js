@@ -5,7 +5,6 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody, customChallengeSchema } from '../middleware/validate.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { buildCustomChallengeDefinition } from '../services/evaluator.js';
-import { generateExercise } from '../services/exerciseGenerator.js';
 import { getAiMode } from '../services/ai-coach.js';
 import { createCustomChallenge } from '../repositories/challengesRepo.js';
 import { computeAutoGrade, listAssignmentStudents } from '../repositories/classroomRepo.js';
@@ -16,13 +15,6 @@ router.use(requireAuth, requireRole('teacher', 'admin'));
 
 const idParam = z.union([z.number().int().positive(), z.string().regex(/^\d+$/)]);
 const modeEnum = z.enum(['learning', 'correction']);
-
-const generateSchema = z.object({
-  mode: modeEnum,
-  templateType: z.enum(['condition_guard', 'loop_accumulator']).optional(),
-  difficulty: z.enum(['Básico', 'Intermedio', 'Avanzado']).optional().default('Básico'),
-  topic: z.string().trim().max(120).optional(),
-});
 
 const manualSchema = customChallengeSchema.extend({ mode: modeEnum.optional().default('correction') });
 
@@ -142,7 +134,7 @@ router.get(
        GROUP BY u.id
        ORDER BY u.is_simulated ASC, u.name ASC`
     );
-    const assignmentCount = await db.get('SELECT COUNT(*) AS cnt FROM assignments');
+    const assignmentCount = await db.get('SELECT COUNT(*) AS cnt FROM assignments WHERE is_practice = 0');
     res.json({
       totalAssignments: Number(assignmentCount?.cnt || 0),
       students: rows.map((r) => ({
@@ -169,6 +161,7 @@ router.get(
       `SELECT c.*, u.name AS author_name,
               (SELECT COUNT(*) FROM assignments a WHERE a.challenge_id = c.id) AS assignment_count
        FROM challenges c LEFT JOIN users u ON u.id = c.created_by
+       WHERE c.is_practice = 0
        ORDER BY c.order_index DESC`
     );
     res.json({
@@ -181,17 +174,6 @@ router.get(
         assignmentCount: Number(r.assignment_count),
       })),
     });
-  })
-);
-
-// POST /api/teacher/exercises/generate — ejercicio generado con IA (borrador)
-router.post(
-  '/exercises/generate',
-  validateBody(generateSchema),
-  asyncHandler(async (req, res) => {
-    const def = await generateExercise(req.body);
-    const challenge = await createCustomChallenge(getDb(), { ...def, createdBy: req.user.id });
-    res.status(201).json({ challenge, generatedBy: def.generatedBy });
   })
 );
 
@@ -253,6 +235,7 @@ router.get(
        FROM assignments a
        JOIN challenges c ON c.id = a.challenge_id
        LEFT JOIN users t ON t.id = a.teacher_id
+       WHERE a.is_practice = 0
        ORDER BY a.published_at DESC, a.id DESC`
     );
     const assignments = [];

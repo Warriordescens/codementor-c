@@ -81,6 +81,10 @@ export default function StudentArea({ segments, navigate }) {
           loading={loadingActivities}
           error={activitiesError}
           modeSlug={sub === 'modo' ? segments[3] : 'aprendizaje'}
+          onPracticeCreated={async (assignmentId) => {
+            await loadActivities();
+            navigate(`/alumno/actividades/${assignmentId}`);
+          }}
         />
       );
     }

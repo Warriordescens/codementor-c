@@ -32,8 +32,9 @@ function parseBody(text) {
 
 /** Arranca la app sobre la BD de test (reiniciada) en un puerto libre. */
 export async function startTestServer(options = {}) {
-  delete process.env.OPENAI_API_KEY;
   const { createApp } = await import('../index.js');
+  // Tras importar (index.js carga el .env): los tests nunca llaman a OpenAI de verdad
+  delete process.env.OPENAI_API_KEY;
   const { resetDemoData } = await import('../db/database.js');
   const appBundle = await createApp({ databaseUrl: TEST_DATABASE_URL, ...options });
   await resetDemoData();

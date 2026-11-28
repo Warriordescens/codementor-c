@@ -362,14 +362,16 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
                 <LockedCode />
               )}
 
-              <MemoryVisualizer
-                trace={memoryTrace}
-                isOpen={showMemory}
-                loading={loadingTrace}
-                activeBlockId={activeBlockId}
-                onToggle={setShowMemory}
-                onHoverBlock={setActiveBlockId}
-              />
+              {!challenge?.aiGenerated && (
+                <MemoryVisualizer
+                  trace={memoryTrace}
+                  isOpen={showMemory}
+                  loading={loadingTrace}
+                  activeBlockId={activeBlockId}
+                  onToggle={setShowMemory}
+                  onHoverBlock={setActiveBlockId}
+                />
+              )}
 
               <TestResults
                 evaluation={evaluation}

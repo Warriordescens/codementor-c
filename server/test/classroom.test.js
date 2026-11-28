@@ -22,12 +22,11 @@ describe('Aula del alumno y mensajes (HTTP)', () => {
     await t?.stop();
   });
 
-  it('el alumno ve 6 actividades (4 de corrección + 2 de aprendizaje) sin notas publicadas', async () => {
+  it('el alumno ve las 4 actividades iniciales (modo corrección) sin notas publicadas', async () => {
     const res = await t.api('/api/classroom/activities', { user: 'alumno1' });
     assert.equal(res.status, 200);
     const acts = res.data.activities;
-    assert.equal(acts.length, 6);
-    assert.equal(acts.filter((a) => a.mode === 'learning').length, 2);
+    assert.equal(acts.length, 4);
     assert.equal(acts.filter((a) => a.mode === 'correction').length, 4);
     assert.ok(acts.every((a) => a.grade === null && a.status === 'pending'));
     assert.ok(acts.every((a) => a.teacherName === 'Prof. Elena Vance'));
@@ -39,7 +38,7 @@ describe('Aula del alumno y mensajes (HTTP)', () => {
 
   it('resolver una actividad la marca como hecha', async () => {
     const { data } = await t.api('/api/classroom/activities', { user: 'alumno2' });
-    const learning = data.activities.find((a) => a.mode === 'learning');
+    const learning = data.activities.find((a) => a.status === 'pending');
     const ch = await t.api(`/api/challenges/${learning.challengeId}`, { user: 'alumno2' });
     const sub = await t.api('/api/submissions', {
       method: 'POST',

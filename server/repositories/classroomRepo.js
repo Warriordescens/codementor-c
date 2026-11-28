@@ -20,7 +20,7 @@ const VISIBLE_TO_STUDENT = `
 /** Tareas visibles para un alumno con su progreso y la nota (si está publicada). */
 export async function listActivitiesForStudent(db, user) {
   const rows = await db.all(
-    `SELECT a.id AS assignment_id, a.due_at, a.published_at, a.grades_published,
+    `SELECT a.id AS assignment_id, a.due_at, a.published_at, a.grades_published, a.is_practice,
             c.id AS challenge_id, c.title, c.subtitle, c.concept, c.difficulty, c.mode, c.description,
             t.name AS teacher_name,
             COALESCE(an.attempts, 0) AS attempts, COALESCE(an.passed, 0) AS passed,
@@ -51,7 +51,8 @@ export async function listActivitiesForStudent(db, user) {
       difficulty: r.difficulty,
       mode: r.mode || 'correction',
       description: r.description,
-      teacherName: r.teacher_name || 'Profesor',
+      teacherName: r.is_practice ? 'Práctica con IA' : r.teacher_name || 'Profesor',
+      isPractice: Boolean(r.is_practice),
       dueAt: r.due_at,
       publishedAt: r.published_at,
       attempts,
