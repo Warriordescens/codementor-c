@@ -12,6 +12,7 @@ const PRACTICE_PER_HOUR = Number(process.env.PRACTICE_PER_HOUR) || 10;
 const practiceSchema = z.object({
   topicId: z.union([z.number().int().positive(), z.string().regex(/^\d+$/)]),
   difficulty: z.enum(['Básico', 'Intermedio', 'Avanzado']).optional().default('Básico'),
+  language: z.enum(['c', 'java', 'python']).optional().default('c'),
 });
 
 const router = express.Router();
@@ -144,6 +145,7 @@ router.post(
         files,
         mode: 'learning',
         difficulty: req.body.difficulty,
+        language: req.body.language,
         avoidTitles: previous.map((p) => p.title),
       });
     } catch (err) {

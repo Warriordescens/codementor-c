@@ -7,6 +7,7 @@ import Modal from '../ui/Modal';
 import { ACTIVITY_MODES } from '../../utils/activityModes';
 import { substituteTemplate } from '../../utils/formatters';
 import { fieldClass } from './fieldStyles';
+import { getLanguageMeta } from '../../utils/languages';
 
 export function Field({ label, children, hint }) {
   return (
@@ -59,6 +60,7 @@ export function ExercisePreview({ exercise }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <ModeBadge mode={exercise.mode} />
+        <Badge tone="cyan">{getLanguageMeta(exercise.language).name}</Badge>
         <Badge tone="slate">{exercise.concept}</Badge>
         <Badge tone="slate">{exercise.difficulty}</Badge>
         {exercise.aiGenerated && (
@@ -109,7 +111,7 @@ function AiSolution({ exercise }) {
         onClick={() => setOpen((v) => !v)}
         className="cursor-pointer text-xs font-semibold text-emerald-300 hover:text-emerald-200"
       >
-        {open ? 'Ocultar solución' : 'Ver solución en C'}
+        {open ? 'Ocultar solución' : `Ver solución en ${getLanguageMeta(exercise.language).name}`}
       </button>
       {open && (
         <pre className="mt-2 max-h-72 overflow-auto rounded-xl border border-emerald-500/25 bg-slate-950/80 p-3 font-mono text-xs leading-relaxed text-emerald-100">

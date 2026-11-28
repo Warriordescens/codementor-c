@@ -31,6 +31,31 @@ export function sampleAiExercise(overrides = {}) {
   };
 }
 
+/** El mismo ejercicio escrito en Python (sin llaves, con ":" y sangría). */
+export function samplePythonExercise() {
+  return {
+    ...sampleAiExercise(),
+    functionSignature: 'def contar_pares(n)',
+    blocks: [
+      { category: 'init', indent: 0, code: 'contador = {{ini}}', label: 'contador = {{ini}}', fields: [
+        { key: 'ini', correct: '0', options: ['0', '1', 'n'], hint: '¿Con cuántos empiezas?', explanation: 'Empieza en 0.' },
+      ] },
+      { category: 'loop', indent: 0, code: 'for i in range(1, {{fin}}):', label: 'Para i desde 1 hasta {{fin}}', fields: [
+        { key: 'fin', correct: 'n + 1', options: ['n', 'n + 1', 'n - 1'], hint: '¿range incluye el final?', explanation: 'range excluye el final.' },
+      ] },
+      { category: 'condition', indent: 1, code: 'if i % 2 {{op}} 0:', label: 'Si i % 2 {{op}} 0', fields: [
+        { key: 'op', correct: '==', options: ['=', '==', '!='], hint: '¿Comparas o asignas?', explanation: '== compara.' },
+      ] },
+      { category: 'action', indent: 2, code: 'contador += 1', label: 'Sumar 1', fields: [] },
+      { category: 'condition', indent: 1, code: 'else:', label: 'Si no', fields: [] },
+      { category: 'action', indent: 2, code: 'contador += 0', label: 'Nada', fields: [] },
+      { category: 'output', indent: 0, code: 'return contador', label: 'Devolver contador', fields: [] },
+    ],
+    initialOrder: [0, 1, 2, 3, 4, 5, 6],
+    initialValues: [{ block: 1, key: 'fin', value: 'n' }],
+  };
+}
+
 /** Bloques de la solución de un ejercicio "ai_blocks" (a partir de su evalSpec). */
 export function aiSolutionBlocks(challenge) {
   const { order, fields } = challenge.evalSpec.solution;

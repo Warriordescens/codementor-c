@@ -1,12 +1,9 @@
 import { useMemo, useState } from 'react';
-import hljs from 'highlight.js/lib/core';
-import cLang from 'highlight.js/lib/languages/c';
 import { Check, Code2, Copy, Eye, EyeOff, Link2 } from 'lucide-react';
 import { buildCLines } from '../../utils/formatters';
+import { getLanguageMeta, highlightCode } from '../../utils/languages';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
-
-hljs.registerLanguage('c', cLang);
 
 const CHALLENGE_FILENAMES = {
   'guardia-acceso': 'guardia_acceso.c',
@@ -24,6 +21,7 @@ export default function CodeViewer({
   onHoverBlock,
 }) {
   const [copied, setCopied] = useState(false);
+  const lang = getLanguageMeta(challenge?.language);
 
   const { lines, fullCode } = useMemo(
     () => buildCLines(challenge, blocks),
@@ -34,11 +32,9 @@ export default function CodeViewer({
     () =>
       lines.map((line) => ({
         ...line,
-        html: line.code
-          ? hljs.highlight(line.code, { language: 'c', ignoreIllegals: true }).value
-          : '&nbsp;',
+        html: highlightCode(line.code, lang.id),
       })),
-    [lines]
+    [lines, lang.id]
   );
 
   const handleCopy = async () => {
@@ -61,23 +57,23 @@ export default function CodeViewer({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold text-white">Código C Equivalente</h3>
+              <h3 className="text-sm font-bold text-white">Código {lang.name} equivalente</h3>
               <span className="hidden font-mono text-[11px] text-slate-400 sm:inline">
                 {CHALLENGE_FILENAMES[challenge?.slug] ||
-                  (challenge?.slug ? `${challenge.slug.replace(/-/g, '_')}.c` : 'solucion.c')}
+                  (challenge?.slug ? `${challenge.slug.replace(/-/g, '_')}.${lang.ext}` : `solucion.${lang.ext}`)}
               </span>
             </div>
             <p className="text-[11px] text-slate-400">
               {isOpen
                 ? 'Pasa el cursor sobre cualquier línea o bloque para ver su correspondencia'
-                : 'Despliega el código C real generado por tus bloques cuando quieras inspeccionarlo'}
+                : `Despliega el código ${lang.name} real generado por tus bloques cuando quieras inspeccionarlo`}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
           {isOpen && (
-            <Button variant="ghost" size="xs" onClick={handleCopy} title="Copiar código C">
+            <Button variant="ghost" size="xs" onClick={handleCopy} title={`Copiar código ${lang.name}`}>
               {copied ? (
                 <>
                   <Check className="h-3.5 w-3.5 text-emerald-400" />
@@ -99,12 +95,12 @@ export default function CodeViewer({
             {isOpen ? (
               <>
                 <EyeOff className="h-3.5 w-3.5" />
-                Ocultar código C
+                Ocultar código {lang.name}
               </>
             ) : (
               <>
                 <Eye className="h-3.5 w-3.5" />
-                Mostrar código C
+                Mostrar código {lang.name}
               </>
             )}
           </Button>
@@ -119,7 +115,7 @@ export default function CodeViewer({
               <Link2 className="h-3 w-3" />
               Sincronización bidireccional activa
             </Badge>
-            <span className="font-mono text-[10px] text-slate-500">ANSI C · {lines.length} líneas</span>
+            <span className="font-mono text-[10px] text-slate-500">{lang.label} · {lines.length} líneas</span>
           </div>
 
           <div className="overflow-x-auto font-mono text-xs leading-6 sm:text-[13px]">
@@ -149,7 +145,7 @@ export default function CodeViewer({
                   </span>
                   <pre className="m-0 flex-1 whitespace-pre">
                     <code
-                      className="hljs language-c"
+                      className={`hljs language-${lang.hljs}`}
                       dangerouslySetInnerHTML={{ __html: line.html }}
                     />
                   </pre>
@@ -166,15 +162,15 @@ export default function CodeViewer({
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-950/40 px-4 py-3.5 text-xs text-slate-400">
           <span>
-            El código C se traduce en tiempo real mientras editas tus bloques. Consultar el código
-            te ayuda a conectar la lógica visual con la sintaxis real de C.
+            El código {lang.name} se traduce en tiempo real mientras editas tus bloques. Consultar el código
+            te ayuda a conectar la lógica visual con la sintaxis real de {lang.name}.
           </span>
           <button
             type="button"
             onClick={() => onToggle?.(true)}
             className="cursor-pointer font-semibold text-cyan-300 underline-offset-4 hover:text-cyan-200 hover:underline"
           >
-            Ver código C ahora →
+            Ver código {lang.name} ahora →
           </button>
         </div>
       )}

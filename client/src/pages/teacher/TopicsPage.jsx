@@ -21,6 +21,8 @@ import Modal from '../../components/ui/Modal';
 import { ExercisePreview, Field, ModeBadge, ModePicker, PublishModal } from '../../components/teacher/ExerciseModals';
 import { fieldClass } from '../../components/teacher/fieldStyles';
 import { formatRelativeTime } from '../../utils/formatters';
+import LanguagePicker from '../../components/ui/LanguagePicker';
+import { getLanguageMeta } from '../../utils/languages';
 
 const ACCEPT = '.pdf,.docx,.txt,.md,.c,.h';
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -258,6 +260,7 @@ function GeneratePanel({ topic, fileCount, aiConfigured, onGenerated }) {
   const [mode, setMode] = useState('learning');
   const [difficulty, setDifficulty] = useState('Básico');
   const [count, setCount] = useState(1);
+  const [language, setLanguage] = useState('c');
   const [instructions, setInstructions] = useState('');
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
@@ -271,6 +274,7 @@ function GeneratePanel({ topic, fileCount, aiConfigured, onGenerated }) {
         difficulty,
         count: Number(count),
         instructions: instructions.trim(),
+        language,
       });
       setResult({ ok: res.exercises.length, errors: res.errors || [] });
       onGenerated(res.exercises);
@@ -301,6 +305,7 @@ function GeneratePanel({ topic, fileCount, aiConfigured, onGenerated }) {
             </p>
           )}
           <ModePicker value={mode} onChange={setMode} />
+          <LanguagePicker value={language} onChange={setLanguage} disabled={loading} />
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Dificultad">
               <select className={fieldClass} value={difficulty} onChange={(e) => setDifficulty(e.target.value)} disabled={loading}>
@@ -531,6 +536,9 @@ function TopicDetail({ topicId, navigate }) {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-semibold text-white">{ex.title}</span>
                     <ModeBadge mode={ex.mode} />
+                    <span className="rounded-md border border-slate-700 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                      {getLanguageMeta(ex.language).name}
+                    </span>
                     {highlight.includes(ex.id) && <Badge tone="cyan">Nuevo</Badge>}
                     {ex.assignmentCount === 0 ? <Badge tone="slate">Borrador</Badge> : <Badge tone="emerald">Publicado ×{ex.assignmentCount}</Badge>}
                   </div>

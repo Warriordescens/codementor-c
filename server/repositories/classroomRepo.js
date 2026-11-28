@@ -21,7 +21,7 @@ const VISIBLE_TO_STUDENT = `
 export async function listActivitiesForStudent(db, user) {
   const rows = await db.all(
     `SELECT a.id AS assignment_id, a.due_at, a.published_at, a.grades_published, a.is_practice,
-            c.id AS challenge_id, c.title, c.subtitle, c.concept, c.difficulty, c.mode, c.description,
+            c.id AS challenge_id, c.title, c.subtitle, c.concept, c.difficulty, c.mode, c.description, c.language,
             t.name AS teacher_name,
             COALESCE(an.attempts, 0) AS attempts, COALESCE(an.passed, 0) AS passed,
             (SELECT MAX(sb.score) FROM submissions sb WHERE sb.user_id = $1 AND sb.challenge_id = c.id) AS best_score,
@@ -50,6 +50,7 @@ export async function listActivitiesForStudent(db, user) {
       concept: r.concept,
       difficulty: r.difficulty,
       mode: r.mode || 'correction',
+      language: r.language || 'c',
       description: r.description,
       teacherName: r.is_practice ? 'Práctica con IA' : r.teacher_name || 'Profesor',
       isPractice: Boolean(r.is_practice),

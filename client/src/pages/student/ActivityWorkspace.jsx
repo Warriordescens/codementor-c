@@ -12,12 +12,13 @@ import CodeViewer from '../../components/code/CodeViewer';
 import MemoryVisualizer from '../../components/code/MemoryVisualizer';
 import Badge from '../../components/ui/Badge';
 import { ACTIVITY_MODES } from '../../utils/activityModes';
+import { getLanguageMeta } from '../../utils/languages';
 
 function cloneBlocks(blocks) {
   return JSON.parse(JSON.stringify(blocks || []));
 }
 
-function LockedCode() {
+function LockedCode({ langName }) {
   return (
     <div className="glass-panel flex items-center gap-3 rounded-2xl px-5 py-4">
       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-800 text-slate-400">
@@ -25,10 +26,10 @@ function LockedCode() {
       </div>
       <div>
         <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-200">
-          <Code2 className="h-4 w-4 text-indigo-300" /> Código C bloqueado
+          <Code2 className="h-4 w-4 text-indigo-300" /> Código {langName} bloqueado
         </div>
         <p className="text-xs text-slate-400">
-          En modo corrección verás el código C cuando arregles el programa y pase todas las pruebas.
+          En modo corrección verás el código {langName} cuando arregles el programa y pase todas las pruebas.
         </p>
       </div>
     </div>
@@ -66,6 +67,7 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
     user?.pedagogyMode || globalPedagogyMode || user?.effectivePedagogyMode || 'socratic';
 
   const codeUnlocked = !isCorrection || solved;
+  const langName = getLanguageMeta(challenge?.language || activity.language).name;
 
   const nextActivity = useMemo(
     () =>
@@ -219,7 +221,7 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
         setSolved(true);
         if (isCorrection) setShowCCode(true);
         showToast(
-          isCorrection ? '¡Programa corregido! Ya puedes ver su código en C.' : '¡Excelente! Ejercicio resuelto.',
+          isCorrection ? `¡Programa corregido! Ya puedes ver su código en ${langName}.` : '¡Excelente! Ejercicio resuelto.',
           'emerald'
         );
       }
@@ -359,7 +361,7 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
                   onHoverBlock={setActiveBlockId}
                 />
               ) : (
-                <LockedCode />
+                <LockedCode langName={langName} />
               )}
 
               {!challenge?.aiGenerated && (

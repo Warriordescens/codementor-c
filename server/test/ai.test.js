@@ -4,7 +4,7 @@ import { startTestServer } from './helpers.js';
 import { normalizeAiExercise, setAiCompletionForTests } from '../services/aiExerciseGenerator.js';
 import { extractDocumentText } from '../services/documentText.js';
 import { evaluateSubmission } from '../services/evaluator.js';
-import { sampleAiExercise, aiSolutionBlocks } from './fixtures/aiExercise.js';
+import { sampleAiExercise, samplePythonExercise, aiSolutionBlocks } from './fixtures/aiExercise.js';
 
 describe('Ejercicios de IA: validación y corrección', () => {
   it('normaliza la respuesta: bloques, campos, sangría y estado inicial con errores', () => {
@@ -136,6 +136,54 @@ describe('Ejercicios de IA: validación y corrección', () => {
       assert.equal(def.title, 'Contar números pares');
       assert.equal(seen.length, 2);
       assert.deepEqual(seen[1], ['system', 'user', 'assistant', 'user']);
+    } finally {
+      setAiCompletionForTests(null);
+    }
+  });
+
+  it('Python: sin llaves, else/elif a la misma sangría y firma con def', () => {
+    const def = normalizeAiExercise(samplePythonExercise(), { mode: 'correction', difficulty: 'Básico', language: 'python' });
+    assert.equal(def.language, 'python');
+    assert.equal(def.cWrapperTop, 'def contar_pares(n):');
+    assert.deepEqual(def.initialBlocks.map((b) => b.cTemplate), [
+      '    contador = {{ini}}',
+      '    for i in range(1, {{fin}}):',
+      '        if i % 2 {{op}} 0:',
+      '            contador += 1',
+      '        else:',
+      '            contador += 0',
+      '    return contador',
+    ]);
+    assert.equal(evaluateSubmission(def, def.initialBlocks).passed, false);
+    const solved = evaluateSubmission(def, aiSolutionBlocks(def));
+    assert.equal(solved.passed, true);
+    assert.ok(solved.generatedCCode.includes('for i in range(1, n + 1):'));
+  });
+
+  it('Java: método static dentro de una clase y llaves generadas', () => {
+    const ex = sampleAiExercise({ functionSignature: 'int contarPares(int n)' });
+    const def = normalizeAiExercise(ex, { mode: 'correction', difficulty: 'Básico', language: 'java' });
+    assert.equal(def.language, 'java');
+    assert.equal(def.cWrapperTop, 'public class Ejercicio {\n    public static int contarPares(int n) {');
+    assert.equal(def.cWrapperBottom, '    }\n}');
+    assert.equal(def.initialBlocks[0].cTemplate, '        int contador = {{ini}};');
+    assert.equal(def.initialBlocks.filter((b) => b.cTemplate.trim() === '}').length, 2);
+    assert.equal(evaluateSubmission(def, aiSolutionBlocks(def)).passed, true);
+  });
+
+  it('el prompt cambia según el lenguaje pedido', async () => {
+    const { generateAiExercise } = await import('../services/aiExerciseGenerator.js');
+    let prompt;
+    setAiCompletionForTests(async (messages) => {
+      prompt = messages;
+      return JSON.stringify(samplePythonExercise());
+    });
+    try {
+      const def = await generateAiExercise({ topic: { title: 'T' }, files: [], mode: 'learning', language: 'python' });
+      assert.equal(def.language, 'python');
+      assert.match(prompt[0].content, /programación en Python/);
+      assert.match(prompt[0].content, /termina en ":"/);
+      assert.match(prompt[1].content, /LENGUAJE: Python/);
     } finally {
       setAiCompletionForTests(null);
     }
@@ -276,8 +324,11 @@ describe('Temas, apuntes y generación con IA (HTTP)', () => {
     assert.equal(topics.status, 200);
     assert.ok(topics.data.topics.some((x) => x.id === topicId));
 
-    const practice = await t.api('/api/classroom/practice', { method: 'POST', user: 'alumno2', body: { topicId } });
+    const practice = await t.api('/api/classroom/practice', { method: 'POST', user: 'alumno2', body: { topicId, language: 'java' } });
     assert.equal(practice.status, 201);
+    const ch = await t.api(`/api/challenges/${practice.data.challengeId}`, { user: 'alumno2' });
+    assert.equal(ch.data.challenge.language, 'java');
+    assert.match(ch.data.challenge.cWrapperTop, /public class Ejercicio/);
     const acts = await t.api('/api/classroom/activities', { user: 'alumno2' });
     const mine = acts.data.activities.find((a) => a.assignmentId === practice.data.assignmentId);
     assert.ok(mine && mine.isPractice && mine.mode === 'learning');

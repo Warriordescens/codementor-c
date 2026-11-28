@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { BookOpenCheck, CalendarClock, CheckCircle2, ChevronRight, Circle, Gamepad2, Loader2, Sparkles } from 'lucide-react';
 import PracticePanel from './PracticePanel';
+import { getLanguageMeta } from '../../utils/languages';
 import { ACTIVITY_MODES, MODE_BY_SLUG } from '../../utils/activityModes';
 import Badge from '../../components/ui/Badge';
 import { formatRelativeTime } from '../../utils/formatters';
@@ -33,6 +34,9 @@ function ActivityCard({ activity }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="truncate text-sm font-semibold text-white">{activity.title}</span>
+          <span className="rounded-md border border-slate-700 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+            {getLanguageMeta(activity.language).name}
+          </span>
           {activity.isPractice && (
             <Badge tone="cyan">
               <Sparkles className="h-3 w-3" /> Práctica IA

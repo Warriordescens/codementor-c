@@ -230,7 +230,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const db = getDb();
     const rows = await db.all(
-      `SELECT a.*, c.title, c.mode, c.concept, c.difficulty, t.name AS teacher_name,
+      `SELECT a.*, c.title, c.mode, c.concept, c.difficulty, c.language, t.name AS teacher_name,
               (SELECT COUNT(*) FROM assignment_students s WHERE s.assignment_id = a.id) AS target_count
        FROM assignments a
        JOIN challenges c ON c.id = a.challenge_id
@@ -247,6 +247,7 @@ router.get(
         challengeId: Number(r.challenge_id),
         title: r.title,
         mode: r.mode,
+        language: r.language || 'c',
         concept: r.concept,
         difficulty: r.difficulty,
         teacherName: r.teacher_name || '—',

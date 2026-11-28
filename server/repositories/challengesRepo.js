@@ -56,8 +56,8 @@ export async function createCustomChallenge(db, challengeData) {
        slug, order_index, title, subtitle, concept, difficulty,
        description, goal_summary, c_wrapper_top, c_wrapper_bottom,
        initial_blocks_json, test_cases_json, eval_spec_json, created_by, mode, ai_generated,
-       topic_id, is_practice
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+       topic_id, is_practice, language
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
      RETURNING *`,
     [
       challengeData.slug,
@@ -78,6 +78,7 @@ export async function createCustomChallenge(db, challengeData) {
       challengeData.aiGenerated ? 1 : 0,
       challengeData.topicId ?? null,
       challengeData.isPractice ? 1 : 0,
+      ['c', 'java', 'python'].includes(challengeData.language) ? challengeData.language : 'c',
     ]
   );
 

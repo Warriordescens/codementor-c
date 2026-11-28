@@ -1,4 +1,5 @@
 import OpenAI from 'openai';
+import { getLanguage } from './languages.js';
 import {
   evaluateSubmission,
   ERROR_CONCEPTS,
@@ -391,10 +392,12 @@ export async function askAiCoach({
     });
   }
 
+  const langName = getLanguage(challenge.language).name;
+
   try {
     const model = (process.env.OPENAI_MODEL || 'gpt-4o-mini').trim();
     const systemPrompt = [
-      'Eres CodeMentor IA, un tutor pedagógico experto en programación en lenguaje C para principiantes.',
+      `Eres CodeMentor IA, un tutor pedagógico experto en programación en ${langName} para principiantes.`,
       'REGLAS INQUEBRANTABLES:',
       '1. NUNCA reveles la solución directa, ni el código corregido, ni digas exactamente qué opción del desplegable debe seleccionar el alumno.',
       '2. Responde siempre en español claro, cercano, motivador y conciso (máximo 4-5 frases).',
@@ -412,7 +415,7 @@ export async function askAiCoach({
     const userPrompt = [
       `Reto: ${challenge.title} (${challenge.concept})`,
       `Objetivo: ${challenge.goalSummary}`,
-      `Código C actual del estudiante:\n${evaluation.generatedCCode}`,
+      `Código ${langName} actual del estudiante:\n${evaluation.generatedCCode}`,
       `Estado del evaluador: ${evaluation.passed ? 'APROBADO' : `FALLANDO (${evaluation.passedCount}/${evaluation.totalCount} tests)`}`,
       `Error técnico detectado: ${evaluation.errorTag || 'ninguno'} (${evaluation.errorSummary})`,
       `Casos fallidos: ${evaluation.testResults

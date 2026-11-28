@@ -1,10 +1,11 @@
 import OpenAI from 'openai';
 import { evaluateSubmission } from './evaluator.js';
+import { getLanguage } from './languages.js';
 
 /**
  * Generación de ejercicios con IA a partir de los apuntes de un tema.
  *
- * La IA devuelve (con salida estructurada JSON Schema estricta) un programa en C
+ * La IA devuelve (con salida estructurada JSON Schema estricta) un programa en C, Java o Python
  * troceado en bloques, con campos editables, la solución y pistas. El servidor
  * valida y normaliza la respuesta y la convierte al formato del editor de bloques.
  * La corrección compara la respuesta del alumno con la solución (templateType "ai_blocks").
@@ -41,14 +42,14 @@ const EXERCISE_SCHEMA = {
       plan: {
         type: 'string',
         description:
-          'Antes de nada: qué hace la función, su código C completo y correcto, y una traza con un ejemplo concreto (entrada -> salida) que demuestre que es correcto.',
+          'Antes de nada: qué hace la función, su código completo y correcto, y una traza con un ejemplo concreto (entrada -> salida) que demuestre que es correcto.',
       },
       title: { type: 'string', description: 'Título corto en español (máx. 60 caracteres)' },
       subtitle: { type: 'string', description: 'Subtítulo de una línea' },
-      concept: { type: 'string', description: 'Concepto de C que se practica (p. ej. "Bucles while")' },
+      concept: { type: 'string', description: 'Concepto de programación que se practica (p. ej. "Bucles while")' },
       description: { type: 'string', description: 'Enunciado en español: contexto y qué debe hacer el programa' },
       goalSummary: { type: 'string', description: 'Objetivo en una frase, sin revelar la solución' },
-      functionSignature: { type: 'string', description: 'Primera línea de la función en C, p. ej. "int contar_pares(int n) {"' },
+      functionSignature: { type: 'string', description: 'Primera línea de la función, tal como se escribe en el lenguaje pedido' },
       blocks: {
         type: 'array',
         description: 'Cuerpo de la función, una instrucción por bloque, en el ORDEN CORRECTO y sin llaves de cierre',
@@ -59,7 +60,7 @@ const EXERCISE_SCHEMA = {
           properties: {
             category: { type: 'string', enum: CATEGORIES },
             indent: { type: 'integer', description: 'Anidamiento: 0 = cuerpo de la función, 1 = dentro del primer bloque...' },
-            code: { type: 'string', description: 'Una instrucción de C sin sangría y sin "}", con {{clave}} donde va cada campo editable' },
+            code: { type: 'string', description: 'Una instrucción del lenguaje sin sangría (y sin "}" en C/Java), con {{clave}} donde va cada campo editable' },
             label: { type: 'string', description: 'La misma línea explicada en pseudocódigo español, con los mismos {{clave}}' },
             fields: {
               type: 'array',
@@ -69,7 +70,7 @@ const EXERCISE_SCHEMA = {
                 required: ['key', 'correct', 'options', 'hint', 'explanation'],
                 properties: {
                   key: { type: 'string', description: 'Identificador corto (letras minúsculas), p. ej. "op"' },
-                  correct: { type: 'string', description: 'Valor correcto (fragmento de C)' },
+                  correct: { type: 'string', description: 'Valor correcto (fragmento de código)' },
                   options: { type: 'array', items: { type: 'string' }, description: '3 o 4 opciones plausibles que incluyen la correcta' },
                   hint: { type: 'string', description: 'Pista socrática si el alumno falla, SIN decir la respuesta' },
                   explanation: { type: 'string', description: 'Por qué el valor correcto es el correcto' },
@@ -102,7 +103,7 @@ const EXERCISE_SCHEMA = {
   },
 };
 
-function systemPrompt(mode) {
+function systemPrompt(mode, lang) {
   const modeRules =
     mode === 'learning'
       ? `MODO APRENDIZAJE: el alumno construye la lógica. En initialValues pon valores iniciales incorrectos
@@ -110,43 +111,57 @@ function systemPrompt(mode) {
 debe explicar con claridad qué debe hacer el programa.`
       : `MODO CORRECCIÓN: el alumno recibe un programa con errores y debe arreglarlo. Introduce entre 1 y 3
 errores típicos de principiante relacionados con los apuntes (operador equivocado, límite off-by-one,
-inicialización incorrecta, = en vez de ==, orden de líneas cambiado...) usando initialValues y/o
+inicialización incorrecta, comparación mal escrita, orden de líneas cambiado...) usando initialValues y/o
 initialOrder. El enunciado debe decir qué DEBERÍA hacer el programa y que contiene errores, sin decir cuáles.`;
 
-  return `Eres un profesor de programación en C para alumnos principiantes. Diseñas ejercicios para un editor
-de bloques: cada bloque es una línea del cuerpo de una función en C y algunas partes de la línea son
-campos con opciones (selectores) que el alumno elige.
+  const structure = lang.braces
+    ? `- NO escribas NUNCA llaves de cierre "}": el sistema las añade solo a partir de la sangría.
+- "indent" indica el anidamiento: 0 = cuerpo de la función, 1 = dentro del primer for/while/if, etc.
+  · Una línea que abre un bloque termina en "{" (p. ej. ${lang.openerExample}).
+  · La línea siguiente a una que termina en "{" tiene exactamente un nivel más de sangría.
+  · Para un else escribe ${lang.elseExample} con la MISMA sangría que su if.`
+    : `- "indent" indica el anidamiento: 0 = cuerpo de la función, 1 = dentro del primer for/while/if, etc.
+  · Una línea que abre un bloque termina en ":" (p. ej. ${lang.openerExample}).
+  · La línea siguiente a una que termina en ":" tiene exactamente un nivel más de sangría.
+  · Para un else escribe ${lang.elseExample} con la MISMA sangría que su if.`;
+
+  const example = lang.braces
+    ? `[{"category":"init","indent":0,"code":"int mayor = {{ini}};","label":"Guardar en mayor {{ini}}","fields":[...]},
+ {"category":"condition","indent":0,"code":"if (b {{op}} mayor) {","label":"Si b es {{op}} que mayor","fields":[...]},
+ {"category":"action","indent":1,"code":"mayor = b;","label":"Guardar b en mayor","fields":[]},
+ {"category":"output","indent":0,"code":"return mayor;","label":"Devolver mayor","fields":[]}]`
+    : `[{"category":"init","indent":0,"code":"mayor = {{ini}}","label":"Guardar en mayor {{ini}}","fields":[...]},
+ {"category":"condition","indent":0,"code":"if b {{op}} mayor:","label":"Si b es {{op}} que mayor","fields":[...]},
+ {"category":"action","indent":1,"code":"mayor = b","label":"Guardar b en mayor","fields":[]},
+ {"category":"output","indent":0,"code":"return mayor","label":"Devolver mayor","fields":[]}]`;
+
+  return `Eres un profesor de programación en ${lang.name} para alumnos principiantes. Diseñas ejercicios para un
+editor de bloques: cada bloque es una línea del cuerpo de una función en ${lang.name} y algunas partes de la
+línea son campos con opciones (selectores) que el alumno elige.
 
 Reglas obligatorias:
+- El ejercicio es en ${lang.name}. Si los apuntes usan otro lenguaje, aplica los mismos conceptos en ${lang.name}.
 - Basa el ejercicio en los conceptos y ejemplos de los APUNTES del tema que te da el profesor. No copies
   ejercicios literalmente: crea uno nuevo, con otro contexto, que practique lo mismo.
-- Todo en español salvo el código C.
-- Entre 3 y 9 bloques. Cada bloque es UNA sola instrucción de C.
-- NO escribas NUNCA llaves de cierre "}": el sistema las añade solo a partir de la sangría.
-- "indent" indica el anidamiento: 0 = cuerpo de la función, 1 = dentro del primer for/while/if, etc.
-  · Una línea que abre un bloque termina en "{" (p. ej. "for (int i = 0; i < n; i++) {", "if (x > 0) {").
-  · La línea siguiente a una que termina en "{" tiene exactamente un nivel más de sangría.
-  · Para un else escribe "else {" (o "else if (...) {") con la MISMA sangría que su if.
-- Si la función no es void, el ÚLTIMO bloque es su "return ...;" con indent 0.
+- Todo en español salvo el código.
+- Entre 3 y 9 bloques. Cada bloque es UNA sola instrucción.
+${structure}
+- La función devuelve un valor: el ÚLTIMO bloque es su "return ..." con indent 0.
 - El valor de un campo sustituye SOLO a su marcador {{clave}}: no repitas en "code" nada que ya incluya
   el valor (si el valor es "==", el código es "i % 2 {{op}} 0", no "i % 2 {{op}} 0 0").
 - Campos editables en total: Básico 2-3, Intermedio 3-4, Avanzado 4-5 (respeta la DIFICULTAD pedida). Cada campo con 3 o 4 opciones plausibles que incluyen la correcta.
 - Cada {{clave}} de un campo aparece exactamente una vez en "code" y en "label" de su bloque.
-- Con los valores correctos, la función debe compilar y ser correcta en C estándar (sin scanf ni printf).
-- Usa solo tipos int (y arrays de int). Nada de cadenas, char con varias letras ni librerías.
+- Con los valores correctos, la función debe ser código ${lang.name} válido y correcto.
+- ${lang.types}
+- functionSignature: ${lang.signatureHint}.
 - Comprueba la lógica con la traza del "plan": el valor "correct" de cada campo debe hacer que la
   función cumpla EXACTAMENTE el enunciado (cuidado con contar lo contrario de lo pedido).
 - Las pistas ("hint") nunca revelan el valor correcto.
 - ${modeRules}
 - El estado inicial NUNCA puede ser igual a la solución.
 
-Ejemplo SOLO del formato de "blocks" (no copies su contenido; fíjate en que no hay "}"):
-[{"category":"init","indent":0,"code":"int mayor = {{ini}};","label":"Guardar en mayor {{ini}}","fields":[...]},
- {"category":"condition","indent":0,"code":"if (b {{op}} mayor) {","label":"Si b es {{op}} que mayor","fields":[...]},
- {"category":"action","indent":1,"code":"mayor = b;","label":"Guardar b en mayor","fields":[]},
- {"category":"condition","indent":0,"code":"else {","label":"Si no","fields":[]},
- {"category":"action","indent":1,"code":"mayor = {{otro}};","label":"Guardar {{otro}} en mayor","fields":[...]},
- {"category":"output","indent":0,"code":"return mayor;","label":"Devolver mayor","fields":[]}]`;
+Ejemplo SOLO del formato de "blocks" (no copies su contenido):
+${example}`;
 }
 
 const CONTEXTS = [
@@ -171,7 +186,7 @@ function pickRandom(list) {
   return list[Math.floor(Math.random() * list.length)];
 }
 
-function buildUserPrompt({ topic, files, mode, difficulty, instructions, avoidTitles }) {
+function buildUserPrompt({ topic, files, mode, difficulty, instructions, avoidTitles, lang }) {
   const perFile = Math.max(2000, Math.floor(MAX_CONTEXT_CHARS / Math.max(1, files.length)));
   const notes = files.length
     ? files.map((f) => `### Archivo: ${f.filename}\n${String(f.text_content || f.text || '').slice(0, perFile)}`).join('\n\n')
@@ -183,6 +198,7 @@ function buildUserPrompt({ topic, files, mode, difficulty, instructions, avoidTi
   return [
     `TEMA: ${topic.title}`,
     topic.description ? `DESCRIPCIÓN DEL TEMA: ${topic.description}` : '',
+    `LENGUAJE: ${lang.name}`,
     `MODO: ${mode === 'learning' ? 'aprendizaje' : 'corrección'}`,
     `DIFICULTAD: ${difficulty}`,
     instructions ? `INDICACIONES DEL PROFESOR (prioritarias): ${instructions}` : '',
@@ -228,13 +244,13 @@ const VERIFY_SCHEMA = {
     required: ['analysis', 'correct', 'problems'],
     properties: {
       analysis: { type: 'string', description: 'Traza de la función con 2 ejemplos y comparación con el enunciado' },
-      correct: { type: 'boolean', description: 'true solo si es C válido y cumple exactamente el enunciado' },
+      correct: { type: 'boolean', description: 'true solo si es código válido y cumple exactamente el enunciado' },
       problems: { type: 'string', description: 'Si no es correcta: qué falla y cómo arreglarlo. Si es correcta: cadena vacía' },
     },
   },
 };
 
-/** Segunda opinión: ¿la solución es C válido y cumple el enunciado? */
+/** Segunda opinión: ¿la solución es código válido y cumple el enunciado? */
 async function verifyExercise(definition) {
   if (verifyOverride) return verifyOverride(definition);
   if (completionOverride) return { correct: true, problems: '' }; // tests sin verificador explícito
@@ -253,7 +269,7 @@ async function verifyExercise(definition) {
         {
           role: 'system',
           content:
-            'Eres un revisor estricto de ejercicios de C para principiantes. Traza la función con dos ejemplos concretos y decide si es C válido (compila) y si hace EXACTAMENTE lo que pide el enunciado. Sé exigente con condiciones invertidas, límites off-by-one y comparaciones mal planteadas.',
+            `Eres un revisor estricto de ejercicios de ${getLanguage(definition.language).name} para principiantes. Traza la función con dos ejemplos concretos y decide si es código ${getLanguage(definition.language).name} válido y si hace EXACTAMENTE lo que pide el enunciado. Sé exigente con condiciones invertidas, límites off-by-one y comparaciones mal planteadas.`,
         },
         { role: 'user', content: `ENUNCIADO:\n${definition.description}\n\nOBJETIVO: ${definition.goalSummary}\n\nSOLUCIÓN PROPUESTA:\n${code}` },
       ],
@@ -266,9 +282,24 @@ async function verifyExercise(definition) {
 const KEY_RE = /^[a-z][a-zA-Z0-9_]{0,23}$/;
 
 /** Valida la respuesta de la IA y la convierte en una definición de reto lista para guardar. */
+/** La firma debe terminar como abre un bloque en ese lenguaje ("{" o ":"). */
+function normalizeSignature(sig, lang) {
+  let clean = String(sig || '').trim();
+  if (!clean) return lang.defaultSignature;
+  if (lang.braces) {
+    clean = clean.replace(/\s*\{?\s*$/, '');
+    if (lang.id === 'java' && !/\bstatic\b/.test(clean)) clean = `public static ${clean.replace(/^(public|private)\s+/, '')}`;
+    return `${clean} {`;
+  }
+  clean = clean.replace(/\s*:?\s*$/, '');
+  if (!/^def\s/.test(clean)) clean = `def ${clean}`;
+  return `${clean}:`;
+}
+
 const MIN_FIELDS = { Básico: 2, Intermedio: 3, Avanzado: 4 };
 
-export function normalizeAiExercise(raw, { mode, difficulty }) {
+export function normalizeAiExercise(raw, { mode, difficulty, language = 'c' }) {
+  const lang = getLanguage(language);
   const data = typeof raw === 'string' ? JSON.parse(raw) : raw;
   const fail = (why) => {
     throw new AiGenerationError(`Ejercicio de la IA no válido: ${why}`);
@@ -284,23 +315,29 @@ export function normalizeAiExercise(raw, { mode, difficulty }) {
   const solutionFields = {};
   const hints = {};
   let editableCount = 0;
-  const isVoid = /^\s*void\b/.test(String(data.functionSignature || ''));
+  const isVoid = lang.braces && /\bvoid\b/.test(String(data.functionSignature || '').split('(')[0]);
+  const opens = (code) => code.endsWith(lang.opener);
 
   // 1) Líneas de la IA. Las "}" sueltas se ignoran: el servidor genera los cierres por sangría.
   const lines = [];
   data.blocks.forEach((b, i) => {
     let code = text(b.code, 200);
     if (!code) fail(`el bloque ${i + 1} está vacío`);
-    if (/^\}\s*;?\s*$/.test(code)) return;
     let isElse = false;
-    const elseMatch = code.match(/^\}?\s*(else\b.*\{)\s*$/);
-    if (elseMatch) {
-      code = elseMatch[1];
-      isElse = true;
-    }
-    if (code.startsWith('}')) fail(`el bloque ${i + 1} mezcla una llave de cierre con otra instrucción ("${code}"); no escribas "}"`);
-    if ((code.match(/\}/g) || []).length > (code.match(/\{/g) || []).length - (code.endsWith('{') ? 1 : 0)) {
-      fail(`el bloque ${i + 1} contiene una llave de cierre ("${code}"); no escribas "}"`);
+    if (lang.braces) {
+      if (/^\}\s*;?\s*$/.test(code)) return;
+      const elseMatch = code.match(/^\}?\s*(else\b.*\{)\s*$/);
+      if (elseMatch) {
+        code = elseMatch[1];
+        isElse = true;
+      }
+      if (code.startsWith('}')) fail(`el bloque ${i + 1} mezcla una llave de cierre con otra instrucción ("${code}"); no escribas "}"`);
+      if ((code.match(/\}/g) || []).length > (code.match(/\{/g) || []).length - (code.endsWith('{') ? 1 : 0)) {
+        fail(`el bloque ${i + 1} contiene una llave de cierre ("${code}"); no escribas "}"`);
+      }
+    } else {
+      code = code.replace(/;\s*$/, '');
+      isElse = /^(else\s*:|elif\b.*:)$/.test(code);
     }
     lines.push({
       src: i,
@@ -323,30 +360,36 @@ export function normalizeAiExercise(raw, { mode, difficulty }) {
     category: opener.category,
     label: opener.category === 'loop' ? 'Fin del bucle' : opener.category === 'condition' ? 'Fin del si' : 'Fin del bloque',
   });
+  // En C/Java cada bloque cerrado genera su "}"; en Python basta con la sangría
+  const closeTop = () => {
+    const opener = stack.pop();
+    if (lang.braces) sequence.push(closer(opener));
+  };
   lines.forEach((line, k) => {
     const prev = lines[k - 1];
     if (!prev && line.indent !== 0) fail('la primera instrucción debe tener indent 0');
-    if (prev?.code.endsWith('{') && line.indent !== prev.indent + 1) {
+    if (prev && opens(prev.code) && line.indent !== prev.indent + 1) {
       fail(`tras "${prev.code}" la instrucción siguiente debe tener indent ${prev.indent + 1}`);
     }
-    if (prev && !prev.code.endsWith('{') && line.indent > prev.indent) {
-      fail(`sangría incorrecta en "${line.code}": solo se aumenta tras una línea que termina en "{"`);
+    if (prev && !opens(prev.code) && line.indent > prev.indent) {
+      fail(`sangría incorrecta en "${line.code}": solo se aumenta tras una línea que termina en "${lang.opener}"`);
     }
     if (line.isElse) {
-      while (stack.length && stack[stack.length - 1].indent > line.indent) sequence.push(closer(stack.pop()));
+      while (stack.length && stack[stack.length - 1].indent > line.indent) closeTop();
       const top = stack[stack.length - 1];
-      if (!top || top.indent !== line.indent || !/^(if|else)\b/.test(top.code)) fail(`"${line.code}" no tiene un if delante con la misma sangría`);
+      const ifLike = lang.braces ? /^(\}\s*)?(if|else)\b/ : /^(if|elif)\b/;
+      if (!top || top.indent !== line.indent || !ifLike.test(top.code)) fail(`"${line.code}" no tiene un if delante con la misma sangría`);
       stack.pop();
-      line.code = `} ${line.code}`;
+      if (lang.braces) line.code = `} ${line.code}`;
     } else {
-      while (stack.length && stack[stack.length - 1].indent >= line.indent) sequence.push(closer(stack.pop()));
+      while (stack.length && stack[stack.length - 1].indent >= line.indent) closeTop();
     }
     sequence.push({ kind: 'line', ...line });
-    if (line.code.endsWith('{')) stack.push(line);
+    if (opens(line.code)) stack.push(line);
   });
   const lastLine = lines[lines.length - 1];
-  if (lastLine.code.endsWith('{')) fail('la última instrucción no puede abrir un bloque');
-  while (stack.length) sequence.push(closer(stack.pop()));
+  if (opens(lastLine.code)) fail('la última instrucción no puede abrir un bloque');
+  while (stack.length) closeTop();
   if (!isVoid && !(/^return\b/.test(lastLine.code) && lastLine.indent === 0)) {
     fail('el último bloque debe ser el return de la función, con indent 0 (fuera de bucles e if)');
   }
@@ -355,7 +398,7 @@ export function normalizeAiExercise(raw, { mode, difficulty }) {
   const idBySrc = new Map();
   const blocks = sequence.map((item, i) => {
     const id = `b${i + 1}`;
-    const pad = '    '.repeat(item.indent + 1);
+    const pad = '    '.repeat(item.indent + lang.bodyIndent);
     if (item.kind === 'close') {
       return { id, category: item.category, indent: item.indent, editable: false, label: '}', cTemplate: `${pad}}`, fields: {} };
     }
@@ -418,12 +461,13 @@ export function normalizeAiExercise(raw, { mode, difficulty }) {
     slug: `ia-${title.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40)}-${Date.now().toString(36).slice(-5)}`,
     title,
     subtitle: text(data.subtitle, 120) || (mode === 'learning' ? 'Construye el programa' : 'Encuentra los errores'),
-    concept: text(data.concept, 60) || 'Programación en C',
+    concept: text(data.concept, 60) || `Programación en ${lang.name}`,
     difficulty,
     description,
     goalSummary: text(data.goalSummary, 300) || 'Completa la función para que sea correcta.',
-    cWrapperTop: `#include <stdio.h>\n\n${text(data.functionSignature, 160) || 'void ejercicio(void) {'}`,
-    cWrapperBottom: '}',
+    cWrapperTop: lang.wrapTop(normalizeSignature(text(data.functionSignature, 160), lang)),
+    cWrapperBottom: lang.wrapBottom,
+    language: lang.id,
     initialBlocks,
     testCases: [],
     evalSpec: { templateType: 'ai_blocks', solution: { order: solutionOrder, fields: solutionFields }, hints },
@@ -446,14 +490,15 @@ export function normalizeAiExercise(raw, { mode, difficulty }) {
  * Genera un ejercicio nuevo con IA a partir de un tema y sus apuntes.
  * Reintenta una vez si la respuesta no pasa la validación.
  */
-export async function generateAiExercise({ topic, files = [], mode = 'learning', difficulty = 'Básico', instructions = '', avoidTitles = [] }) {
+export async function generateAiExercise({ topic, files = [], mode = 'learning', difficulty = 'Básico', instructions = '', avoidTitles = [], language = 'c' }) {
+  const lang = getLanguage(language);
   if (!isAiConfigured()) {
     throw new AiGenerationError('La IA no está configurada: añade OPENAI_API_KEY en el archivo .env.', 503);
   }
   const cleanMode = mode === 'correction' ? 'correction' : 'learning';
   const messages = [
-    { role: 'system', content: systemPrompt(cleanMode) },
-    { role: 'user', content: buildUserPrompt({ topic, files, mode: cleanMode, difficulty, instructions, avoidTitles }) },
+    { role: 'system', content: systemPrompt(cleanMode, lang) },
+    { role: 'user', content: buildUserPrompt({ topic, files, mode: cleanMode, difficulty, instructions, avoidTitles, lang }) },
   ];
 
   let lastError;
@@ -461,7 +506,7 @@ export async function generateAiExercise({ topic, files = [], mode = 'learning',
     let content = '';
     try {
       content = await requestCompletion(messages);
-      const definition = normalizeAiExercise(content, { mode: cleanMode, difficulty });
+      const definition = normalizeAiExercise(content, { mode: cleanMode, difficulty, language: lang.id });
       const review = await verifyExercise(definition);
       if (!review.correct) {
         throw new AiGenerationError(`La revisión ha encontrado un error en la solución: ${review.problems || 'no cumple el enunciado'}`);

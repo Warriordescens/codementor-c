@@ -350,6 +350,7 @@ export function formatChallengeRow(row) {
     aiGenerated: Boolean(row.ai_generated),
     topicId: row.topic_id ? Number(row.topic_id) : null,
     isPractice: Boolean(row.is_practice),
+    language: row.language || 'c',
   };
 }
 

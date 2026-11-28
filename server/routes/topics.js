@@ -34,6 +34,7 @@ const generateSchema = z.object({
   difficulty: z.enum(['Básico', 'Intermedio', 'Avanzado']).optional().default('Básico'),
   count: z.number().int().min(1).max(5).optional().default(1),
   instructions: z.string().trim().max(500).optional().default(''),
+  language: z.enum(['c', 'java', 'python']).optional().default('c'),
 });
 
 function formatTopic(row) {
@@ -117,7 +118,7 @@ router.get(
         [topic.id]
       ),
       db.all(
-        `SELECT c.id, c.title, c.mode, c.difficulty, c.concept,
+        `SELECT c.id, c.title, c.mode, c.difficulty, c.concept, c.language,
                 (SELECT COUNT(*) FROM assignments a WHERE a.challenge_id = c.id) AS assignment_count
          FROM challenges c WHERE c.topic_id = $1 AND c.is_practice = 0 ORDER BY c.id DESC`,
         [topic.id]
@@ -132,6 +133,7 @@ router.get(
         mode: e.mode,
         difficulty: e.difficulty,
         concept: e.concept,
+        language: e.language || 'c',
         assignmentCount: Number(e.assignment_count),
       })),
       aiConfigured: isAiConfigured(),
@@ -233,12 +235,12 @@ router.post(
     const existing = await db.all('SELECT title FROM challenges WHERE topic_id = $1 ORDER BY id DESC LIMIT 15', [topic.id]);
     const avoidTitles = existing.map((e) => e.title);
 
-    const { mode, difficulty, count, instructions } = req.body;
+    const { mode, difficulty, count, instructions, language } = req.body;
     const created = [];
     const errors = [];
     for (let i = 0; i < count; i++) {
       try {
-        const def = await generateAiExercise({ topic, files, mode, difficulty, instructions, avoidTitles });
+        const def = await generateAiExercise({ topic, files, mode, difficulty, instructions, avoidTitles, language });
         const challenge = await createCustomChallenge(db, { ...def, topicId: topic.id, createdBy: req.user.id });
         created.push(challenge);
         avoidTitles.unshift(def.title);
