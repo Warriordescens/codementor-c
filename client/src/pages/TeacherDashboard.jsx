@@ -193,9 +193,10 @@ export default function TeacherDashboard() {
   const recentChats = overview?.recentChats || [];
   const globalPedagogyMode = overview?.globalPedagogyMode || 'socratic';
 
+  // Depende de overview (estable entre renders) y no de `students`, que se recrea como [] cada vez.
   const selectedStudent = useMemo(
-    () => students.find((s) => String(s.id) === String(selectedStudentId)) || null,
-    [students, selectedStudentId]
+    () => (overview?.students || []).find((s) => String(s.id) === String(selectedStudentId)) || null,
+    [overview, selectedStudentId]
   );
 
   const handleApplyPedagogy = async ({ target, pedagogyMode }) => {

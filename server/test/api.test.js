@@ -109,6 +109,22 @@ describe('API HTTP & RBAC Integration (PostgreSQL, Modo Demo)', () => {
     assert.equal(chat.data.studentMessage.sender, 'student');
     assert.equal(chat.data.aiMessage.sender, 'ai');
     assert.equal(chat.data.aiMessage.diagnosis.misconception, 'assignment_in_if');
+
+    // Todos los idiomas de la interfaz (incluido el serbio) son válidos para el chat
+    for (const uiLanguage of ['es', 'ca', 'en', 'sr']) {
+      const localized = await api('/api/chat', {
+        method: 'POST',
+        user: 'alumno1',
+        body: { challengeId: ch1.id, message: `Pregunta en ${uiLanguage}`, uiLanguage },
+      });
+      assert.equal(localized.status, 201, `uiLanguage ${uiLanguage} debería aceptarse`);
+    }
+    const unknownLanguage = await api('/api/chat', {
+      method: 'POST',
+      user: 'alumno1',
+      body: { challengeId: ch1.id, message: 'Hola', uiLanguage: 'xx' },
+    });
+    assert.equal(unknownLanguage.status, 400);
   });
 
   it('flujo de profesor: overview filtrado por clase (1º DAW y 1º DAM), cambio de pedagogía y pista directa', async () => {
@@ -204,7 +220,10 @@ describe('API HTTP & RBAC Integration (PostgreSQL, Modo Demo)', () => {
     assert.equal(edited.status, 200);
     assert.equal(edited.data.message.body, 'Mensaje editado');
 
-    const recipientThread = await api(`/api/messages/thread/${teacher.id}`, { user: 'profe' });
+    // El profesor abre la conversación con el alumno (el remitente), no consigo mismo.
+    const studentId = sent.data.message.senderId;
+    const recipientThread = await api(`/api/messages/thread/${studentId}`, { user: 'profe' });
+    assert.equal(recipientThread.status, 200);
     assert.ok(recipientThread.data.messages.some((message) => message.id === messageId && message.body === 'Mensaje editado'));
 
     const deleted = await api(`/api/messages/${messageId}`, { method: 'DELETE', user: 'alumno1' });

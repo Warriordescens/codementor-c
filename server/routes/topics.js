@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getDb } from '../db/database.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
+import { uiLanguageSchema } from '../services/uiLanguages.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { extractDocumentText, MAX_FILE_BYTES } from '../services/documentText.js';
 import { generateAiExercise, hasOpenAiKey, isAiConfigured } from '../services/aiExerciseGenerator.js';
@@ -36,7 +37,7 @@ const generateSchema = z.object({
   count: z.number().int().min(1).max(5).optional().default(1),
   instructions: z.string().trim().max(500).optional().default(''),
   language: z.enum(['c', 'java', 'python']).optional().default('c'),
-  uiLanguage: z.enum(['es', 'ca', 'en']).optional(),
+  uiLanguage: uiLanguageSchema.optional(),
 });
 
 function formatTopic(row) {

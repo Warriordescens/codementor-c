@@ -17,3 +17,7 @@ client/dist/
 # Logs y archivos del sistema
 *.log
 .DS_Store
+
+# Configuración local del IDE (IntelliJ / WebStorm / VS Code)
+.idea/
+.vscode/

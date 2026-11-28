@@ -4,6 +4,7 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { z } from 'zod';
 import { validateBody } from '../middleware/validate.js';
+import { uiLanguageSchema } from '../services/uiLanguages.js';
 import { findVisibleAssignment, listActivitiesForStudent } from '../repositories/classroomRepo.js';
 import { createCustomChallenge } from '../repositories/challengesRepo.js';
 import { requireClassroom } from '../middleware/classroom.js';
@@ -16,7 +17,7 @@ const practiceSchema = z.object({
   topicId: z.union([z.number().int().positive(), z.string().regex(/^\d+$/)]),
   difficulty: z.enum(['Básico', 'Intermedio', 'Avanzado']).optional().default('Básico'),
   language: z.enum(['c', 'java', 'python']).optional().default('c'),
-  uiLanguage: z.enum(['es', 'ca', 'en']).optional(),
+  uiLanguage: uiLanguageSchema.optional(),
 });
 
 const router = express.Router();

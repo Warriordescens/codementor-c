@@ -168,25 +168,27 @@ Sin `OPENAI_API_KEY`, el tutor funciona en **Modo Demo IA** (reglas pedagógicas
 | `npm run dev` | Lanza backend y frontend a la vez |
 | `npm run build` | Compila el frontend de producción en `client/dist/` |
 | `npm run lint` | ESLint sobre `server/`, `client/src/` y `scripts/` |
-| `npm test` | Tests del backend (`node --test`) |
+| `npm test` | Todos los tests: backend (`test:server`) y cliente (`test:client`), con `node --test` |
 | `npm run check:env` | Comprueba Node, `.env`, conexión a la base de datos y OpenAI sin mostrar secretos |
-| `npm run db:up` / `db:down` | Postgres local en Docker (solo para los tests) |
 
 ### Pruebas automatizadas
 
-> Los tests **nunca usan Supabase**: se conectan a `TEST_DATABASE_URL` o, por defecto, al PostgreSQL local de Docker (`localhost:5433/codementor_c_test`) y reinician sus datos. Levanta antes la base local con `npm run db:up`.
+> Los tests del backend **borran y vuelven a crear sus datos**, así que **nunca** deben apuntar a la base de Supabase compartida. Se conectan a `TEST_DATABASE_URL` (por defecto `postgresql://codementor:codementor_hack_2026@localhost:5433/codementor_c_test`): define esa variable con un PostgreSQL de pruebas desechable. En GitHub Actions la CI levanta su propio PostgreSQL y los ejecuta en cada push.
 
 - `auth.test.js`: contraseñas, tokens, registro con códigos de rol y login.
 - `classroom.test.js`: actividades visibles por alumno, notas, compañeros y mensajes.
 - `teacher.test.js`: generación, edición y publicación de tareas por público y notas.
 - `admin.test.js`: reglas de cuentas, clases, limpieza y reinicio.
-- `generator.test.js`: todo el banco de ejercicios en ambos modos y dificultades.
+- `ai.test.js`: generador de ejercicios con IA (temas, apuntes, práctica del alumno) con respuestas simuladas.
+- `profile-classrooms.test.js`: perfiles, avatares y varias clases por usuario.
+- `client/test/flowchartModel.test.js`: modelo del diagrama de flujo (decisiones, bucles y ramas).
 - `evaluator.test.js`, `analytics.test.js`, `api.test.js`, `p0-p2.test.js`, `ai-coach.test.js`: evaluador de C, semáforo, RBAC y tutor.
 
 ### Despliegue
 
 - **Healthchecks**: `/api/health/live` y `/api/health/ready` (comprueba PostgreSQL).
-- **Docker** (`Dockerfile` multi-stage): `docker build -t codementor-c .` y `docker run -p 3001:3001 --env-file .env codementor-c`. En producción exige `DATABASE_URL` y `SESSION_SECRET`.
+- **Producción**: `npm run build` y luego `NODE_ENV=production npm --prefix server start`. La API sirve también el frontend compilado (`client/dist`). En producción exige `DATABASE_URL` y `SESSION_SECRET`, y los errores internos (5xx) no se muestran al usuario.
+- **Límites de uso**: chat con la IA, envíos, login/registro y generación de ejercicios con IA tienen límite por minuto (`RATE_LIMIT_CHAT_MAX`, `RATE_LIMIT_SUBMISSIONS_MAX`, `RATE_LIMIT_AUTH_MAX`, `RATE_LIMIT_AI_GENERATION_MAX`).
 - **CI** (`.github/workflows/ci.yml`): lint, tests con PostgreSQL 16 y build en cada push o pull request a `main`.
 
 > Guía de presentación de 3 minutos en [`PITCH_DEMO_GUIDE.md`](PITCH_DEMO_GUIDE.md).
@@ -200,7 +202,7 @@ codementor-c/
 ├── .env.example            # Plantilla de variables de entorno
 ├── scripts/check-env.js    # Diagnóstico de entorno
 ├── server/                 # Express + Socket.IO + PostgreSQL (pg) + OpenAI
-│   ├── db/                 # Migraciones, seed y pool PostgreSQL
+│   ├── db/                 # Migraciones (db/migrations), seed y pool PostgreSQL
 │   ├── middleware/         # Sesiones (token firmado) y validación con zod
 │   ├── routes/             # auth, classroom, messages, teacher, admin, challenges, submissions, chat, dashboard
 │   ├── repositories/       # Consultas (aula, retos, entregas, usuarios)
@@ -209,8 +211,9 @@ codementor-c/
 └── client/                 # React 19 + Vite 6 + Tailwind 4
     └── src/
         ├── pages/          # Landing, Login, Register, student/, teacher/, admin/, shared/
-        ├── components/     # Bloques, visor C, memoria, chat, dashboard, UI
-        ├── context/        # AuthContext (sesión) y SocketContext (tiempo real)
+        ├── components/     # Diagrama de flujo (blocks/), visor de código, memoria, chat, dashboard, UI
+        ├── context/        # Auth, Classroom, Preferences y Socket (tiempo real)
+        ├── i18n/           # Traducciones: castellano (claves), català, English y Srpski
         └── hooks/          # useHashRoute (rutas #/...) y useUnreadMessages
 ```
 
