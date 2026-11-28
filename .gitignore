@@ -1,0 +1,19 @@
+# Dependencias
+node_modules/
+
+# Variables de entorno
+.env
+client/.env
+server/.env
+
+# Base de datos SQLite local
+server/db/*.db
+server/db/*.db-shm
+server/db/*.db-wal
+
+# Compilación del cliente
+client/dist/
+
+# Logs y archivos del sistema
+*.log
+.DS_Store
