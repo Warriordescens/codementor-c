@@ -3,7 +3,7 @@ import { AlertCircle, ArrowLeft, Bell, CheckCircle2, Code2, Loader2, Lock } from
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
-import { getBehaviorMeta, getPedagogyMeta, updateBlockField } from '../../utils/formatters';
+import { describeBlock, getBehaviorMeta, getPedagogyMeta, updateBlockField } from '../../utils/formatters';
 import BlockEditor from '../../components/blocks/BlockEditor';
 import ChallengeInfo from '../../components/challenge/ChallengeInfo';
 import TestResults from '../../components/challenge/TestResults';
@@ -48,6 +48,7 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
   const [blocks, setBlocks] = useState([]);
   const [changedBlocksCount, setChangedBlocksCount] = useState(0);
   const [activeBlockId, setActiveBlockId] = useState(null);
+  const [selectedBlockId, setSelectedBlockId] = useState(null);
   const [showCCode, setShowCCode] = useState(false);
   const [viewedCCodeSession, setViewedCCodeSession] = useState(false);
   const [showMemory, setShowMemory] = useState(false);
@@ -77,6 +78,13 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
       ) || null,
     [activities, activity]
   );
+
+  // Bloque seleccionado en el diagrama para preguntar al mentor (desaparece si se reinician los bloques).
+  const selectedBlock = useMemo(
+    () => (selectedBlockId == null ? null : blocks.find((block) => String(block.id) === String(selectedBlockId)) || null),
+    [blocks, selectedBlockId]
+  );
+  const selectedBlockText = selectedBlock ? describeBlock(selectedBlock) : '';
 
   const showToast = useCallback((message, tone = 'indigo') => {
     setToast({ message, tone });
@@ -234,6 +242,13 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
     }
   };
 
+  // Preguntas desde el chat: si hay un bloque seleccionado en el diagrama, la pregunta lo menciona
+  // explícitamente para que el mentor (y el profesor que revise el chat) sepan a qué bloque se refiere.
+  const handleSendChatFromPanel = (messageText) => {
+    if (!selectedBlockText) return handleSendChat(messageText);
+    return handleSendChat(`${tr('Sobre el bloque')} «${selectedBlockText}»: ${messageText}`.slice(0, 2000));
+  };
+
   const handleSendChat = async (messageText) => {
     if (sendingChat) return;
     setSendingChat(true);
@@ -349,6 +364,8 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
                 onReset={handleResetBlocks}
                 onSubmit={handleSubmitSolution}
                 onHoverBlock={setActiveBlockId}
+                selectedBlockId={selectedBlock ? selectedBlockId : null}
+                onSelectBlock={setSelectedBlockId}
               />
 
               {codeUnlocked ? (
@@ -392,8 +409,10 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
             messages={chatMessages}
             pedagogyMode={effectivePedagogyMode}
             sending={sendingChat}
-            onSendMessage={handleSendChat}
+            onSendMessage={handleSendChatFromPanel}
             pedagogyNotice={pedagogyNotice}
+            selectedBlockText={selectedBlockText}
+            onClearSelectedBlock={() => setSelectedBlockId(null)}
           />
         </div>
       </div>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BrainCircuit, Loader2, Send, Sparkles } from 'lucide-react';
+import { BrainCircuit, Loader2, MousePointerClick, Send, Sparkles, X } from 'lucide-react';
 import { getPedagogyMeta } from '../../utils/formatters';
 import ChatMessage from './ChatMessage';
 import { t as tr } from '../../i18n';
@@ -10,12 +10,21 @@ const QUICK_CHIPS = [
   tr('No entiendo el bucle'),
 ];
 
+// Sugerencias cuando el alumno tiene un bloque seleccionado en el diagrama.
+const BLOCK_CHIPS = [
+  tr('¿Qué hace este bloque?'),
+  tr('¿Está bien colocado este bloque?'),
+  tr('¿Qué valor debería elegir aquí?'),
+];
+
 export default function ChatPanel({
   messages = [],
   pedagogyMode = 'socratic',
   sending = false,
   onSendMessage,
   pedagogyNotice = null,
+  selectedBlockText = '',
+  onClearSelectedBlock,
 }) {
   const [input, setInput] = useState('');
   const bottomRef = useRef(null);
@@ -102,8 +111,27 @@ export default function ChatPanel({
 
       {/* Quick chips + Input */}
       <div className="border-t border-slate-800/90 bg-slate-950/60 p-3">
+        {selectedBlockText && (
+          <div className="mb-2.5 flex items-start gap-2 rounded-xl border border-indigo-400/40 bg-indigo-500/10 px-2.5 py-2 animate-fade-in">
+            <MousePointerClick className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-300" />
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-indigo-300">{tr('Preguntando sobre el bloque')}</p>
+              <p className="mt-0.5 break-words font-mono text-[11px] text-slate-100">{selectedBlockText}</p>
+            </div>
+            <button
+              type="button"
+              onClick={onClearSelectedBlock}
+              aria-label={tr('Quitar bloque seleccionado')}
+              title={tr('Quitar bloque seleccionado')}
+              className="shrink-0 rounded-md p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
         <div className="mb-2.5 flex flex-wrap gap-1.5">
-          {QUICK_CHIPS.map((chip) => (
+          {(selectedBlockText ? BLOCK_CHIPS : QUICK_CHIPS).map((chip) => (
             <button
               key={chip}
               type="button"
@@ -121,7 +149,7 @@ export default function ChatPanel({
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder={tr('Escribe tu duda sobre este reto...')}
+            placeholder={selectedBlockText ? tr('Pregunta sobre el bloque seleccionado...') : tr('Escribe tu duda sobre este reto...')}
             disabled={sending}
             className="w-full rounded-xl border border-slate-700/80 bg-slate-900/90 px-3.5 py-2 text-xs text-white placeholder-slate-500 outline-none transition-colors focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/25 disabled:opacity-50"
           />

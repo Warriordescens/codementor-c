@@ -14,6 +14,8 @@ export default function BlockEditor({
   onReset,
   onSubmit,
   onHoverBlock,
+  selectedBlockId,
+  onSelectBlock,
 }) {
   return (
     <div className="glass-panel flex flex-col rounded-2xl">
@@ -50,6 +52,8 @@ export default function BlockEditor({
         onReorder={onReorder}
         onFieldChange={onFieldChange}
         onHoverBlock={onHoverBlock}
+        selectedBlockId={selectedBlockId}
+        onSelectBlock={onSelectBlock}
       />
 
       {/* Footer Actions */}
