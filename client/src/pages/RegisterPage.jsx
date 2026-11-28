@@ -104,7 +104,7 @@ export default function RegisterPage() {
     return (
       <AuthLayout wide>
         <div className="glass-panel rounded-2xl p-6 sm:p-8">
-          <h1 className="text-2xl font-extrabold tracking-tight text-white">Create account</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-white">Create account</h1>
           <p className="mt-1 text-sm text-slate-400">¿Qué tipo de cuenta quieres crear?</p>
 
           <div className="mt-6 grid gap-3 sm:grid-cols-3">
@@ -160,7 +160,7 @@ export default function RegisterPage() {
 
         <div className="flex items-center gap-2.5">
           <Icon className={`h-6 w-6 ${accountType.tone.split(' ').pop()}`} />
-          <h1 className="text-2xl font-extrabold tracking-tight text-white">
+          <h1 className="text-2xl font-bold tracking-tight text-white">
             Cuenta de {accountType.title.toLowerCase()}
           </h1>
         </div>

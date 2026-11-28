@@ -206,7 +206,7 @@ export default function AccountsPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">Cuentas</h1>
+          <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">Cuentas</h1>
           <p className="mt-0.5 text-xs text-slate-400">
             Crea cuentas de alumnos, profesores y administradores. Puedes modificar alumnos, profesores y tu propia cuenta.
           </p>
@@ -226,7 +226,7 @@ export default function AccountsPage() {
           ].map(([label, n]) => (
             <div key={label} className="glass-panel rounded-2xl p-4">
               <div className="text-xs text-slate-400">{label}</div>
-              <div className="mt-1 text-2xl font-extrabold text-white">{n}</div>
+              <div className="mt-1 text-2xl font-bold text-white">{n}</div>
             </div>
           ))}
         </div>
@@ -284,7 +284,7 @@ export default function AccountsPage() {
                   <tr key={u.id} className="hover:bg-slate-800/30">
                     <td className="px-4 py-2.5">
                       <div className="flex items-center gap-2.5">
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold text-white" style={{ backgroundColor: u.avatarColor }}>
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold text-white avatar-soft" style={{ backgroundColor: u.avatarColor }}>
                           {getInitials(u.name)}
                         </div>
                         <div>

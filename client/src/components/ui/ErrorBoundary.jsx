@@ -48,7 +48,7 @@ export default class ErrorBoundary extends Component {
               <button
                 type="button"
                 onClick={this.handleRetry}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-indigo-500/20 transition-colors hover:bg-indigo-400"
+                className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-indigo-500 px-4 py-2 text-xs font-semibold text-slate-950 shadow-lg transition-colors hover:bg-indigo-400"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Reintentar vista

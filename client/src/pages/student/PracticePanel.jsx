@@ -49,7 +49,7 @@ export default function PracticePanel({ onCreated }) {
   const selected = topics?.find((t) => String(t.id) === topicId);
 
   return (
-    <section className="rounded-2xl border border-indigo-500/30 bg-gradient-to-br from-indigo-500/10 to-violet-500/5 p-4">
+    <section className="rounded-2xl border border-indigo-500/30 p-4 bg-indigo-500/10">
       <div className="flex items-start gap-3">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/20 text-indigo-200">
           <Sparkles className="h-5 w-5" />

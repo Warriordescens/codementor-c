@@ -63,7 +63,7 @@ export default function ErrorRadar({ errorRadar = [] }) {
                 {/* Frequency bar */}
                 <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-800/90">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-indigo-400 transition-all duration-300"
+                    className="h-full rounded-full transition-all duration-300 bg-rose-500"
                     style={{ width: `${widthPct}%` }}
                   />
                 </div>

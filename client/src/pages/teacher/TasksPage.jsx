@@ -314,7 +314,7 @@ export default function TasksPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">Tareas</h1>
+          <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">Tareas</h1>
           <p className="mt-0.5 text-xs text-slate-400">Crea ejercicios a mano o genéralos con IA a partir de los apuntes de un tema, y publícalos.</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -323,7 +323,7 @@ export default function TasksPage() {
           </Button>
           <a
             href="#/profesor/temas"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-400/30 bg-gradient-to-r from-indigo-500 to-violet-500 px-3 py-1.5 text-xs font-medium text-white shadow-lg shadow-indigo-500/25 hover:from-indigo-400 hover:to-violet-400"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-400/30 px-3 py-1.5 text-xs font-medium text-slate-950 shadow-lg bg-indigo-500 hover:bg-indigo-400"
           >
             <Sparkles className="h-3.5 w-3.5" /> Generar con IA desde un tema
           </a>

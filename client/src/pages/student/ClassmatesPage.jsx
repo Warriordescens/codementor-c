@@ -7,7 +7,7 @@ function Person({ person, action }) {
   return (
     <div className="flex items-center gap-3 rounded-xl border border-slate-800/90 bg-slate-900/60 px-3 py-2.5">
       <div
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white ring-1 ring-white/10"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white ring-1 ring-white/10 avatar-soft"
         style={{ backgroundColor: person.avatarColor || '#6366f1' }}
       >
         {getInitials(person.name)}
@@ -34,7 +34,7 @@ export default function ClassmatesPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">Compañeros</h1>
+        <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">Compañeros</h1>
         <p className="mt-0.5 text-xs text-slate-400">
           {data ? `Clase ${data.classGroup} · ${data.students.length} alumnos` : 'Tu clase'}
         </p>

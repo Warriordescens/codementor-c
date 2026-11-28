@@ -1,14 +1,10 @@
-import { Terminal } from 'lucide-react';
-
 export function BrandMark({ onClick }) {
   return (
-    <a href="#/" onClick={onClick} className="flex items-center gap-3">
-      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-500 shadow-lg shadow-indigo-500/30">
-        <Terminal className="h-5 w-5 text-white" />
-      </div>
-      <span className="text-lg font-extrabold tracking-tight text-white">
-        CodeMentor <span className="text-indigo-400">C</span>
-      </span>
+    <a href="#/" onClick={onClick} className="group inline-flex items-center font-mono text-base text-slate-200">
+      <span className="text-indigo-400">~/</span>
+      <span className="font-semibold">codementor</span>
+      <span className="text-indigo-400">.c</span>
+      <span className="caret text-indigo-400" aria-hidden="true" />
     </a>
   );
 }
@@ -30,7 +26,6 @@ export function FormField({ label, hint, error, children }) {
 export default function AuthLayout({ children, wide = false }) {
   return (
     <div className="bg-ide-grid relative min-h-screen overflow-hidden px-4 py-8 sm:px-6">
-      <div className="pointer-events-none absolute -top-24 left-1/2 h-96 w-[720px] max-w-full -translate-x-1/2 rounded-full bg-indigo-600/15 blur-3xl" />
       <div className="relative mx-auto max-w-6xl">
         <div className="mb-10">
           <BrandMark />

@@ -42,7 +42,7 @@ export default function ChatPanel({
       <div className="border-b border-slate-800/90 bg-slate-900/75 px-4 py-3.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500/30 to-cyan-500/25 text-indigo-300 ring-1 ring-indigo-400/35">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl text-indigo-300 ring-1 ring-indigo-400/35 bg-indigo-500/30">
               <BrainCircuit className="h-4 w-4" />
             </div>
             <div>
@@ -129,7 +129,7 @@ export default function ChatPanel({
             type="submit"
             disabled={sending || !input.trim()}
             aria-label="Enviar pregunta"
-            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-indigo-500 text-white shadow-md shadow-indigo-500/25 transition-all hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-indigo-500 text-slate-950 shadow-md transition-all hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           </button>

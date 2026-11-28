@@ -1,4 +1,4 @@
-import { LogOut, Radio, Terminal } from 'lucide-react';
+import { LogOut, Radio } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { getInitials, ROLE_META } from '../../utils/formatters';
@@ -13,15 +13,12 @@ export default function Navbar({ tabs = [], activeTab }) {
   const roleInfo = ROLE_META[role] || ROLE_META.student;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#0b101d]/90 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-xl">
       <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2 px-3 py-2 sm:px-5">
-        <a href="#/" className="flex shrink-0 items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-500 shadow-lg shadow-indigo-500/25 sm:h-9 sm:w-9">
-            <Terminal className="h-4 w-4 text-white sm:h-5 sm:w-5" />
-          </div>
-          <span className="hidden whitespace-nowrap text-sm font-bold tracking-tight text-white md:inline sm:text-base">
-            CodeMentor <span className="text-indigo-400">C</span>
-          </span>
+        <a href="#/" className="flex shrink-0 items-center font-mono text-sm text-slate-200 sm:text-base">
+          <span className="text-indigo-400">~/</span>
+          <span className="font-semibold">codementor</span>
+          <span className="text-indigo-400">.c</span>
         </a>
 
         <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2">
@@ -39,7 +36,7 @@ export default function Navbar({ tabs = [], activeTab }) {
 
           <div className="flex shrink-0 items-center gap-2 rounded-xl border border-slate-800/90 bg-slate-900/75 px-2 py-1.5">
             <div
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white ring-1 ring-white/10"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white ring-1 ring-white/10 avatar-soft"
               style={{ backgroundColor: user?.avatarColor || '#6366f1' }}
             >
               {getInitials(user?.name || user?.username)}

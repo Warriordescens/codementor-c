@@ -29,7 +29,7 @@ export default function LoginPage() {
   return (
     <AuthLayout>
       <div className="glass-panel rounded-2xl p-6 sm:p-8">
-        <h1 className="text-2xl font-extrabold tracking-tight text-white">Log in</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-white">Log in</h1>
         <p className="mt-1 text-sm text-slate-400">Entra con tu usuario y contraseña.</p>
 
         <form onSubmit={onSubmit} className="mt-6 space-y-4">

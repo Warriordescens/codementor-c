@@ -25,7 +25,7 @@ export default function StudentsPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">Alumnos</h1>
+          <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">Alumnos</h1>
           <p className="mt-0.5 text-xs text-slate-400">
             {data ? `${data.students.length} alumnos · ${data.totalAssignments} tareas publicadas` : 'Cargando...'}
           </p>
@@ -69,7 +69,7 @@ export default function StudentsPage() {
                     <td className="px-4 py-2.5">
                       <div className="flex items-center gap-2.5">
                         <div
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold text-white"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold text-white avatar-soft"
                           style={{ backgroundColor: s.avatarColor }}
                         >
                           {getInitials(s.name)}

@@ -7,7 +7,7 @@ export default function ChatMessage({ message, onPickSuggestion }) {
 
   if (sender === 'teacher') {
     return (
-      <div className="rounded-2xl border border-amber-400/50 bg-gradient-to-br from-amber-500/18 via-amber-500/10 to-orange-500/10 p-3.5 shadow-lg shadow-amber-500/10 animate-fade-in">
+      <div className="rounded-2xl border border-amber-400/50 p-3.5 shadow-lg animate-fade-in bg-amber-500/18">
         <div className="mb-1.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-bold text-amber-300">
             <GraduationCap className="h-4 w-4" />
@@ -48,7 +48,7 @@ export default function ChatMessage({ message, onPickSuggestion }) {
 
   return (
     <div className="flex items-start gap-2.5 animate-fade-in">
-      <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500/30 to-cyan-500/30 text-cyan-300 ring-1 ring-cyan-400/30">
+      <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl text-cyan-300 ring-1 ring-cyan-400/30 bg-indigo-500/30">
         <Bot className="h-4 w-4" />
       </div>
 

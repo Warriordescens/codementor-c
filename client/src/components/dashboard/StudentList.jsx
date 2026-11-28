@@ -126,7 +126,7 @@ export default function StudentList({
                 {/* Left: Identity & Status */}
                 <div className="flex items-start gap-3 min-w-0">
                   <div
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white shadow-inner ring-1 ring-white/10"
+                    className="avatar-soft flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white shadow-inner ring-1 ring-white/10"
                     style={{
                       backgroundColor: student.avatarColor || '#4f46e5',
                     }}
@@ -184,7 +184,7 @@ export default function StudentList({
                     <div className="flex items-center gap-1.5" title="Retos completados">
                       <div className="h-1.5 w-14 overflow-hidden rounded-full bg-slate-800">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-400 transition-all"
+                          className="h-full rounded-full transition-all bg-indigo-500"
                           style={{ width: `${pct}%` }}
                         />
                       </div>

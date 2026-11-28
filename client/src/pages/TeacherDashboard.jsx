@@ -309,7 +309,7 @@ export default function TeacherDashboard() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+            <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
               Panel de Aula en Tiempo Real
             </h1>
             <Badge tone={connected ? 'emerald' : 'amber'} dot pulse={connected}>
@@ -367,7 +367,7 @@ export default function TeacherDashboard() {
 
       {/* Dismissible Guided Jury Tour */}
       {showJuryTour && (
-        <section className="glass-panel relative overflow-hidden rounded-2xl border border-indigo-500/35 bg-gradient-to-br from-indigo-950/40 via-slate-900/80 to-cyan-950/30 p-4 animate-fade-in">
+        <section className="glass-panel relative overflow-hidden rounded-2xl border border-indigo-500/35 p-4 animate-fade-in bg-indigo-950/40">
           <div className="mb-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-indigo-300" />
@@ -429,7 +429,7 @@ export default function TeacherDashboard() {
               className={`glass-panel rounded-2xl border p-4 transition-colors ${borderTone}`}
             >
               <div className="text-xs font-medium text-slate-400">{kpi.label}</div>
-              <div className="mt-1.5 text-2xl font-extrabold tracking-tight text-white">
+              <div className="mt-1.5 text-2xl font-bold tracking-tight text-white">
                 {kpi.value}
               </div>
               <div className="mt-1 text-[11px] text-slate-400">{kpi.sub}</div>

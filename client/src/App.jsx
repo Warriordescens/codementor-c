@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Loader2, Terminal } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useAuth } from './context/AuthContext';
 import { useHashRoute } from './hooks/useHashRoute';
 import AdminArea from './pages/admin/AdminArea';
@@ -40,8 +40,9 @@ export default function App() {
   if (isLoading) {
     return (
       <div className="bg-ide-grid flex min-h-screen flex-col items-center justify-center gap-4 px-4">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-500 shadow-xl shadow-indigo-500/30 animate-pulse-ring">
-          <Terminal className="h-6 w-6 text-white" />
+        <div className="font-mono text-lg text-slate-200">
+          <span className="text-indigo-400">~/</span>codementor<span className="text-indigo-400">.c</span>
+          <span className="caret" aria-hidden="true" />
         </div>
         <div className="flex items-center gap-2 text-sm text-slate-300">
           <Loader2 className="h-4 w-4 animate-spin text-indigo-400" />

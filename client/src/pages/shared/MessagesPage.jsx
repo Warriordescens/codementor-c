@@ -8,7 +8,7 @@ import { formatClockTime, formatRelativeTime, getInitials, ROLE_META } from '../
 function Avatar({ name, color, size = 'h-9 w-9' }) {
   return (
     <div
-      className={`flex ${size} shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white ring-1 ring-white/10`}
+      className={`avatar-soft flex ${size} shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white ring-1 ring-white/10`}
       style={{ backgroundColor: color || '#6366f1' }}
     >
       {getInitials(name)}
@@ -253,7 +253,7 @@ export default function MessagesPage({ selectedId, onSelect, emptyHint }) {
             <button
               type="submit"
               disabled={!draft.trim() || sending}
-              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-indigo-500 text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-indigo-500 text-slate-950 transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-40"
               aria-label="Enviar"
             >
               {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}

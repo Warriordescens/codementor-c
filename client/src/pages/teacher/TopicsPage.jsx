@@ -108,7 +108,7 @@ function TopicList({ navigate }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">Temas</h1>
+          <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">Temas</h1>
           <p className="mt-0.5 text-xs text-slate-400">
             Sube los apuntes de cada tema y la IA generará ejercicios a partir de ellos.
           </p>
@@ -459,7 +459,7 @@ function TopicDetail({ topicId, navigate }) {
             <ArrowLeft className="h-3.5 w-3.5" /> Volver a temas
           </a>
           <div className="mt-1 flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">{topic.title}</h1>
+            <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">{topic.title}</h1>
             {topic.visibleToStudents ? <Badge tone="emerald">Visible para practicar</Badge> : <Badge tone="slate">Oculto a los alumnos</Badge>}
           </div>
           {topic.description && <p className="mt-0.5 text-xs text-slate-400">{topic.description}</p>}

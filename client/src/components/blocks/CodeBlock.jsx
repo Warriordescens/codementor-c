@@ -94,9 +94,9 @@ export default function CodeBlock({
         catStyle.border
       } ${catStyle.bg} ${
         isDragging
-          ? 'z-30 scale-[1.01] border-indigo-400/80 bg-slate-900/95 shadow-2xl shadow-indigo-500/25 ring-2 ring-indigo-400/50'
+          ? 'z-30 scale-[1.01] border-indigo-400/80 bg-slate-900/95 shadow-2xl ring-2 ring-indigo-400/50'
           : isHighlighted
-            ? 'border-indigo-400/75 bg-indigo-500/15 shadow-lg shadow-indigo-500/15 ring-1 ring-indigo-400/50'
+            ? 'border-indigo-400/75 bg-indigo-500/15 shadow-lg ring-1 ring-indigo-400/50'
             : 'border-slate-700/70 hover:border-slate-600/90'
       }`}
     >

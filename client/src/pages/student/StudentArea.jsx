@@ -96,7 +96,7 @@ export default function StudentArea({ segments, navigate }) {
     content = (
       <div className="space-y-5">
         <div>
-          <h1 className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">Mensajes</h1>
+          <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">Mensajes</h1>
           <p className="mt-0.5 text-xs text-slate-400">Habla con tu profesor.</p>
         </div>
         <MessagesPage

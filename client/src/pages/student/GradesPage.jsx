@@ -21,7 +21,7 @@ export default function GradesPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">Notas</h1>
+        <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">Notas</h1>
         <p className="mt-0.5 text-xs text-slate-400">Aquí aparecen las notas que tu profesor ha publicado.</p>
       </div>
 
@@ -38,17 +38,17 @@ export default function GradesPage() {
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="glass-panel rounded-2xl p-4">
               <div className="text-xs text-slate-400">Nota media</div>
-              <div className={`mt-1 text-3xl font-extrabold ${data.average !== null ? gradeTone(data.average) : 'text-slate-500'}`}>
+              <div className={`mt-1 text-3xl font-bold ${data.average !== null ? gradeTone(data.average) : 'text-slate-500'}`}>
                 {data.average !== null ? data.average.toFixed(2) : '—'}
               </div>
             </div>
             <div className="glass-panel rounded-2xl p-4">
               <div className="text-xs text-slate-400">Notas publicadas</div>
-              <div className="mt-1 text-3xl font-extrabold text-white">{data.grades.length}</div>
+              <div className="mt-1 text-3xl font-bold text-white">{data.grades.length}</div>
             </div>
             <div className="glass-panel rounded-2xl p-4">
               <div className="text-xs text-slate-400">Pendientes de publicar</div>
-              <div className="mt-1 text-3xl font-extrabold text-slate-300">{data.pendingCount}</div>
+              <div className="mt-1 text-3xl font-bold text-slate-300">{data.pendingCount}</div>
             </div>
           </div>
 
@@ -77,7 +77,7 @@ export default function GradesPage() {
                           </p>
                         )}
                       </div>
-                      <div className={`text-2xl font-extrabold ${gradeTone(g.grade)}`}>{g.grade}</div>
+                      <div className={`text-2xl font-bold ${gradeTone(g.grade)}`}>{g.grade}</div>
                     </li>
                   );
                 })}

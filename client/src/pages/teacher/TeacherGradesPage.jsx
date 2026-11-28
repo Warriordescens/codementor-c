@@ -85,7 +85,7 @@ function GradeRow({ row, assignmentId, onSaved }) {
     <tr className="align-top hover:bg-slate-800/30">
       <td className="px-4 py-2.5">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold text-white" style={{ backgroundColor: row.avatarColor }}>
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold text-white avatar-soft" style={{ backgroundColor: row.avatarColor }}>
             {getInitials(row.name)}
           </div>
           <div>
@@ -121,7 +121,7 @@ function GradeRow({ row, assignmentId, onSaved }) {
         />
         {error && <div className="mt-1 text-[11px] text-rose-300">{error}</div>}
       </td>
-      <td className="px-4 py-2.5 text-lg font-extrabold text-white">{row.score ?? '—'}</td>
+      <td className="px-4 py-2.5 text-lg font-bold text-white">{row.score ?? '—'}</td>
       <td className="px-4 py-2.5">
         <div className="flex gap-1">
           <Button size="xs" onClick={() => save()} disabled={!dirty} loading={saving} title="Guardar nota">
@@ -187,7 +187,7 @@ export default function TeacherGradesPage({ assignmentId, navigate }) {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">Notas</h1>
+        <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">Notas</h1>
         <p className="mt-0.5 text-xs text-slate-400">
           La nota automática sale de la corrección (10 al primer intento, −0,5 por intento extra, mínimo 5 si se resuelve). Puedes ajustarla y
           decidir cuándo la ven los alumnos.

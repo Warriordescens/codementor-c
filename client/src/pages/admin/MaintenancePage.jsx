@@ -121,7 +121,7 @@ export default function MaintenancePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">Mantenimiento</h1>
+        <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">Mantenimiento</h1>
         <p className="mt-0.5 text-xs text-slate-400">Estado del sistema, clases y limpieza de datos.</p>
       </div>
 

@@ -2,7 +2,7 @@ import { Loader2 } from 'lucide-react';
 
 const VARIANTS = {
   primary:
-    'bg-gradient-to-r from-indigo-500 to-violet-500 hover:from-indigo-400 hover:to-violet-400 text-white shadow-lg shadow-indigo-500/25 border border-indigo-400/30',
+    'bg-indigo-500 hover:bg-indigo-400 text-slate-950 font-semibold border border-indigo-400/60',
   secondary:
     'bg-slate-800/90 hover:bg-slate-700/90 text-slate-100 border border-slate-700/80 hover:border-slate-600',
   ghost:

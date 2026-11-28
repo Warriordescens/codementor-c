@@ -289,7 +289,7 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Volver a {modeMeta.short.toLowerCase()}
           </a>
-          <h1 className="mt-1 truncate text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+          <h1 className="mt-1 truncate text-xl font-bold tracking-tight text-white sm:text-2xl">
             {activity.title}
           </h1>
         </div>
