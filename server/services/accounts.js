@@ -48,6 +48,10 @@ function b64url(input) {
   return Buffer.from(input).toString('base64url');
 }
 
+export function signValue(data) {
+  return sign(String(data)).slice(0, 22);
+}
+
 function sign(data) {
   return crypto.createHmac('sha256', getSessionSecret()).update(data).digest('base64url');
 }

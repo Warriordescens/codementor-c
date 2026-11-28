@@ -5,6 +5,7 @@ import pg from 'pg';
 import { CHALLENGES_CATALOG } from '../services/evaluator.js';
 import { seedSimulatedActivity } from '../services/simulated.js';
 import { ensureDemoPasswords } from '../services/accounts.js';
+import { avatarUrlFor } from '../services/avatars.js';
 
 const { Pool } = pg;
 
@@ -311,6 +312,10 @@ export async function setGlobalPedagogyMode(mode, db = getDb()) {
   return mode;
 }
 
+/** Columnas de users sin avatar_data (la foto se sirve aparte). */
+export const USER_COLUMNS =
+  'id, username, email, name, role, class_group, pedagogy_mode, is_simulated, avatar_color, avatar_version, preferences, password_hash, created_at';
+
 export function formatUserRow(row, globalPedagogyMode = 'socratic') {
   if (!row) return null;
   return {
@@ -324,6 +329,7 @@ export function formatUserRow(row, globalPedagogyMode = 'socratic') {
     effectivePedagogyMode: row.pedagogy_mode || globalPedagogyMode,
     isSimulated: Boolean(row.is_simulated),
     avatarColor: row.avatar_color || '#6366f1',
+    avatarUrl: avatarUrlFor(row.id, row.avatar_version),
     preferences: parseJsonCol(row.preferences, {}) || {},
     createdAt: row.created_at,
   };

@@ -6,6 +6,9 @@ import { z } from 'zod';
 import { validateBody } from '../middleware/validate.js';
 import { findVisibleAssignment, listActivitiesForStudent } from '../repositories/classroomRepo.js';
 import { createCustomChallenge } from '../repositories/challengesRepo.js';
+import { requireClassroom } from '../middleware/classroom.js';
+import { listMembers } from '../repositories/classroomsRepo.js';
+import { avatarUrlFor } from '../services/avatars.js';
 import { generateAiExercise, isAiConfigured } from '../services/aiExerciseGenerator.js';
 
 const PRACTICE_PER_HOUR = Number(process.env.PRACTICE_PER_HOUR) || 10;
@@ -18,13 +21,13 @@ const practiceSchema = z.object({
 
 const router = express.Router();
 
-router.use(requireAuth, requireRole('student'));
+router.use(requireAuth, requireRole('student'), requireClassroom);
 
 // GET /api/classroom/activities — tareas hechas y por hacer
 router.get(
   '/activities',
   asyncHandler(async (req, res) => {
-    const activities = await listActivitiesForStudent(getDb(), req.user);
+    const activities = await listActivitiesForStudent(getDb(), req.user, req.classroom.id);
     res.json({ activities });
   })
 );
@@ -34,9 +37,9 @@ router.get(
   '/activities/:assignmentId',
   asyncHandler(async (req, res) => {
     const db = getDb();
-    const assignment = await findVisibleAssignment(db, req.user, req.params.assignmentId);
+    const assignment = await findVisibleAssignment(db, req.user, req.classroom.id, req.params.assignmentId);
     if (!assignment) return res.status(404).json({ error: 'Actividad no encontrada.' });
-    const activity = (await listActivitiesForStudent(db, req.user)).find(
+    const activity = (await listActivitiesForStudent(db, req.user, req.classroom.id)).find(
       (a) => a.assignmentId === Number(assignment.id)
     );
     res.json({ activity });
@@ -47,7 +50,7 @@ router.get(
 router.get(
   '/grades',
   asyncHandler(async (req, res) => {
-    const activities = await listActivitiesForStudent(getDb(), req.user);
+    const activities = await listActivitiesForStudent(getDb(), req.user, req.classroom.id);
     const grades = activities
       .filter((a) => a.gradesPublished && a.grade !== null)
       .map((a) => ({
@@ -66,34 +69,23 @@ router.get(
   })
 );
 
-// GET /api/classroom/classmates — compañeros de clase y profesorado
+// GET /api/classroom/classmates — compañeros de la clase activa y su profesor
 router.get(
   '/classmates',
   asyncHandler(async (req, res) => {
     const db = getDb();
-    const [students, teachers] = await Promise.all([
-      db.all(
-        `SELECT id, name, username, avatar_color FROM users
-         WHERE role = 'student' AND class_group = $1
-         ORDER BY name ASC`,
-        [req.user.classGroup]
-      ),
-      db.all(
-        `SELECT DISTINCT u.id, u.name, u.username, u.avatar_color FROM users u
-         LEFT JOIN classrooms c ON c.teacher_id = u.id
-         WHERE u.role = 'teacher' AND (c.code = $1 OR u.class_group = $1)
-         ORDER BY u.name ASC`,
-        [req.user.classGroup]
-      ),
-    ]);
-    const fmt = (r) => ({
-      id: Number(r.id),
-      name: r.name,
-      username: r.username,
-      avatarColor: r.avatar_color,
-      isMe: Number(r.id) === req.user.id,
+    const members = await listMembers(db, req.classroom.id);
+    const teacher = req.classroom.teacher_id
+      ? await db.get('SELECT id, name, username, avatar_color, avatar_version FROM users WHERE id = $1', [req.classroom.teacher_id])
+      : null;
+    res.json({
+      classroom: { id: Number(req.classroom.id), name: req.classroom.name },
+      classGroup: req.classroom.name,
+      students: members.map((m) => ({ ...m, isMe: m.id === req.user.id })),
+      teachers: teacher
+        ? [{ id: Number(teacher.id), name: teacher.name, username: teacher.username, avatarColor: teacher.avatar_color, avatarUrl: avatarUrlFor(teacher.id, teacher.avatar_version), isMe: false }]
+        : [],
     });
-    res.json({ classGroup: req.user.classGroup, students: students.map(fmt), teachers: teachers.map(fmt) });
   })
 );
 
@@ -104,7 +96,8 @@ router.get(
     const rows = await getDb().all(
       `SELECT t.id, t.title, t.description,
               (SELECT COUNT(*) FROM topic_files f WHERE f.topic_id = t.id) AS file_count
-       FROM topics t WHERE t.visible_to_students = 1 ORDER BY t.created_at DESC, t.id DESC`
+       FROM topics t WHERE t.visible_to_students = 1 AND t.classroom_id = $1 ORDER BY t.created_at DESC, t.id DESC`,
+      [req.classroom.id]
     );
     res.json({
       aiConfigured: isAiConfigured(),
@@ -119,7 +112,10 @@ router.post(
   validateBody(practiceSchema),
   asyncHandler(async (req, res) => {
     const db = getDb();
-    const topic = await db.get('SELECT * FROM topics WHERE id = $1 AND visible_to_students = 1', [Number(req.body.topicId)]);
+    const topic = await db.get('SELECT * FROM topics WHERE id = $1 AND visible_to_students = 1 AND classroom_id = $2', [
+      Number(req.body.topicId),
+      req.classroom.id,
+    ]);
     if (!topic) return res.status(404).json({ error: 'Tema no disponible.' });
 
     const recent = await db.get(
@@ -156,8 +152,9 @@ router.post(
 
     const challenge = await createCustomChallenge(db, { ...def, topicId: topic.id, isPractice: true, createdBy: req.user.id });
     const insert = await db.run(
-      `INSERT INTO assignments (challenge_id, teacher_id, audience_type, is_practice) VALUES ($1, NULL, 'students', 1) RETURNING id`,
-      [challenge.id]
+      `INSERT INTO assignments (challenge_id, teacher_id, audience_type, is_practice, classroom_id)
+       VALUES ($1, NULL, 'students', 1, $2) RETURNING id`,
+      [challenge.id, req.classroom.id]
     );
     await db.run('INSERT INTO assignment_students (assignment_id, user_id) VALUES ($1, $2)', [insert.lastInsertRowid, req.user.id]);
     res.status(201).json({ assignmentId: Number(insert.lastInsertRowid), challengeId: challenge.id, title: challenge.title });

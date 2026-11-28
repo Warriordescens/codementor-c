@@ -10,15 +10,16 @@ export function computeAutoGrade({ passed, attempts, bestScore }) {
   return null;
 }
 
+// $1 = alumno, $2 = clase activa
 const VISIBLE_TO_STUDENT = `
-  (a.audience_type = 'all'
-   OR (a.audience_type = 'class' AND a.audience_class = $2)
-   OR (a.audience_type = 'students' AND EXISTS (
-         SELECT 1 FROM assignment_students s WHERE s.assignment_id = a.id AND s.user_id = $1)))
+  (a.classroom_id = $2
+   AND (a.audience_type IN ('all', 'class')
+        OR (a.audience_type = 'students' AND EXISTS (
+              SELECT 1 FROM assignment_students s WHERE s.assignment_id = a.id AND s.user_id = $1))))
 `;
 
-/** Tareas visibles para un alumno con su progreso y la nota (si está publicada). */
-export async function listActivitiesForStudent(db, user) {
+/** Tareas visibles para un alumno en una clase, con su progreso y la nota (si está publicada). */
+export async function listActivitiesForStudent(db, user, classroomId) {
   const rows = await db.all(
     `SELECT a.id AS assignment_id, a.due_at, a.published_at, a.grades_published, a.is_practice,
             c.id AS challenge_id, c.title, c.subtitle, c.concept, c.difficulty, c.mode, c.description, c.language,
@@ -33,7 +34,7 @@ export async function listActivitiesForStudent(db, user) {
      LEFT JOIN grades g ON g.assignment_id = a.id AND g.user_id = $1
      WHERE ${VISIBLE_TO_STUDENT}
      ORDER BY a.published_at DESC, a.id DESC`,
-    [user.id, user.classGroup]
+    [user.id, Number(classroomId)]
   );
 
   return rows.map((r) => {
@@ -65,26 +66,27 @@ export async function listActivitiesForStudent(db, user) {
   });
 }
 
-export async function findVisibleAssignment(db, user, assignmentId) {
+export async function findVisibleAssignment(db, user, classroomId, assignmentId) {
   return db.get(
     `SELECT a.* FROM assignments a WHERE a.id = $3 AND ${VISIBLE_TO_STUDENT}`,
-    [user.id, user.classGroup, Number(assignmentId)]
+    [user.id, Number(classroomId), Number(assignmentId)]
   );
 }
 
-/** Alumnos destinatarios de una tarea (resuelve all / class / students). */
+/** Alumnos destinatarios de una tarea: toda su clase o una selección de alumnos. */
 export async function listAssignmentStudents(db, assignment) {
-  if (assignment.audience_type === 'all') {
-    return db.all("SELECT * FROM users WHERE role = 'student' ORDER BY is_simulated ASC, name ASC");
-  }
-  if (assignment.audience_type === 'class') {
+  if (assignment.audience_type === 'all' || assignment.audience_type === 'class') {
     return db.all(
-      "SELECT * FROM users WHERE role = 'student' AND class_group = $1 ORDER BY is_simulated ASC, name ASC",
-      [assignment.audience_class]
+      `SELECT u.id, u.username, u.name, u.avatar_color, u.avatar_version, u.is_simulated
+       FROM classroom_members m JOIN users u ON u.id = m.user_id
+       WHERE m.classroom_id = $1 AND u.role = 'student'
+       ORDER BY u.is_simulated ASC, u.name ASC`,
+      [assignment.classroom_id]
     );
   }
   return db.all(
-    `SELECT u.* FROM users u JOIN assignment_students s ON s.user_id = u.id
+    `SELECT u.id, u.username, u.name, u.avatar_color, u.avatar_version, u.is_simulated
+     FROM users u JOIN assignment_students s ON s.user_id = u.id
      WHERE s.assignment_id = $1 ORDER BY u.is_simulated ASC, u.name ASC`,
     [assignment.id]
   );
