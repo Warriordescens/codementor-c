@@ -25,7 +25,6 @@ import {
   getErrorTagMeta,
   getPedagogyMeta,
 } from '../utils/formatters';
-import ChallengeCreatorModal from '../components/dashboard/ChallengeCreatorModal';
 import ChatTracker from '../components/dashboard/ChatTracker';
 import ErrorRadar from '../components/dashboard/ErrorRadar';
 import PedagogyControl from '../components/dashboard/PedagogyControl';
@@ -85,7 +84,6 @@ export default function TeacherDashboard() {
   const [savingPedagogy, setSavingPedagogy] = useState(false);
   const [sendingHint, setSendingHint] = useState(false);
   const [showJuryTour, setShowJuryTour] = useState(false);
-  const [creatorModalOpen, setCreatorModalOpen] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [resettingDemo, setResettingDemo] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
@@ -335,11 +333,13 @@ export default function TeacherDashboard() {
           <Button
             variant="primary"
             size="sm"
-            onClick={() => setCreatorModalOpen(true)}
-            title="Crear un nuevo reto de C personalizado para toda la clase"
+            onClick={() => {
+              window.location.hash = '#/profesor/tareas';
+            }}
+            title="Crear y publicar tareas para tus alumnos"
           >
             <Plus className="h-3.5 w-3.5" />
-            + Crear Reto
+            Crear tarea
           </Button>
           <Button
             variant={showJuryTour ? 'primary' : 'secondary'}
@@ -589,15 +589,6 @@ export default function TeacherDashboard() {
         </div>
       </div>
 
-      {/* No-Code Challenge Creator Modal */}
-      <ChallengeCreatorModal
-        open={creatorModalOpen}
-        onClose={() => setCreatorModalOpen(false)}
-        onCreated={(created) => {
-          pulseTicker(`Nuevo reto creado: ${created?.title || 'Reto personalizado'}`);
-          loadOverview(true);
-        }}
-      />
 
       {/* 1-Click Classroom Demo Reset Modal */}
       <Modal

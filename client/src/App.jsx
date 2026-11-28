@@ -8,7 +8,7 @@ import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import StudentArea from './pages/student/StudentArea';
-import TeacherDashboard from './pages/TeacherDashboard';
+import TeacherArea from './pages/teacher/TeacherArea';
 
 const HOME_BY_ROLE = {
   student: '/alumno',
@@ -56,6 +56,7 @@ export default function App() {
   if (!areaAllowed) return null;
 
   if (area === 'alumno') return <StudentArea segments={segments} navigate={navigate} />;
+  if (area === 'profesor') return <TeacherArea segments={segments} navigate={navigate} />;
 
   const tabs =
     role === 'admin'
@@ -63,13 +64,12 @@ export default function App() {
           { id: 'admin', label: 'Administración', href: '#/admin', icon: ShieldCheck },
           { id: 'profesor', label: 'Vista profesor', href: '#/profesor', icon: Users },
         ]
-      : [{ id: 'profesor', label: 'Aula', href: '#/profesor', icon: Users }];
+      : [];
 
   return (
     <div className="bg-ide-grid min-h-screen pb-10">
       <Navbar tabs={tabs} activeTab={area} />
       {area === 'admin' && <AdminPage />}
-      {area === 'profesor' && <TeacherDashboard />}
     </div>
   );
 }

@@ -112,6 +112,23 @@ export const api = {
   getThread: (userId) => apiFetch(`/api/messages/thread/${userId}`),
   sendMessage: (payload) => apiFetch('/api/messages', { method: 'POST', body: payload }),
 
+  // Profesor: alumnos, ejercicios, tareas y notas
+  getTeacherClasses: () => apiFetch('/api/teacher/classes'),
+  getTeacherStudents: () => apiFetch('/api/teacher/students'),
+  getExercises: () => apiFetch('/api/teacher/exercises'),
+  generateExercise: (payload) => apiFetch('/api/teacher/exercises/generate', { method: 'POST', body: payload }),
+  createExercise: (payload) => apiFetch('/api/teacher/exercises', { method: 'POST', body: payload }),
+  updateExercise: (id, payload) => apiFetch(`/api/teacher/exercises/${id}`, { method: 'PATCH', body: payload }),
+  deleteExercise: (id) => apiFetch(`/api/teacher/exercises/${id}`, { method: 'DELETE' }),
+  getAssignments: () => apiFetch('/api/teacher/assignments'),
+  publishAssignment: (payload) => apiFetch('/api/teacher/assignments', { method: 'POST', body: payload }),
+  deleteAssignment: (id) => apiFetch(`/api/teacher/assignments/${id}`, { method: 'DELETE' }),
+  getAssignmentGrades: (id) => apiFetch(`/api/teacher/assignments/${id}/grades`),
+  setGrade: (assignmentId, userId, payload) =>
+    apiFetch(`/api/teacher/assignments/${assignmentId}/grades/${userId}`, { method: 'PUT', body: payload }),
+  publishGrades: (id, published) =>
+    apiFetch(`/api/teacher/assignments/${id}/publish-grades`, { method: 'POST', body: { published } }),
+
   getDashboardOverview: () => apiFetch('/api/dashboard/overview'),
   getDashboardStudent: (userId) => apiFetch(`/api/dashboard/student/${userId}`),
   createCustomChallenge: (payload) =>

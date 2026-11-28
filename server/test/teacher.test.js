@@ -1,0 +1,172 @@
+import { describe, it, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { startTestServer } from './helpers.js';
+import { buildSolutionBlocks } from '../services/exerciseGenerator.js';
+
+describe('Profesor: ejercicios, publicación y notas (HTTP)', () => {
+  let t;
+  const ids = {};
+  before(async () => {
+    t = await startTestServer();
+    const students = await t.api('/api/teacher/students', { user: 'profe' });
+    for (const s of students.data.students) ids[s.username] = s.id;
+  });
+  after(async () => {
+    await t?.stop();
+  });
+
+  it('solo profesor/admin acceden a /api/teacher', async () => {
+    assert.equal((await t.api('/api/teacher/students', { user: 'alumno1' })).status, 403);
+    assert.equal((await t.api('/api/teacher/students', { user: 'admin' })).status, 200);
+  });
+
+  it('lista de alumnos con progreso y clases', async () => {
+    const res = await t.api('/api/teacher/students', { user: 'profe' });
+    assert.equal(res.status, 200);
+    assert.ok(res.data.students.length >= 8);
+    assert.equal(res.data.totalAssignments, 6);
+    const classes = await t.api('/api/teacher/classes', { user: 'profe' });
+    assert.equal(classes.data.classes[0].code, '1º DAW');
+    assert.ok(classes.data.classes[0].students >= 8);
+  });
+
+  it('genera un ejercicio con IA (banco local), lo edita y lo publica a un alumno concreto', async () => {
+    const gen = await t.api('/api/teacher/exercises/generate', {
+      method: 'POST',
+      user: 'profe',
+      body: { mode: 'correction', templateType: 'condition_guard', difficulty: 'Intermedio' },
+    });
+    assert.equal(gen.status, 201);
+    assert.equal(gen.data.generatedBy, 'banco');
+    const ch = gen.data.challenge;
+    assert.equal(ch.mode, 'correction');
+
+    const edit = await t.api(`/api/teacher/exercises/${ch.id}`, {
+      method: 'PATCH',
+      user: 'profe',
+      body: { title: 'Corrige: reto editado' },
+    });
+    assert.equal(edit.data.challenge.title, 'Corrige: reto editado');
+
+    const list = await t.api('/api/teacher/exercises', { user: 'profe' });
+    const mine = list.data.exercises.find((e) => e.id === ch.id);
+    assert.ok(mine.canEdit && !mine.isCatalog && mine.assignmentCount === 0);
+    assert.ok(list.data.exercises.some((e) => e.isCatalog && !e.canEdit));
+
+    const pub = await t.api('/api/teacher/assignments', {
+      method: 'POST',
+      user: 'profe',
+      body: { challengeId: ch.id, audienceType: 'students', studentIds: [ids.alumno1] },
+    });
+    assert.equal(pub.status, 201);
+    assert.equal(pub.data.assignment.audienceLabel, '1 alumno');
+
+    const a1 = await t.api('/api/classroom/activities', { user: 'alumno1' });
+    const a2 = await t.api('/api/classroom/activities', { user: 'alumno2' });
+    assert.ok(a1.data.activities.some((a) => a.challengeId === ch.id));
+    assert.ok(!a2.data.activities.some((a) => a.challengeId === ch.id));
+    ids.privateAssignment = pub.data.assignment.id;
+    ids.privateChallenge = ch;
+  });
+
+  it('publicación a la clase y validaciones', async () => {
+    const gen = await t.api('/api/teacher/exercises/generate', {
+      method: 'POST',
+      user: 'profe',
+      body: { mode: 'learning', templateType: 'loop_accumulator' },
+    });
+    const bad = await t.api('/api/teacher/assignments', {
+      method: 'POST',
+      user: 'profe',
+      body: { challengeId: gen.data.challenge.id, audienceType: 'students', studentIds: [] },
+    });
+    assert.equal(bad.status, 400);
+    const ok = await t.api('/api/teacher/assignments', {
+      method: 'POST',
+      user: 'profe',
+      body: {
+        challengeId: gen.data.challenge.id,
+        audienceType: 'class',
+        audienceClass: '1º DAW',
+        dueAt: new Date(Date.now() + 86400000).toISOString(),
+      },
+    });
+    assert.equal(ok.status, 201);
+    const a2 = await t.api('/api/classroom/activities', { user: 'alumno2' });
+    const act = a2.data.activities.find((a) => a.challengeId === gen.data.challenge.id);
+    assert.ok(act && act.dueAt && act.mode === 'learning');
+  });
+
+  it('notas automáticas, ajuste manual y publicación visible para el alumno', async () => {
+    const ch = (await t.api(`/api/challenges/${ids.privateChallenge.id}`, { user: 'alumno1' })).data.challenge;
+    await t.api('/api/submissions', { method: 'POST', user: 'alumno1', body: { challengeId: ch.id, blocks: ch.initialBlocks } });
+    const solved = await t.api('/api/submissions', {
+      method: 'POST',
+      user: 'alumno1',
+      body: { challengeId: ch.id, blocks: buildSolutionBlocks(ch) },
+    });
+    assert.equal(solved.data.evaluation.passed, true);
+
+    const grades = await t.api(`/api/teacher/assignments/${ids.privateAssignment}/grades`, { user: 'profe' });
+    assert.equal(grades.status, 200);
+    assert.equal(grades.data.grades.length, 1);
+    assert.equal(grades.data.grades[0].autoScore, 9.5); // 2 intentos
+    assert.equal(grades.data.grades[0].status, 'done');
+
+    // Sin publicar: el alumno no ve la nota
+    let mine = await t.api('/api/classroom/grades', { user: 'alumno1' });
+    assert.equal(mine.data.grades.length, 0);
+
+    const manual = await t.api(`/api/teacher/assignments/${ids.privateAssignment}/grades/${ids.alumno1}`, {
+      method: 'PUT',
+      user: 'profe',
+      body: { score: 10, feedback: 'Muy bien' },
+    });
+    assert.equal(manual.data.grade.score, 10);
+    assert.equal(manual.data.grade.manualScore, 10);
+
+    const notTarget = await t.api(`/api/teacher/assignments/${ids.privateAssignment}/grades/${ids.alumno2}`, {
+      method: 'PUT',
+      user: 'profe',
+      body: { score: 5 },
+    });
+    assert.equal(notTarget.status, 400);
+
+    const pub = await t.api(`/api/teacher/assignments/${ids.privateAssignment}/publish-grades`, {
+      method: 'POST',
+      user: 'profe',
+      body: { published: true },
+    });
+    assert.equal(pub.status, 200);
+    mine = await t.api('/api/classroom/grades', { user: 'alumno1' });
+    assert.equal(mine.data.grades.length, 1);
+    assert.equal(mine.data.grades[0].grade, 10);
+    assert.equal(mine.data.grades[0].feedback, 'Muy bien');
+    assert.equal(mine.data.average, 10);
+
+    // Volver a la nota automática
+    const reset = await t.api(`/api/teacher/assignments/${ids.privateAssignment}/grades/${ids.alumno1}`, {
+      method: 'PUT',
+      user: 'profe',
+      body: { score: null },
+    });
+    assert.equal(reset.data.grade.score, 9.5);
+
+    const list = await t.api('/api/teacher/assignments', { user: 'profe' });
+    const row = list.data.assignments.find((a) => a.id === ids.privateAssignment);
+    assert.equal(row.done, 1);
+    assert.equal(row.targets, 1);
+    assert.equal(row.gradesPublished, true);
+  });
+
+  it('no se pueden editar retos del catálogo; borrar un ejercicio retira sus tareas', async () => {
+    const list = await t.api('/api/teacher/exercises', { user: 'profe' });
+    const catalog = list.data.exercises.find((e) => e.isCatalog);
+    assert.equal((await t.api(`/api/teacher/exercises/${catalog.id}`, { method: 'DELETE', user: 'profe' })).status, 403);
+
+    const del = await t.api(`/api/teacher/exercises/${ids.privateChallenge.id}`, { method: 'DELETE', user: 'profe' });
+    assert.equal(del.status, 200);
+    const a1 = await t.api('/api/classroom/activities', { user: 'alumno1' });
+    assert.ok(!a1.data.activities.some((a) => a.challengeId === ids.privateChallenge.id));
+  });
+});
