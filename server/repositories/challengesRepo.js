@@ -55,8 +55,8 @@ export async function createCustomChallenge(db, challengeData) {
     `INSERT INTO challenges (
        slug, order_index, title, subtitle, concept, difficulty,
        description, goal_summary, c_wrapper_top, c_wrapper_bottom,
-       initial_blocks_json, test_cases_json, eval_spec_json, created_by
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+       initial_blocks_json, test_cases_json, eval_spec_json, created_by, mode, ai_generated
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
      RETURNING *`,
     [
       challengeData.slug,
@@ -73,6 +73,8 @@ export async function createCustomChallenge(db, challengeData) {
       JSON.stringify(challengeData.testCases),
       JSON.stringify(challengeData.evalSpec),
       challengeData.createdBy ?? null,
+      challengeData.mode === 'learning' ? 'learning' : 'correction',
+      challengeData.aiGenerated ? 1 : 0,
     ]
   );
 

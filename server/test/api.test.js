@@ -70,7 +70,7 @@ describe('API HTTP & RBAC Integration (PostgreSQL, Modo Demo)', () => {
 
     const chList = await api('/api/challenges', { user: 'alumno1' });
     assert.equal(chList.status, 200);
-    assert.equal(chList.data.challenges.length, 4);
+    assert.equal(chList.data.challenges.length, 6); // 4 retos del catálogo + 2 de aprendizaje
 
     const ch1 = chList.data.challenges[0];
     const toggle = await api('/api/analytics/code-toggle', {

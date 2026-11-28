@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { AlertCircle, LogIn } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import AuthLayout, { FormField, inputClass } from '../components/auth/AuthLayout';
+import AuthLayout, { FormField } from '../components/auth/AuthLayout';
+import { inputClass } from '../components/auth/formStyles';
 import Button from '../components/ui/Button';
 
 export default function LoginPage() {

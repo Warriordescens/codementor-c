@@ -243,7 +243,7 @@ describe('P0 + P1 + P2: HTTP Integration (PostgreSQL)', () => {
     assert.ok(res.data.memoryTrace.cells.some((c) => c.type === 'int*'));
   });
 
-  it('POST /api/dashboard/challenges crea reto declarativo, evalúa envíos y resetDemoData limpia a 4', async () => {
+  it('POST /api/dashboard/challenges crea reto declarativo, evalúa envíos y resetDemoData vuelve al estado inicial (6)', async () => {
     const createRes = await api('/api/dashboard/challenges', {
       method: 'POST',
       user: 'profe',
@@ -267,7 +267,7 @@ describe('P0 + P1 + P2: HTTP Integration (PostgreSQL)', () => {
     assert.equal(createRes.status, 201);
     const customCh = createRes.data.challenge;
     assert.ok(customCh.id);
-    assert.equal(customCh.orderIndex, 5);
+    assert.equal(customCh.orderIndex, 7); // tras 4 del catálogo + 2 de aprendizaje
     assert.equal(customCh.evalSpec.templateType, 'condition_guard');
 
     // Evaluar con bug inicial (=)
@@ -287,10 +287,10 @@ describe('P0 + P1 + P2: HTTP Integration (PostgreSQL)', () => {
     assert.equal(subPass.status, 201);
     assert.equal(subPass.data.evaluation.passed, true);
 
-    // Reset demo debe eliminar retos custom y volver exactamente a 4
+    // Reset demo elimina retos custom del profesor y vuelve a 4 del catálogo + 2 de aprendizaje
     await resetDemoData();
     const listAfter = await api('/api/challenges', { user: 'alumno1' });
     assert.equal(listAfter.status, 200);
-    assert.equal(listAfter.data.challenges.length, 4);
+    assert.equal(listAfter.data.challenges.length, 6);
   });
 });

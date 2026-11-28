@@ -1,0 +1,89 @@
+/**
+ * Consultas del aula: tareas visibles por alumno, estado de entrega y notas.
+ */
+
+/** Nota automática 0-10 a partir del rendimiento en el reto. */
+export function computeAutoGrade({ passed, attempts, bestScore }) {
+  const tries = Number(attempts || 0);
+  if (passed) return Math.max(5, 10 - 0.5 * Math.max(0, tries - 1));
+  if (tries > 0) return Math.round(((Number(bestScore || 0) / 100) * 4.5) * 2) / 2;
+  return null;
+}
+
+const VISIBLE_TO_STUDENT = `
+  (a.audience_type = 'all'
+   OR (a.audience_type = 'class' AND a.audience_class = $2)
+   OR (a.audience_type = 'students' AND EXISTS (
+         SELECT 1 FROM assignment_students s WHERE s.assignment_id = a.id AND s.user_id = $1)))
+`;
+
+/** Tareas visibles para un alumno con su progreso y la nota (si está publicada). */
+export async function listActivitiesForStudent(db, user) {
+  const rows = await db.all(
+    `SELECT a.id AS assignment_id, a.due_at, a.published_at, a.grades_published,
+            c.id AS challenge_id, c.title, c.subtitle, c.concept, c.difficulty, c.mode, c.description,
+            t.name AS teacher_name,
+            COALESCE(an.attempts, 0) AS attempts, COALESCE(an.passed, 0) AS passed,
+            (SELECT MAX(sb.score) FROM submissions sb WHERE sb.user_id = $1 AND sb.challenge_id = c.id) AS best_score,
+            g.score AS manual_score, g.feedback
+     FROM assignments a
+     JOIN challenges c ON c.id = a.challenge_id
+     LEFT JOIN users t ON t.id = a.teacher_id
+     LEFT JOIN analytics an ON an.user_id = $1 AND an.challenge_id = c.id
+     LEFT JOIN grades g ON g.assignment_id = a.id AND g.user_id = $1
+     WHERE ${VISIBLE_TO_STUDENT}
+     ORDER BY a.published_at DESC, a.id DESC`,
+    [user.id, user.classGroup]
+  );
+
+  return rows.map((r) => {
+    const passed = Boolean(r.passed);
+    const attempts = Number(r.attempts);
+    const autoScore = computeAutoGrade({ passed, attempts, bestScore: r.best_score });
+    const score = r.manual_score !== null && r.manual_score !== undefined ? Number(r.manual_score) : autoScore;
+    const gradesPublished = Boolean(r.grades_published);
+    return {
+      assignmentId: Number(r.assignment_id),
+      challengeId: Number(r.challenge_id),
+      title: r.title,
+      subtitle: r.subtitle,
+      concept: r.concept,
+      difficulty: r.difficulty,
+      mode: r.mode || 'correction',
+      description: r.description,
+      teacherName: r.teacher_name || 'Profesor',
+      dueAt: r.due_at,
+      publishedAt: r.published_at,
+      attempts,
+      status: passed ? 'done' : attempts > 0 ? 'in_progress' : 'pending',
+      gradesPublished,
+      grade: gradesPublished ? score : null,
+      feedback: gradesPublished ? r.feedback || null : null,
+    };
+  });
+}
+
+export async function findVisibleAssignment(db, user, assignmentId) {
+  return db.get(
+    `SELECT a.* FROM assignments a WHERE a.id = $3 AND ${VISIBLE_TO_STUDENT}`,
+    [user.id, user.classGroup, Number(assignmentId)]
+  );
+}
+
+/** Alumnos destinatarios de una tarea (resuelve all / class / students). */
+export async function listAssignmentStudents(db, assignment) {
+  if (assignment.audience_type === 'all') {
+    return db.all("SELECT * FROM users WHERE role = 'student' ORDER BY is_simulated ASC, name ASC");
+  }
+  if (assignment.audience_type === 'class') {
+    return db.all(
+      "SELECT * FROM users WHERE role = 'student' AND class_group = $1 ORDER BY is_simulated ASC, name ASC",
+      [assignment.audience_class]
+    );
+  }
+  return db.all(
+    `SELECT u.* FROM users u JOIN assignment_students s ON s.user_id = u.id
+     WHERE s.assignment_id = $1 ORDER BY u.is_simulated ASC, u.name ASC`,
+    [assignment.id]
+  );
+}

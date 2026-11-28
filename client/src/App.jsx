@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { GraduationCap, Loader2, ShieldCheck, Terminal, Users } from 'lucide-react';
+import { Loader2, ShieldCheck, Terminal, Users } from 'lucide-react';
 import { useAuth } from './context/AuthContext';
 import { useHashRoute } from './hooks/useHashRoute';
 import Navbar from './components/ui/Navbar';
@@ -7,7 +7,7 @@ import AdminPage from './pages/AdminPage';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
-import StudentPage from './pages/StudentPage';
+import StudentArea from './pages/student/StudentArea';
 import TeacherDashboard from './pages/TeacherDashboard';
 
 const HOME_BY_ROLE = {
@@ -55,22 +55,21 @@ export default function App() {
 
   if (!areaAllowed) return null;
 
+  if (area === 'alumno') return <StudentArea segments={segments} navigate={navigate} />;
+
   const tabs =
     role === 'admin'
       ? [
           { id: 'admin', label: 'Administración', href: '#/admin', icon: ShieldCheck },
           { id: 'profesor', label: 'Vista profesor', href: '#/profesor', icon: Users },
         ]
-      : role === 'teacher'
-        ? [{ id: 'profesor', label: 'Aula', href: '#/profesor', icon: Users }]
-        : [{ id: 'alumno', label: 'Actividades', href: '#/alumno', icon: GraduationCap }];
+      : [{ id: 'profesor', label: 'Aula', href: '#/profesor', icon: Users }];
 
   return (
     <div className="bg-ide-grid min-h-screen pb-10">
       <Navbar tabs={tabs} activeTab={area} />
       {area === 'admin' && <AdminPage />}
       {area === 'profesor' && <TeacherDashboard />}
-      {area === 'alumno' && <StudentPage />}
     </div>
   );
 }

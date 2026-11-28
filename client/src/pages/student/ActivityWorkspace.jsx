@@ -1,0 +1,398 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertCircle, ArrowLeft, Bell, CheckCircle2, Code2, Loader2, Lock } from 'lucide-react';
+import { api } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
+import { useSocket } from '../../context/SocketContext';
+import { getBehaviorMeta, getPedagogyMeta, updateBlockField } from '../../utils/formatters';
+import BlockEditor from '../../components/blocks/BlockEditor';
+import ChallengeInfo from '../../components/challenge/ChallengeInfo';
+import TestResults from '../../components/challenge/TestResults';
+import ChatPanel from '../../components/chat/ChatPanel';
+import CodeViewer from '../../components/code/CodeViewer';
+import MemoryVisualizer from '../../components/code/MemoryVisualizer';
+import Badge from '../../components/ui/Badge';
+import { ACTIVITY_MODES } from '../../utils/activityModes';
+
+function cloneBlocks(blocks) {
+  return JSON.parse(JSON.stringify(blocks || []));
+}
+
+function LockedCode() {
+  return (
+    <div className="glass-panel flex items-center gap-3 rounded-2xl px-5 py-4">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-800 text-slate-400">
+        <Lock className="h-4 w-4" />
+      </div>
+      <div>
+        <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-200">
+          <Code2 className="h-4 w-4 text-indigo-300" /> Código C bloqueado
+        </div>
+        <p className="text-xs text-slate-400">
+          En modo corrección verás el código C cuando arregles el programa y pase todas las pruebas.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export default function ActivityWorkspace({ activity, activities, onActivityUpdated }) {
+  const { user, globalPedagogyMode } = useAuth();
+  const { subscribe } = useSocket();
+  const challengeId = activity.challengeId;
+  const isCorrection = activity.mode === 'correction';
+  const modeMeta = ACTIVITY_MODES[activity.mode] || ACTIVITY_MODES.learning;
+
+  const [challenge, setChallenge] = useState(null);
+  const [blocks, setBlocks] = useState([]);
+  const [changedBlocksCount, setChangedBlocksCount] = useState(0);
+  const [activeBlockId, setActiveBlockId] = useState(null);
+  const [showCCode, setShowCCode] = useState(false);
+  const [viewedCCodeSession, setViewedCCodeSession] = useState(false);
+  const [showMemory, setShowMemory] = useState(false);
+  const [memoryTrace, setMemoryTrace] = useState(null);
+  const [loadingTrace, setLoadingTrace] = useState(false);
+  const [evaluation, setEvaluation] = useState(null);
+  const [analytics, setAnalytics] = useState(null);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [sendingChat, setSendingChat] = useState(false);
+  const [errorMsg, setErrorMsg] = useState(null);
+  const [toast, setToast] = useState(null);
+  const [pedagogyNotice, setPedagogyNotice] = useState(null);
+  const [solved, setSolved] = useState(activity.status === 'done');
+
+  const effectivePedagogyMode =
+    user?.pedagogyMode || globalPedagogyMode || user?.effectivePedagogyMode || 'socratic';
+
+  const codeUnlocked = !isCorrection || solved;
+
+  const nextActivity = useMemo(
+    () =>
+      activities.find(
+        (a) => a.mode === activity.mode && a.status !== 'done' && a.assignmentId !== activity.assignmentId
+      ) || null,
+    [activities, activity]
+  );
+
+  const showToast = useCallback((message, tone = 'indigo') => {
+    setToast({ message, tone });
+    setTimeout(() => setToast(null), 4500);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setErrorMsg(null);
+    setChangedBlocksCount(0);
+    setActiveBlockId(null);
+    setViewedCCodeSession(false);
+    setSolved(activity.status === 'done');
+    setShowCCode(activity.status === 'done' && isCorrection);
+
+    api
+      .getChallenge(challengeId)
+      .then((data) => {
+        if (!active) return;
+        const ch = data.challenge;
+        setChallenge(ch);
+        const initial = ch?.latestBlocks?.length ? ch.latestBlocks : ch?.initialBlocks || [];
+        setBlocks(cloneBlocks(initial));
+        setChatMessages(data.chatHistory || []);
+        setAnalytics(ch ? { behaviorStatus: ch.behaviorStatus || null, attempts: ch.attempts ?? 0 } : null);
+        if (data.latestSubmission) {
+          const s = data.latestSubmission;
+          setEvaluation({
+            passed: Boolean(s.passed),
+            score: s.score ?? 0,
+            errorTag: s.errorTag,
+            errorLabel: s.errorLabel,
+            errorSummary: s.errorSummary,
+            testResults: s.testResults || [],
+          });
+        } else {
+          setEvaluation(null);
+        }
+      })
+      .catch((err) => active && setErrorMsg(err.message || 'No se pudo cargar la actividad.'))
+      .finally(() => active && setLoading(false));
+
+    return () => {
+      active = false;
+    };
+  }, [challengeId, activity.status, isCorrection]);
+
+  // Traza de memoria en vivo (solo con el inspector abierto)
+  useEffect(() => {
+    if (!showMemory || !blocks.length) return undefined;
+    let cancelled = false;
+    setLoadingTrace(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.previewTrace({ challengeId, blocks });
+        if (!cancelled) setMemoryTrace(res?.memoryTrace || null);
+      } catch {
+        // Vista previa no bloqueante
+      } finally {
+        if (!cancelled) setLoadingTrace(false);
+      }
+    }, 200);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [showMemory, challengeId, blocks]);
+
+  // Pistas del profesor y cambios de enfoque pedagógico en tiempo real
+  useEffect(() => {
+    const unsubChat = subscribe('chat:new', (msg) => {
+      if (!msg || String(msg.userId) !== String(user?.id)) return;
+      if (String(msg.challengeId) !== String(challengeId)) {
+        if (msg.sender === 'teacher') showToast(`El profesor te envió una pista en "${msg.challengeTitle || 'otra actividad'}"`, 'amber');
+        return;
+      }
+      setChatMessages((prev) => (msg.id && prev.some((m) => String(m.id) === String(msg.id)) ? prev : [...prev, msg]));
+      if (msg.sender === 'teacher') showToast('¡Nueva pista del profesor en el chat!', 'amber');
+    });
+    const unsubPedagogy = subscribe('pedagogy:updated', (payload) => {
+      if (!payload) return;
+      const appliesToMe =
+        payload.target === 'global' || String(payload.userId) === String(user?.id) || String(payload.target) === String(user?.id);
+      if (appliesToMe) {
+        const pedMeta = getPedagogyMeta(payload.pedagogyMode || payload.globalPedagogyMode || 'socratic');
+        const notice = `El profesor cambió el enfoque del tutor a: ${pedMeta.label}`;
+        setPedagogyNotice(notice);
+        showToast(notice, 'cyan');
+        setTimeout(() => setPedagogyNotice(null), 7000);
+      }
+    });
+    return () => {
+      unsubChat();
+      unsubPedagogy();
+    };
+  }, [subscribe, user?.id, challengeId, showToast]);
+
+  const handleReorder = (nextBlocks) => {
+    setBlocks(nextBlocks);
+    setChangedBlocksCount((c) => c + 1);
+  };
+
+  const handleFieldChange = (blockId, fieldKey, newValue) => {
+    setBlocks((prev) => prev.map((b) => (b.id === blockId ? updateBlockField(b, fieldKey, newValue) : b)));
+    setChangedBlocksCount((c) => c + 1);
+  };
+
+  const handleResetBlocks = () => {
+    if (!challenge?.initialBlocks) return;
+    setBlocks(cloneBlocks(challenge.initialBlocks));
+    setChangedBlocksCount(0);
+    setEvaluation(null);
+  };
+
+  const handleToggleCode = async (nextOpen) => {
+    setShowCCode(nextOpen);
+    if (nextOpen) setViewedCCodeSession(true);
+    try {
+      const res = await api.toggleCodeView({ challengeId, open: nextOpen });
+      if (res?.analytics) setAnalytics(res.analytics);
+    } catch {
+      // Analítica no bloqueante
+    }
+  };
+
+  const handleSubmitSolution = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    setErrorMsg(null);
+    try {
+      const data = await api.submitSolution({
+        challengeId,
+        blocks,
+        viewedCCode: showCCode || viewedCCodeSession,
+        changedBlocksCount,
+      });
+      setEvaluation(data.evaluation || null);
+      if (data.evaluation?.memoryTrace) setMemoryTrace(data.evaluation.memoryTrace);
+      setAnalytics(data.analytics || null);
+      setChangedBlocksCount(0);
+      if (data.evaluation?.passed) {
+        setSolved(true);
+        if (isCorrection) setShowCCode(true);
+        showToast(
+          isCorrection ? '¡Programa corregido! Ya puedes ver su código en C.' : '¡Excelente! Ejercicio resuelto.',
+          'emerald'
+        );
+      }
+      onActivityUpdated?.();
+    } catch (err) {
+      setErrorMsg(err.message || 'No se pudo evaluar tu solución.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSendChat = async (messageText) => {
+    if (sendingChat) return;
+    setSendingChat(true);
+    const optimisticId = `temp-${Date.now()}`;
+    setChatMessages((prev) => [
+      ...prev,
+      { id: optimisticId, sender: 'student', message: messageText, createdAt: new Date().toISOString() },
+    ]);
+    try {
+      const data = await api.sendChat({ challengeId, message: messageText, blocks });
+      setChatMessages((prev) => {
+        const next = prev.filter((m) => m.id !== optimisticId);
+        for (const msg of [data.studentMessage, data.aiMessage]) {
+          if (msg && !(msg.id && next.some((m) => String(m.id) === String(msg.id)))) next.push(msg);
+        }
+        return next;
+      });
+    } catch (err) {
+      setChatMessages((prev) => prev.filter((m) => m.id !== optimisticId));
+      setErrorMsg(err.message || 'Error al enviar tu pregunta al tutor de IA.');
+    } finally {
+      setSendingChat(false);
+    }
+  };
+
+  const behaviorStatus = analytics?.behaviorStatus || analytics?.behavior_status;
+  const behaviorMeta = behaviorStatus ? getBehaviorMeta(behaviorStatus) : null;
+  const ModeIcon = modeMeta.icon;
+
+  return (
+    <div className="space-y-5">
+      {toast && (
+        <div
+          className={`fixed right-5 bottom-5 z-50 flex max-w-md items-center gap-2.5 rounded-xl border px-4 py-3 text-xs font-medium shadow-2xl animate-fade-in ${
+            toast.tone === 'amber'
+              ? 'border-amber-400/50 bg-amber-950/95 text-amber-100'
+              : toast.tone === 'emerald'
+                ? 'border-emerald-400/50 bg-emerald-950/95 text-emerald-100'
+                : 'border-cyan-400/50 bg-slate-900/95 text-cyan-100'
+          }`}
+        >
+          {toast.tone === 'emerald' ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+          ) : (
+            <Bell className="h-4 w-4 shrink-0 text-amber-300" />
+          )}
+          <span>{toast.message}</span>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <a
+            href={`#/alumno/actividades/modo/${modeMeta.id}`}
+            className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Volver a {modeMeta.short.toLowerCase()}
+          </a>
+          <h1 className="mt-1 truncate text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+            {activity.title}
+          </h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge tone={modeMeta.tone}>
+            <ModeIcon className="h-3 w-3" /> {modeMeta.label}
+          </Badge>
+          {solved && (
+            <Badge tone="emerald">
+              <CheckCircle2 className="h-3 w-3" /> Hecha
+            </Badge>
+          )}
+        </div>
+      </div>
+
+      {errorMsg && (
+        <div className="flex items-center gap-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
+          <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      <div className="grid items-start gap-5 lg:grid-cols-12">
+        <div className="space-y-5 lg:col-span-8">
+          <ChallengeInfo challenge={challenge} />
+
+          {behaviorStatus === 'guessing' && (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200 animate-fade-in">
+              <span>
+                💡 <strong>Consejo:</strong> estás probando muy rápido. Pregunta al <strong>tutor de IA</strong> por
+                qué falla un caso antes de volver a enviar.
+              </span>
+              {behaviorMeta && (
+                <span className="shrink-0 rounded-full border border-rose-500/35 bg-rose-500/15 px-2.5 py-0.5 text-[11px] text-rose-200">
+                  {behaviorMeta.shortLabel}
+                </span>
+              )}
+            </div>
+          )}
+
+          {loading ? (
+            <div className="glass-panel flex h-64 items-center justify-center rounded-2xl text-slate-400">
+              <Loader2 className="mr-2 h-5 w-5 animate-spin text-indigo-400" />
+              <span className="text-xs">Preparando el editor de bloques...</span>
+            </div>
+          ) : (
+            <>
+              <BlockEditor
+                blocks={blocks}
+                activeBlockId={activeBlockId}
+                changedBlocksCount={changedBlocksCount}
+                submitting={submitting}
+                onReorder={handleReorder}
+                onFieldChange={handleFieldChange}
+                onReset={handleResetBlocks}
+                onSubmit={handleSubmitSolution}
+                onHoverBlock={setActiveBlockId}
+              />
+
+              {codeUnlocked ? (
+                <CodeViewer
+                  challenge={challenge}
+                  blocks={blocks}
+                  isOpen={showCCode}
+                  activeBlockId={activeBlockId}
+                  onToggle={handleToggleCode}
+                  onHoverBlock={setActiveBlockId}
+                />
+              ) : (
+                <LockedCode />
+              )}
+
+              <MemoryVisualizer
+                trace={memoryTrace}
+                isOpen={showMemory}
+                loading={loadingTrace}
+                activeBlockId={activeBlockId}
+                onToggle={setShowMemory}
+                onHoverBlock={setActiveBlockId}
+              />
+
+              <TestResults
+                evaluation={evaluation}
+                hasNextChallenge={Boolean(nextActivity)}
+                onNextChallenge={() => {
+                  if (nextActivity) window.location.hash = `#/alumno/actividades/${nextActivity.assignmentId}`;
+                }}
+                onAskCoach={(prompt) => handleSendChat(prompt)}
+              />
+            </>
+          )}
+        </div>
+
+        <div className="lg:col-span-4 lg:sticky lg:top-[112px] lg:self-start">
+          <ChatPanel
+            messages={chatMessages}
+            pedagogyMode={effectivePedagogyMode}
+            sending={sendingChat}
+            onSendMessage={handleSendChat}
+            pedagogyNotice={pedagogyNotice}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

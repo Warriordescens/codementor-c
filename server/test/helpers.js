@@ -21,6 +21,15 @@ export const TEST_DATABASE_URL =
   process.env.TEST_DATABASE_URL ||
   'postgresql://codementor:codementor_hack_2026@localhost:5433/codementor_c_test';
 
+function parseBody(text) {
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { raw: text };
+  }
+}
+
 /** Arranca la app sobre la BD de test (reiniciada) en un puerto libre. */
 export async function startTestServer(options = {}) {
   delete process.env.OPENAI_API_KEY;
@@ -42,13 +51,7 @@ export async function startTestServer(options = {}) {
       body: body ? JSON.stringify(body) : undefined,
     });
     const text = await res.text();
-    let data = null;
-    try {
-      data = text ? JSON.parse(text) : null;
-    } catch {
-      data = { raw: text };
-    }
-    return { status: res.status, data };
+    return { status: res.status, data: parseBody(text) };
   }
 
   async function stop() {

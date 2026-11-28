@@ -4,7 +4,14 @@ import { useAuth } from './AuthContext';
 
 const SocketContext = createContext(null);
 
-const EVENTS = ['submission:new', 'analytics:updated', 'chat:new', 'pedagogy:updated'];
+const EVENTS = [
+  'submission:new',
+  'analytics:updated',
+  'chat:new',
+  'pedagogy:updated',
+  'dm:new',
+  'classroom:updated',
+];
 
 export function SocketProvider({ children }) {
   const { isAuthenticated, user, getAccessToken, setGlobalPedagogyMode, updateUserPedagogy } =

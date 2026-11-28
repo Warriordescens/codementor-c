@@ -83,6 +83,7 @@ export default function Navbar({ tabs = [], activeTab }) {
                 <a
                   key={tab.id}
                   href={tab.href}
+                  title={tab.label}
                   className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
                     active
                       ? 'bg-indigo-500/20 text-indigo-100 ring-1 ring-indigo-500/40'
@@ -90,7 +91,7 @@ export default function Navbar({ tabs = [], activeTab }) {
                   }`}
                 >
                   {Icon && <Icon className="h-3.5 w-3.5 shrink-0" />}
-                  <span>{tab.label}</span>
+                  <span className={active || !Icon ? '' : 'hidden sm:inline'}>{tab.label}</span>
                   {tab.badge ? (
                     <span className="ml-0.5 rounded-full bg-rose-500 px-1.5 text-[10px] font-bold leading-4 text-white">
                       {tab.badge}

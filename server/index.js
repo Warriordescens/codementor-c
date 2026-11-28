@@ -28,6 +28,8 @@ import chatRouter from './routes/chat.js';
 import dashboardRouter from './routes/dashboard.js';
 import adminRouter from './routes/admin.js';
 import authRouter from './routes/auth.js';
+import classroomRouter from './routes/classroom.js';
+import messagesRouter from './routes/messages.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -155,6 +157,8 @@ export async function createApp(options = {}) {
   app.post('/api/auth/login', authLimiter);
   app.post('/api/auth/register', authLimiter);
   app.use('/api/auth', authRouter);
+  app.use('/api/classroom', classroomRouter);
+  app.use('/api/messages', messagesRouter);
   app.use('/api/challenges', challengesRouter);
   app.use('/api', submissionsRouter);
   app.use('/api/chat', chatRouter);

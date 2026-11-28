@@ -87,3 +87,16 @@ export function emitPedagogy(payload) {
     }
   }
 }
+
+export function emitDirectMessage(message) {
+  if (!ioInstance || !message) return;
+  ioInstance.to(`user:${message.recipientId}`).emit('dm:new', message);
+  ioInstance.to(`user:${message.senderId}`).emit('dm:new', message);
+}
+
+/** Avisa a los alumnos de cambios en el aula (tarea publicada, notas publicadas...). */
+export function emitClassroomUpdate(payload) {
+  if (!ioInstance || !payload) return;
+  ioInstance.to('role:student').emit('classroom:updated', payload);
+  ioInstance.to('teachers').emit('classroom:updated', payload);
+}

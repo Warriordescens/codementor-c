@@ -5,6 +5,8 @@ import pg from 'pg';
 import { CHALLENGES_CATALOG } from '../services/evaluator.js';
 import { seedSimulatedActivity } from '../services/simulated.js';
 import { ensureDemoPasswords } from '../services/accounts.js';
+import { generateExercise } from '../services/exerciseGenerator.js';
+import { createCustomChallenge } from '../repositories/challengesRepo.js';
 
 const { Pool } = pg;
 
@@ -212,7 +214,22 @@ async function seedClassroom(db) {
     await db.run(
       `INSERT INTO assignments (challenge_id, teacher_id, audience_type, published_at)
        VALUES ($1, $2, 'all', NOW() - ($3::int * INTERVAL '1 day'))`,
-      [ch.id, teacher?.id ?? null, catalog.length - Number(ch.order_index)]
+      [ch.id, teacher?.id ?? null, catalog.length - Number(ch.order_index) + 2]
+    );
+  }
+
+  // Dos ejercicios de modo aprendizaje (banco local, deterministas) publicados para todos
+  const learningSeeds = [
+    { templateType: 'condition_guard', seed: 1 },
+    { templateType: 'loop_accumulator', seed: 1 },
+  ];
+  for (const [i, opts] of learningSeeds.entries()) {
+    const def = await generateExercise({ ...opts, mode: 'learning', difficulty: 'Básico', useAi: false });
+    const challenge = await createCustomChallenge(db, { ...def, createdBy: teacher?.id ?? null });
+    await db.run(
+      `INSERT INTO assignments (challenge_id, teacher_id, audience_type, published_at)
+       VALUES ($1, $2, 'all', NOW() - ($3::int * INTERVAL '1 day'))`,
+      [challenge.id, teacher?.id ?? null, 1 - i]
     );
   }
   await db.run(

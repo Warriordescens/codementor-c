@@ -27,9 +27,6 @@ export function FormField({ label, hint, error, children }) {
   );
 }
 
-export const inputClass =
-  'w-full rounded-xl border border-slate-700/80 bg-slate-950/70 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-indigo-400/70 focus:ring-2 focus:ring-indigo-500/20';
-
 export default function AuthLayout({ children, wide = false }) {
   return (
     <div className="bg-ide-grid relative min-h-screen overflow-hidden px-4 py-8 sm:px-6">

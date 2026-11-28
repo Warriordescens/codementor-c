@@ -100,6 +100,18 @@ export const api = {
   getChat: (challengeId) => apiFetch(`/api/chat/${challengeId}`),
   sendChat: (payload) => apiFetch('/api/chat', { method: 'POST', body: payload }),
 
+  // Aula del alumno
+  getActivities: () => apiFetch('/api/classroom/activities'),
+  getActivity: (assignmentId) => apiFetch(`/api/classroom/activities/${assignmentId}`),
+  getMyGrades: () => apiFetch('/api/classroom/grades'),
+  getClassmates: () => apiFetch('/api/classroom/classmates'),
+
+  // Mensajes directos
+  getContacts: () => apiFetch('/api/messages/contacts'),
+  getUnreadCount: () => apiFetch('/api/messages/unread'),
+  getThread: (userId) => apiFetch(`/api/messages/thread/${userId}`),
+  sendMessage: (payload) => apiFetch('/api/messages', { method: 'POST', body: payload }),
+
   getDashboardOverview: () => apiFetch('/api/dashboard/overview'),
   getDashboardStudent: (userId) => apiFetch(`/api/dashboard/student/${userId}`),
   createCustomChallenge: (payload) =>
