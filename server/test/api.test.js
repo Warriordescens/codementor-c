@@ -1,7 +1,7 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../index.js';
-import { loginToken } from './helpers.js';
+import { loginToken, getClassroomId, clearTokenCache } from './helpers.js';
 import { closeDatabase, resetDemoData } from '../db/database.js';
 
 const TEST_DATABASE_URL =
@@ -25,15 +25,19 @@ describe('API HTTP & RBAC Integration (PostgreSQL, Modo Demo)', () => {
   });
 
   after(async () => {
+    clearTokenCache(baseUrl);
     if (server) {
       await new Promise((resolve) => server.close(resolve));
     }
     await closeDatabase();
   });
 
-  async function api(path, { method = 'GET', user = null, body = null } = {}) {
+  async function api(path, { method = 'GET', user = null, body = null, classroomId = null } = {}) {
     const headers = { 'Content-Type': 'application/json' };
     if (user) headers.Authorization = `Bearer ${await loginToken(baseUrl, user)}`;
+    if (classroomId !== null && classroomId !== undefined) {
+      headers['X-Classroom-Id'] = String(classroomId);
+    }
     const res = await fetch(`${baseUrl}${path}`, {
       method,
       headers,
@@ -107,14 +111,26 @@ describe('API HTTP & RBAC Integration (PostgreSQL, Modo Demo)', () => {
     assert.equal(chat.data.aiMessage.diagnosis.misconception, 'assignment_in_if');
   });
 
-  it('flujo de profesor: overview con 6 simulados, cambio de pedagogía y pista directa', async () => {
-    const overview = await api('/api/dashboard/overview', { user: 'profe' });
+  it('flujo de profesor: overview filtrado por clase (1º DAW y 1º DAM), cambio de pedagogía y pista directa', async () => {
+    const dawId = await getClassroomId(api, 'profe', '1º DAW');
+    const damId = await getClassroomId(api, 'profe', '1º DAM');
+
+    const noClass = await api('/api/dashboard/overview', { user: 'profe' });
+    assert.equal(noClass.status, 400);
+
+    const overview = await api('/api/dashboard/overview', { user: 'profe', classroomId: dawId });
     assert.equal(overview.status, 200);
-    assert.ok(overview.data.summary.totalStudents >= 8);
+    assert.equal(overview.data.summary.totalStudents, 8);
     assert.ok(overview.data.summary.stuck >= 2);
     assert.ok(overview.data.summary.guessing >= 2);
     assert.ok(overview.data.errorRadar.length > 0);
     assert.ok(overview.data.recentChats.length > 0);
+    assert.ok('avatarUrl' in overview.data.students[0]);
+    assert.ok('studentAvatarUrl' in overview.data.recentChats[0]);
+
+    const damOverview = await api('/api/dashboard/overview', { user: 'profe', classroomId: damId });
+    assert.equal(damOverview.status, 200);
+    assert.equal(damOverview.data.summary.totalStudents, 4);
 
     const ped = await api('/api/dashboard/pedagogy', {
       method: 'POST',

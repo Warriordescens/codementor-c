@@ -104,6 +104,53 @@ describe('P0 + P2 Pure Unit Tests: Fail-Closed Guard, Memory Trace & Declarative
     const fixedLoop = structuredClone(loopDef.initialBlocks);
     fixedLoop[1].fields.cond.value = '<=';
     assert.equal(evaluateSubmission(loopDef, fixedLoop).passed, true);
+
+    const freeDef = buildCustomChallengeDefinition({
+      mode: 'learning',
+      language: 'python',
+      title: 'Doble de un número',
+      concept: 'Funciones en Python',
+      difficulty: 'Básico',
+      description: 'Devuelve el doble del entero n.',
+      cWrapperTop: 'def doble(n):',
+      cWrapperBottom: '',
+      initialBlocks: [
+        {
+          id: 'b1',
+          category: 'output',
+          indent: 0,
+          editable: true,
+          label: 'Devolver n {{op}} 2',
+          cTemplate: '    return n {{op}} 2',
+          fields: {
+            op: {
+              value: '+',
+              options: [
+                { value: '+', label: '+' },
+                { value: '*', label: '*' },
+              ],
+            },
+          },
+        },
+      ],
+      evalSpec: {
+        templateType: 'ai_blocks',
+        solution: { order: ['b1'], fields: { b1: { op: '*' } } },
+        hints: { b1: { op: { hint: 'Piensa en multiplicar.', explanation: 'n * 2 calcula el doble.' } } },
+      },
+    });
+    const freeFail = evaluateSubmission(freeDef, freeDef.initialBlocks);
+    assert.equal(freeFail.passed, false);
+    assert.ok(freeFail.memoryTrace);
+    assert.ok(freeFail.memoryTrace.steps.length === 1);
+    assert.equal(freeFail.generatedCCode, 'def doble(n):\n    return n + 2');
+
+    const freeSolved = structuredClone(freeDef.initialBlocks);
+    freeSolved[0].fields.op.value = '*';
+    const freePass = evaluateSubmission(freeDef, freeSolved);
+    assert.equal(freePass.passed, true);
+    assert.equal(freePass.score, 100);
+    assert.equal(freePass.memoryTrace.steps[0].status, 'ok');
   });
 });
 

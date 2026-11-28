@@ -1,6 +1,6 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startTestServer } from './helpers.js';
+import { startTestServer, getClassroomId } from './helpers.js';
 import { normalizeAiExercise, setAiCompletionForTests } from '../services/aiExerciseGenerator.js';
 import { extractDocumentText } from '../services/documentText.js';
 import { evaluateSubmission } from '../services/evaluator.js';
@@ -237,6 +237,7 @@ describe('Ejercicios de IA: validación y corrección', () => {
 
 describe('Temas, apuntes y generación con IA (HTTP)', () => {
   let t;
+  let dawId;
   let topicId;
   let calls = [];
   before(async () => {
@@ -245,6 +246,7 @@ describe('Temas, apuntes y generación con IA (HTTP)', () => {
       calls.push(messages);
       return JSON.stringify(sampleAiExercise());
     });
+    dawId = await getClassroomId(t.api, 'profe', '1º DAW');
   });
   after(async () => {
     setAiCompletionForTests(null);
@@ -252,19 +254,20 @@ describe('Temas, apuntes y generación con IA (HTTP)', () => {
   });
 
   it('el tema de demo existe con sus apuntes', async () => {
-    const res = await t.api('/api/topics', { user: 'profe' });
+    const res = await t.api('/api/topics', { user: 'profe', classroomId: dawId });
     assert.equal(res.status, 200);
     assert.equal(res.data.aiConfigured, true);
     const demo = res.data.topics.find((x) => x.title === 'Condicionales y bucles en C');
     assert.ok(demo);
     assert.equal(demo.fileCount, 1);
-    assert.equal((await t.api('/api/topics', { user: 'alumno1' })).status, 403);
+    assert.equal((await t.api('/api/topics', { user: 'alumno1', classroomId: dawId })).status, 403);
   });
 
   it('crea un tema, sube apuntes y los usa como contexto para la IA', async () => {
     const created = await t.api('/api/topics', {
       method: 'POST',
       user: 'profe',
+      classroomId: dawId,
       body: { title: 'Arrays en C', description: 'Recorridos y máximos' },
     });
     assert.equal(created.status, 201);
@@ -274,6 +277,7 @@ describe('Temas, apuntes y generación con IA (HTTP)', () => {
     const up = await t.api(`/api/topics/${topicId}/files`, {
       method: 'POST',
       user: 'profe',
+      classroomId: dawId,
       body: { filename: 'arrays.md', contentBase64: Buffer.from(notes).toString('base64') },
     });
     assert.equal(up.status, 201);
@@ -282,6 +286,7 @@ describe('Temas, apuntes y generación con IA (HTTP)', () => {
     const badFile = await t.api(`/api/topics/${topicId}/files`, {
       method: 'POST',
       user: 'profe',
+      classroomId: dawId,
       body: { filename: 'foto.jpg', contentBase64: Buffer.from('xxx').toString('base64') },
     });
     assert.equal(badFile.status, 400);
@@ -290,6 +295,7 @@ describe('Temas, apuntes y generación con IA (HTTP)', () => {
     const gen = await t.api(`/api/topics/${topicId}/generate`, {
       method: 'POST',
       user: 'profe',
+      classroomId: dawId,
       body: { mode: 'learning', difficulty: 'Intermedio', count: 2, instructions: 'Usa arrays' },
     });
     assert.equal(gen.status, 201);
@@ -302,16 +308,21 @@ describe('Temas, apuntes y generación con IA (HTTP)', () => {
     // El segundo ejercicio pide no repetir el primero
     assert.match(calls[1][1].content, /NO repitas/);
 
-    const detail = await t.api(`/api/topics/${topicId}`, { user: 'profe' });
+    const detail = await t.api(`/api/topics/${topicId}`, { user: 'profe', classroomId: dawId });
     assert.equal(detail.data.files.length, 1);
     assert.equal(detail.data.exercises.length, 2);
     assert.equal(detail.data.topic.exerciseCount, 2);
   });
 
   it('el alumno no recibe la solución (evalSpec) al abrir un ejercicio publicado', async () => {
-    const detail = await t.api(`/api/topics/${topicId}`, { user: 'profe' });
+    const detail = await t.api(`/api/topics/${topicId}`, { user: 'profe', classroomId: dawId });
     const ex = detail.data.exercises[0];
-    await t.api('/api/teacher/assignments', { method: 'POST', user: 'profe', body: { challengeId: ex.id, audienceType: 'all' } });
+    await t.api('/api/teacher/assignments', {
+      method: 'POST',
+      user: 'profe',
+      classroomId: dawId,
+      body: { challengeId: ex.id, audienceType: 'all' },
+    });
     const asStudent = await t.api(`/api/challenges/${ex.id}`, { user: 'alumno1' });
     assert.equal(asStudent.status, 200);
     assert.equal(asStudent.data.challenge.evalSpec, undefined);
@@ -320,35 +331,45 @@ describe('Temas, apuntes y generación con IA (HTTP)', () => {
   });
 
   it('el alumno genera una práctica personal sobre un tema visible', async () => {
-    const topics = await t.api('/api/classroom/topics', { user: 'alumno2' });
+    const topics = await t.api('/api/classroom/topics', { user: 'alumno2', classroomId: dawId });
     assert.equal(topics.status, 200);
     assert.ok(topics.data.topics.some((x) => x.id === topicId));
 
-    const practice = await t.api('/api/classroom/practice', { method: 'POST', user: 'alumno2', body: { topicId, language: 'java' } });
+    const practice = await t.api('/api/classroom/practice', {
+      method: 'POST',
+      user: 'alumno2',
+      classroomId: dawId,
+      body: { topicId, language: 'java' },
+    });
     assert.equal(practice.status, 201);
     const ch = await t.api(`/api/challenges/${practice.data.challengeId}`, { user: 'alumno2' });
     assert.equal(ch.data.challenge.language, 'java');
     assert.match(ch.data.challenge.cWrapperTop, /public class Ejercicio/);
-    const acts = await t.api('/api/classroom/activities', { user: 'alumno2' });
+    const acts = await t.api('/api/classroom/activities', { user: 'alumno2', classroomId: dawId });
     const mine = acts.data.activities.find((a) => a.assignmentId === practice.data.assignmentId);
     assert.ok(mine && mine.isPractice && mine.mode === 'learning');
 
     // No aparece para otros alumnos ni en las listas del profesor
-    const other = await t.api('/api/classroom/activities', { user: 'alumno1' });
+    const other = await t.api('/api/classroom/activities', { user: 'alumno1', classroomId: dawId });
     assert.ok(!other.data.activities.some((a) => a.assignmentId === practice.data.assignmentId));
-    const teacherList = await t.api('/api/teacher/assignments', { user: 'profe' });
+    const teacherList = await t.api('/api/teacher/assignments', { user: 'profe', classroomId: dawId });
     assert.ok(!teacherList.data.assignments.some((a) => a.id === practice.data.assignmentId));
     const bank = await t.api('/api/teacher/exercises', { user: 'profe' });
     assert.ok(!bank.data.exercises.some((e) => e.id === practice.data.challengeId));
   });
 
   it('temas ocultos no se pueden practicar y los errores de la IA se informan', async () => {
-    await t.api(`/api/topics/${topicId}`, { method: 'PATCH', user: 'profe', body: { visibleToStudents: false } });
-    const hidden = await t.api('/api/classroom/practice', { method: 'POST', user: 'alumno2', body: { topicId } });
+    await t.api(`/api/topics/${topicId}`, { method: 'PATCH', user: 'profe', classroomId: dawId, body: { visibleToStudents: false } });
+    const hidden = await t.api('/api/classroom/practice', { method: 'POST', user: 'alumno2', classroomId: dawId, body: { topicId } });
     assert.equal(hidden.status, 404);
 
     setAiCompletionForTests(async () => '{"title": "x"}');
-    const gen = await t.api(`/api/topics/${topicId}/generate`, { method: 'POST', user: 'profe', body: { mode: 'correction' } });
+    const gen = await t.api(`/api/topics/${topicId}/generate`, {
+      method: 'POST',
+      user: 'profe',
+      classroomId: dawId,
+      body: { mode: 'correction' },
+    });
     assert.equal(gen.status, 502);
     assert.match(gen.data.error, /no válido/);
     setAiCompletionForTests(async () => JSON.stringify(sampleAiExercise()));
@@ -356,7 +377,7 @@ describe('Temas, apuntes y generación con IA (HTTP)', () => {
 
   it('borrar un tema elimina sus apuntes pero conserva los ejercicios', async () => {
     const before = await t.api('/api/teacher/exercises', { user: 'profe' });
-    const del = await t.api(`/api/topics/${topicId}`, { method: 'DELETE', user: 'profe' });
+    const del = await t.api(`/api/topics/${topicId}`, { method: 'DELETE', user: 'profe', classroomId: dawId });
     assert.equal(del.status, 200);
     const after = await t.api('/api/teacher/exercises', { user: 'profe' });
     assert.equal(after.data.exercises.length, before.data.exercises.length);

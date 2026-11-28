@@ -5,6 +5,8 @@ import { requireAuth } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { emitDirectMessage } from '../websocket.js';
+import { shareClassroom } from '../repositories/classroomsRepo.js';
+import { avatarUrlFor } from '../services/avatars.js';
 
 const router = express.Router();
 router.use(requireAuth);
@@ -14,12 +16,17 @@ const sendSchema = z.object({
   body: z.string().trim().min(1, 'El mensaje no puede estar vacío.').max(2000),
 });
 
-/** Con quién puede hablar cada rol: alumno <-> profesor; admin con cualquiera. */
-function canMessage(me, other) {
-  if (!other || other.id === me.id) return false;
+/** Con quién puede hablar cada rol: alumno <-> profesor que compartan clase; profesor <-> profesor; admin con cualquiera. */
+async function canMessage(db, me, other) {
+  if (!other || Number(other.id) === Number(me.id)) return false;
   if (me.role === 'admin' || other.role === 'admin') return true;
-  if (me.role === 'student') return other.role === 'teacher';
-  if (me.role === 'teacher') return other.role === 'student' || other.role === 'teacher';
+  if (me.role === 'teacher' && other.role === 'teacher') return true;
+  if (me.role === 'student' && other.role === 'teacher') {
+    return shareClassroom(db, me.id, other.id);
+  }
+  if (me.role === 'teacher' && other.role === 'student') {
+    return shareClassroom(db, other.id, me.id);
+  }
   return false;
 }
 
@@ -34,21 +41,63 @@ function formatMessage(row) {
   };
 }
 
-// GET /api/messages/contacts — conversaciones posibles con no leídos y último mensaje
+// GET /api/messages/contacts — conversaciones posibles (filtradas por clases compartidas) con no leídos y último mensaje
 router.get(
   '/contacts',
   asyncHandler(async (req, res) => {
     const db = getDb();
     const me = req.user;
-    const roleFilter =
-      me.role === 'student'
-        ? "u.role = 'teacher'"
-        : me.role === 'teacher'
-          ? "u.role = 'student'"
-          : "u.role IN ('teacher', 'student')";
+    const rawFilterClass = req.query.classroomId;
+    const filterClassroomId = rawFilterClass && /^\d+$/.test(String(rawFilterClass)) ? Number(rawFilterClass) : null;
+
+    let whereSql;
+    let classroomsExpr;
+    const params = [me.id];
+
+    if (me.role === 'student') {
+      whereSql = `u.role = 'teacher' AND u.id <> $1 AND EXISTS (
+        SELECT 1 FROM classrooms c
+        JOIN classroom_members m ON m.classroom_id = c.id
+        WHERE c.teacher_id = u.id AND m.user_id = $1
+      )`;
+      classroomsExpr = `ARRAY(
+        SELECT c.name FROM classrooms c
+        JOIN classroom_members m ON m.classroom_id = c.id
+        WHERE c.teacher_id = u.id AND m.user_id = $1
+        ORDER BY c.name ASC
+      )`;
+    } else if (me.role === 'teacher') {
+      if (filterClassroomId) {
+        params.push(filterClassroomId);
+        whereSql = `u.role = 'student' AND u.id <> $1 AND EXISTS (
+          SELECT 1 FROM classrooms c
+          JOIN classroom_members m ON m.classroom_id = c.id
+          WHERE c.teacher_id = $1 AND c.id = $2 AND m.user_id = u.id
+        )`;
+      } else {
+        whereSql = `u.role = 'student' AND u.id <> $1 AND EXISTS (
+          SELECT 1 FROM classrooms c
+          JOIN classroom_members m ON m.classroom_id = c.id
+          WHERE c.teacher_id = $1 AND m.user_id = u.id
+        )`;
+      }
+      classroomsExpr = `ARRAY(
+        SELECT c.name FROM classrooms c
+        JOIN classroom_members m ON m.classroom_id = c.id
+        WHERE c.teacher_id = $1 AND m.user_id = u.id
+        ORDER BY c.name ASC
+      )`;
+    } else {
+      whereSql = `u.role IN ('teacher', 'student') AND u.id <> $1`;
+      classroomsExpr = `CASE
+        WHEN u.role = 'teacher' THEN ARRAY(SELECT c.name FROM classrooms c WHERE c.teacher_id = u.id ORDER BY c.name ASC)
+        ELSE ARRAY(SELECT c.name FROM classrooms c JOIN classroom_members m ON m.classroom_id = c.id WHERE m.user_id = u.id ORDER BY c.name ASC)
+      END`;
+    }
 
     const rows = await db.all(
-      `SELECT u.id, u.name, u.username, u.role, u.class_group, u.avatar_color, u.is_simulated,
+      `SELECT u.id, u.name, u.username, u.role, u.class_group, u.avatar_color, u.avatar_version, u.is_simulated,
+              ${classroomsExpr} AS classroom_names,
               (SELECT COUNT(*) FROM direct_messages d
                  WHERE d.sender_id = u.id AND d.recipient_id = $1 AND d.read_at IS NULL) AS unread,
               lm.body AS last_body, lm.created_at AS last_at, lm.sender_id AS last_sender
@@ -58,23 +107,30 @@ router.get(
          WHERE (d.sender_id = u.id AND d.recipient_id = $1) OR (d.sender_id = $1 AND d.recipient_id = u.id)
          ORDER BY created_at DESC, id DESC LIMIT 1
        ) lm ON TRUE
-       WHERE ${roleFilter} AND u.id <> $1
+       WHERE ${whereSql}
        ORDER BY lm.created_at DESC NULLS LAST, u.is_simulated ASC, u.name ASC`,
-      [me.id]
+      params
     );
 
     res.json({
-      contacts: rows.map((r) => ({
-        id: Number(r.id),
-        name: r.name,
-        username: r.username,
-        role: r.role,
-        classGroup: r.class_group,
-        avatarColor: r.avatar_color,
-        isSimulated: Boolean(r.is_simulated),
-        unread: Number(r.unread || 0),
-        lastMessage: r.last_body ? { body: r.last_body, createdAt: r.last_at, fromMe: Number(r.last_sender) === me.id } : null,
-      })),
+      contacts: rows.map((r) => {
+        const classrooms = Array.isArray(r.classroom_names) ? r.classroom_names : [];
+        return {
+          id: Number(r.id),
+          name: r.name,
+          username: r.username,
+          role: r.role,
+          classGroup: classrooms.length ? classrooms.join(', ') : r.class_group || '',
+          classrooms,
+          avatarColor: r.avatar_color,
+          avatarUrl: avatarUrlFor(r.id, r.avatar_version),
+          isSimulated: Boolean(r.is_simulated),
+          unread: Number(r.unread || 0),
+          lastMessage: r.last_body
+            ? { body: r.last_body, createdAt: r.last_at, fromMe: Number(r.last_sender) === me.id }
+            : null,
+        };
+      }),
     });
   })
 );
@@ -96,10 +152,11 @@ router.get(
   '/thread/:userId',
   asyncHandler(async (req, res) => {
     const db = getDb();
-    const other = await db.get('SELECT id, name, role, avatar_color FROM users WHERE id = $1', [
-      Number(req.params.userId),
-    ]);
-    if (!other || !canMessage(req.user, { id: Number(other.id), role: other.role })) {
+    const other = await db.get(
+      'SELECT id, name, username, role, avatar_color, avatar_version FROM users WHERE id = $1',
+      [Number(req.params.userId)]
+    );
+    if (!other || !(await canMessage(db, req.user, { id: Number(other.id), role: other.role }))) {
       return res.status(404).json({ error: 'Conversación no disponible.' });
     }
     await db.run(
@@ -113,7 +170,14 @@ router.get(
       [req.user.id, other.id]
     );
     res.json({
-      contact: { id: Number(other.id), name: other.name, role: other.role, avatarColor: other.avatar_color },
+      contact: {
+        id: Number(other.id),
+        name: other.name,
+        username: other.username,
+        role: other.role,
+        avatarColor: other.avatar_color,
+        avatarUrl: avatarUrlFor(other.id, other.avatar_version),
+      },
       messages: rows.map(formatMessage),
     });
   })
@@ -126,7 +190,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const db = getDb();
     const other = await db.get('SELECT id, role FROM users WHERE id = $1', [Number(req.body.to)]);
-    if (!other || !canMessage(req.user, { id: Number(other.id), role: other.role })) {
+    if (!other || !(await canMessage(db, req.user, { id: Number(other.id), role: other.role }))) {
       return res.status(403).json({ error: 'No puedes enviar mensajes a este usuario.' });
     }
     const insert = await db.run(

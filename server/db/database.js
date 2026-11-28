@@ -198,44 +198,156 @@ async function seedChallenges(db) {
 }
 
 /**
- * Publica una sola vez los retos del catálogo como tareas para todos los alumnos,
- * firmadas por el primer profesor (modo corrección), y crea un tema de demo con apuntes.
+ * Siembra las 2 clases de demostración (1º DAW y 1º DAM) asignadas a `profe`,
+ * sus alumnos en classroom_members, las tareas del catálogo por clase y el tema de demo.
  */
 async function seedClassroom(db) {
   const flag = await db.get("SELECT value FROM settings WHERE key = 'classroom_seeded'");
-  if (flag) return;
+  if (flag?.value === '2') return;
 
-  const teacher = await db.get("SELECT id FROM users WHERE role = 'teacher' ORDER BY id ASC LIMIT 1");
+  const teacher =
+    (await db.get("SELECT id FROM users WHERE username = 'profe' LIMIT 1")) ||
+    (await db.get("SELECT id FROM users WHERE role = 'teacher' ORDER BY id ASC LIMIT 1"));
+  const teacherId = teacher?.id ?? null;
+
+  const ensureDemoClassroom = async ({ code, name, description, joinCode }) => {
+    const existing = await db.get('SELECT * FROM classrooms WHERE code = $1', [code]);
+    if (existing) {
+      const codeOwner = await db.get('SELECT id FROM classrooms WHERE join_code = $1 AND id <> $2', [joinCode, existing.id]);
+      const nextJoinCode = codeOwner ? existing.join_code : joinCode;
+      const updated = await db.run(
+        `UPDATE classrooms
+         SET name = $1,
+             description = CASE WHEN description = '' THEN $2 ELSE description END,
+             teacher_id = COALESCE(teacher_id, $3),
+             join_code = $4
+         WHERE id = $5
+         RETURNING *`,
+        [name, description, teacherId, nextJoinCode, existing.id]
+      );
+      return updated.rows[0];
+    }
+    const codeTaken = await db.get('SELECT id FROM classrooms WHERE join_code = $1', [joinCode]);
+    const finalJoinCode = codeTaken ? `${joinCode.slice(0, 4)}${Math.floor(10 + Math.random() * 89)}` : joinCode;
+    const inserted = await db.run(
+      `INSERT INTO classrooms (code, name, description, teacher_id, join_code)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING *`,
+      [code, name, description, teacherId, finalJoinCode]
+    );
+    return inserted.rows[0];
+  };
+
+  const daw = await ensureDemoClassroom({
+    code: '1º DAW',
+    name: '1º DAW',
+    description: 'Desarrollo de Aplicaciones Web — Fundamentos de C',
+    joinCode: 'DAW2026',
+  });
+
+  const dam = await ensureDemoClassroom({
+    code: '1º DAM',
+    name: '1º DAM',
+    description: 'Desarrollo de Aplicaciones Multiplataforma — Prácticas',
+    joinCode: 'DAM2026',
+  });
+
+  const dawUsernames = [
+    'alumno1',
+    'alumno2',
+    'sim_maria',
+    'sim_carlos',
+    'sim_lucia',
+    'sim_pedro',
+    'sim_ana',
+    'sim_jorge',
+  ];
+  const damUsernames = ['alumno1', 'alumno2', 'sim_maria', 'sim_ana'];
+
+  const enrollByUsernames = async (classroomId, usernames) => {
+    const students = await db.all(
+      "SELECT id FROM users WHERE role = 'student' AND username = ANY($1::text[])",
+      [usernames]
+    );
+    for (const s of students) {
+      await db.run(
+        'INSERT INTO classroom_members (classroom_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+        [classroomId, s.id]
+      );
+    }
+  };
+
+  await enrollByUsernames(daw.id, dawUsernames);
+  await enrollByUsernames(dam.id, damUsernames);
+
   const catalog = await db.all(
     'SELECT id, slug, order_index FROM challenges WHERE eval_spec_json IS NULL ORDER BY order_index ASC'
   );
-  for (const ch of catalog) {
-    await db.run(
-      `INSERT INTO assignments (challenge_id, teacher_id, audience_type, published_at)
-       VALUES ($1, $2, 'all', NOW() - ($3::int * INTERVAL '1 day'))`,
-      [ch.id, teacher?.id ?? null, catalog.length - Number(ch.order_index)]
-    );
+
+  // Tareas iniciales en 1º DAW (los 4 retos del catálogo)
+  const dawAssignments = await db.get(
+    'SELECT COUNT(*) AS cnt FROM assignments WHERE classroom_id = $1 AND is_practice = 0',
+    [daw.id]
+  );
+  if (Number(dawAssignments?.cnt || 0) === 0) {
+    for (const ch of catalog) {
+      await db.run(
+        `INSERT INTO assignments (challenge_id, teacher_id, classroom_id, audience_type, audience_class, published_at)
+         VALUES ($1, $2, $3, 'class', $4, NOW() - ($5::int * INTERVAL '1 day'))`,
+        [ch.id, teacherId, daw.id, daw.name, catalog.length - Number(ch.order_index)]
+      );
+    }
   }
 
-  // Tema de demostración con apuntes, para que el profesor genere ejercicios con IA
-  const notesPath = path.join(__dirname, 'seed-notes', 'condicionales-y-bucles.md');
-  if (fs.existsSync(notesPath)) {
-    const notes = fs.readFileSync(notesPath, 'utf8');
-    const topic = await db.run(
-      `INSERT INTO topics (title, description, visible_to_students, created_by)
-       VALUES ($1, $2, 1, $3) RETURNING id`,
-      ['Condicionales y bucles en C', 'if / else, operadores relacionales, for, while, contadores y acumuladores.', teacher?.id ?? null]
-    );
-    await db.run(
-      `INSERT INTO topic_files (topic_id, filename, mime_type, size_bytes, text_content, uploaded_by)
-       VALUES ($1, $2, 'text/markdown', $3, $4, $5)`,
-      [topic.lastInsertRowid, 'apuntes-condicionales-y-bucles.md', Buffer.byteLength(notes), notes, teacher?.id ?? null]
-    );
+  // Tareas iniciales en 1º DAM (los 2 primeros retos del catálogo)
+  const damAssignments = await db.get(
+    'SELECT COUNT(*) AS cnt FROM assignments WHERE classroom_id = $1 AND is_practice = 0',
+    [dam.id]
+  );
+  if (Number(damAssignments?.cnt || 0) === 0) {
+    const damCatalog = catalog.slice(0, 2);
+    for (const ch of damCatalog) {
+      await db.run(
+        `INSERT INTO assignments (challenge_id, teacher_id, classroom_id, audience_type, audience_class, published_at)
+         VALUES ($1, $2, $3, 'class', $4, NOW() - ($5::int * INTERVAL '1 day'))`,
+        [ch.id, teacherId, dam.id, dam.name, damCatalog.length - Number(ch.order_index) + 1]
+      );
+    }
+  }
+
+  // Tema de demostración con apuntes en 1º DAW, para que el profesor genere ejercicios con IA
+  const existingTopic = await db.get(
+    "SELECT id, classroom_id FROM topics WHERE title = 'Condicionales y bucles en C' ORDER BY id ASC LIMIT 1"
+  );
+  if (existingTopic) {
+    if (!existingTopic.classroom_id) {
+      await db.run('UPDATE topics SET classroom_id = $1 WHERE id = $2', [daw.id, existingTopic.id]);
+    }
+  } else {
+    const notesPath = path.join(__dirname, 'seed-notes', 'condicionales-y-bucles.md');
+    if (fs.existsSync(notesPath)) {
+      const notes = fs.readFileSync(notesPath, 'utf8');
+      const topic = await db.run(
+        `INSERT INTO topics (title, description, visible_to_students, created_by, classroom_id)
+         VALUES ($1, $2, 1, $3, $4) RETURNING id`,
+        [
+          'Condicionales y bucles en C',
+          'if / else, operadores relacionales, for, while, contadores y acumuladores.',
+          teacherId,
+          daw.id,
+        ]
+      );
+      await db.run(
+        `INSERT INTO topic_files (topic_id, filename, mime_type, size_bytes, text_content, uploaded_by)
+         VALUES ($1, $2, 'text/markdown', $3, $4, $5)`,
+        [topic.lastInsertRowid, 'apuntes-condicionales-y-bucles.md', Buffer.byteLength(notes), notes, teacherId]
+      );
+    }
   }
 
   await db.run(
-    `INSERT INTO settings (key, value) VALUES ('classroom_seeded', '1')
-     ON CONFLICT (key) DO UPDATE SET value = '1', updated_at = NOW()`
+    `INSERT INTO settings (key, value) VALUES ('classroom_seeded', '2')
+     ON CONFLICT (key) DO UPDATE SET value = '2', updated_at = NOW()`
   );
 }
 
@@ -324,7 +436,7 @@ export function formatUserRow(row, globalPedagogyMode = 'socratic') {
     email: row.email,
     name: row.name,
     role: row.role,
-    classGroup: row.class_group || '1º DAW',
+    classGroup: row.class_group ?? '',
     pedagogyMode: row.pedagogy_mode || null,
     effectivePedagogyMode: row.pedagogy_mode || globalPedagogyMode,
     isSimulated: Boolean(row.is_simulated),
@@ -365,7 +477,9 @@ export async function resetDemoData(db = getDb()) {
   const client = await db.pool.connect();
   try {
     await client.query('BEGIN');
-    await client.query('TRUNCATE TABLE chat_logs, submissions, analytics, users RESTART IDENTITY CASCADE');
+    await client.query(
+      'TRUNCATE TABLE chat_logs, submissions, analytics, grades, assignment_students, assignments, topic_files, topics, classroom_members, classrooms, direct_messages, users RESTART IDENTITY CASCADE'
+    );
     await client.query('DELETE FROM challenges WHERE eval_spec_json IS NOT NULL');
     await client.query("DELETE FROM settings WHERE key IN ('global_pedagogy_mode', 'classroom_seeded')");
     await client.query('COMMIT');

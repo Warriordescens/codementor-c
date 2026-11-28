@@ -55,14 +55,18 @@ describe('Cuentas: registro e inicio de sesión (HTTP)', () => {
     assert.equal(ghost.status, 401);
   });
 
-  it('registro de alumno sin código extra', async () => {
+  it('registro de alumno sin código de clase (0 clases) y con joinCode válido/inválido', async () => {
     const res = await t.api('/api/auth/register', {
       method: 'POST',
       body: { role: 'student', username: 'nuevo_alumno', name: 'Nuevo Alumno', password: 'clave123' },
     });
     assert.equal(res.status, 201);
     assert.equal(res.data.user.role, 'student');
-    assert.equal(res.data.user.classGroup, '1º DAW');
+    assert.equal(res.data.user.classGroup, '');
+
+    const mineEmpty = await t.api('/api/classrooms/mine', { token: res.data.token });
+    assert.equal(mineEmpty.status, 200);
+    assert.deepEqual(mineEmpty.data.classrooms, []);
 
     const login = await t.api('/api/auth/login', {
       method: 'POST',
@@ -75,6 +79,23 @@ describe('Cuentas: registro e inicio de sesión (HTTP)', () => {
       body: { role: 'student', username: 'nuevo_alumno', name: 'Otro', password: 'clave123' },
     });
     assert.equal(dup.status, 409);
+
+    const badJoin = await t.api('/api/auth/register', {
+      method: 'POST',
+      body: { role: 'student', username: 'alumno_mal_codigo', name: 'Mal Código', password: 'clave123', joinCode: 'NOEX99' },
+    });
+    assert.equal(badJoin.status, 404);
+    assert.equal(badJoin.data.field, 'joinCode');
+
+    const withJoin = await t.api('/api/auth/register', {
+      method: 'POST',
+      body: { role: 'student', username: 'alumno_dam', name: 'Alumno DAM', password: 'clave123', joinCode: ' dam2026 ' },
+    });
+    assert.equal(withJoin.status, 201);
+    assert.equal(withJoin.data.joinedClassroom?.name, '1º DAM');
+    const mineDam = await t.api('/api/classrooms/mine', { token: withJoin.data.token });
+    assert.equal(mineDam.data.classrooms.length, 1);
+    assert.equal(mineDam.data.classrooms[0].name, '1º DAM');
   });
 
   it('profesor y admin exigen su contraseña extra', async () => {
@@ -104,7 +125,7 @@ describe('Cuentas: registro e inicio de sesión (HTTP)', () => {
     assert.equal(aOk.data.user.role, 'admin');
   });
 
-  it('valida datos del registro', async () => {
+  it('valida datos del registro y no expone clases públicamente', async () => {
     const res = await t.api('/api/auth/register', {
       method: 'POST',
       body: { role: 'student', username: 'a b', name: 'X', password: '123' },
@@ -112,7 +133,7 @@ describe('Cuentas: registro e inicio de sesión (HTTP)', () => {
     assert.equal(res.status, 400);
     const cls = await t.api('/api/auth/classrooms');
     assert.equal(cls.status, 200);
-    assert.ok(cls.data.classrooms.some((c) => c.code === '1º DAW'));
+    assert.deepEqual(cls.data.classrooms, []);
   });
 
   it('preferencias de interfaz: se guardan en la cuenta y se validan', async () => {

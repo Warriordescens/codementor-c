@@ -6,8 +6,10 @@ import {
   formatUserRow,
   parseJsonCol,
   resetDemoData,
+  USER_COLUMNS,
 } from '../db/database.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { requireClassroom } from '../middleware/classroom.js';
 import {
   validateBody,
   pedagogySchema,
@@ -20,35 +22,99 @@ import {
   buildCustomChallengeDefinition,
 } from '../services/evaluator.js';
 import { formatAnalyticsRow } from '../services/analytics.js';
+import { avatarUrlFor } from '../services/avatars.js';
 import { formatChatLogRow } from './chat.js';
 import { emitPedagogy, emitChat, emitAnalytics } from '../websocket.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { createCustomChallenge } from '../repositories/challengesRepo.js';
+import { shareClassroom } from '../repositories/classroomsRepo.js';
 
 const router = express.Router();
 const VALID_PEDAGOGY_MODES = new Set(['analogies', 'socratic', 'c_memory']);
 
 router.use(requireAuth, requireRole('teacher', 'admin'));
 
-// GET /api/dashboard/overview
+// GET /api/dashboard/overview — vista en vivo filtrada a la clase activa
 router.get(
   '/overview',
+  requireClassroom,
   asyncHandler(async (req, res) => {
     const db = getDb();
+    const classroomId = req.classroom.id;
     const globalPedagogyMode = await getGlobalPedagogyMode(db);
-    const challenges = await db.all(
-      'SELECT id, slug, title, order_index FROM challenges ORDER BY order_index ASC'
-    );
-    const challengesById = new Map(challenges.map((c) => [Number(c.id), c]));
-    const totalChallenges = challenges.length || 4;
 
-    const studentRows = await db.all(
-      "SELECT * FROM users WHERE role = 'student' ORDER BY is_simulated ASC, id ASC"
-    );
+    const [classroomChallenges, allChallenges, studentRows] = await Promise.all([
+      db.all(
+        `SELECT DISTINCT c.id, c.slug, c.title, c.order_index
+         FROM assignments a
+         JOIN challenges c ON c.id = a.challenge_id
+         WHERE a.classroom_id = $1 AND a.is_practice = 0
+         ORDER BY c.order_index ASC`,
+        [classroomId]
+      ),
+      db.all('SELECT id, slug, title, order_index FROM challenges ORDER BY order_index ASC'),
+      db.all(
+        `SELECT u.id, u.username, u.email, u.name, u.role, u.class_group, u.pedagogy_mode,
+                u.is_simulated, u.avatar_color, u.avatar_version, u.created_at
+         FROM classroom_members m
+         JOIN users u ON u.id = m.user_id
+         WHERE m.classroom_id = $1 AND u.role = 'student'
+         ORDER BY u.is_simulated ASC, u.id ASC`,
+        [classroomId]
+      ),
+    ]);
 
-    const analyticsRows = await db.all(
-      'SELECT * FROM analytics ORDER BY updated_at DESC, id DESC'
-    );
+    const challengesById = new Map(allChallenges.map((c) => [Number(c.id), c]));
+    const classroomChallengeIds = classroomChallenges.map((c) => Number(c.id));
+    const totalChallenges = classroomChallenges.length;
+    const studentIds = studentRows.map((u) => Number(u.id));
+
+    let analyticsRows = [];
+    let failedSubs = [];
+    let recentChatRows = [];
+
+    if (studentIds.length > 0) {
+      if (classroomChallengeIds.length > 0) {
+        [analyticsRows, failedSubs, recentChatRows] = await Promise.all([
+          db.all(
+            `SELECT * FROM analytics
+             WHERE user_id = ANY($1::int[]) AND challenge_id = ANY($2::int[])
+             ORDER BY updated_at DESC, id DESC`,
+            [studentIds, classroomChallengeIds]
+          ),
+          db.all(
+            `SELECT s.error_tag, s.user_id, s.challenge_id, u.name AS user_name, u.avatar_version AS user_avatar_version
+             FROM submissions s
+             JOIN users u ON u.id = s.user_id
+             WHERE s.error_tag IS NOT NULL
+               AND s.user_id = ANY($1::int[])
+               AND s.challenge_id = ANY($2::int[])`,
+            [studentIds, classroomChallengeIds]
+          ),
+          db.all(
+            `SELECT cl.*, u.name AS user_name, u.avatar_version AS user_avatar_version, c.title AS challenge_title
+             FROM chat_logs cl
+             JOIN users u ON u.id = cl.user_id
+             JOIN challenges c ON c.id = cl.challenge_id
+             WHERE cl.user_id = ANY($1::int[]) AND cl.challenge_id = ANY($2::int[])
+             ORDER BY cl.created_at DESC, cl.id DESC
+             LIMIT 25`,
+            [studentIds, classroomChallengeIds]
+          ),
+        ]);
+      } else {
+        recentChatRows = await db.all(
+          `SELECT cl.*, u.name AS user_name, u.avatar_version AS user_avatar_version, c.title AS challenge_title
+           FROM chat_logs cl
+           JOIN users u ON u.id = cl.user_id
+           JOIN challenges c ON c.id = cl.challenge_id
+           WHERE cl.user_id = ANY($1::int[])
+           ORDER BY cl.created_at DESC, cl.id DESC
+           LIMIT 25`,
+          [studentIds]
+        );
+      }
+    }
 
     const analyticsByUser = new Map();
     for (const row of analyticsRows) {
@@ -85,7 +151,7 @@ router.get(
 
       const currentChallenge = focusRow
         ? challengesById.get(Number(focusRow.challenge_id))
-        : challenges[0];
+        : classroomChallenges[0] || null;
 
       const lastErrorTag = focusRow?.last_error_tag || null;
 
@@ -94,9 +160,10 @@ router.get(
         username: u.username,
         name: u.name,
         email: u.email,
-        classGroup: u.class_group || '1º DAW',
+        classGroup: req.classroom.name,
         isSimulated: Boolean(u.is_simulated),
         avatarColor: u.avatar_color || '#6366f1',
+        avatarUrl: avatarUrlFor(uid, u.avatar_version),
         pedagogyMode: u.pedagogy_mode || null,
         effectivePedagogyMode: u.pedagogy_mode || globalPedagogyMode,
         behaviorStatus,
@@ -120,13 +187,6 @@ router.get(
       return String(b.lastActivityAt || '').localeCompare(String(a.lastActivityAt || ''));
     });
 
-    const failedSubs = await db.all(
-      `SELECT s.error_tag, s.user_id, s.challenge_id, u.name AS user_name
-       FROM submissions s
-       JOIN users u ON u.id = s.user_id
-       WHERE s.error_tag IS NOT NULL AND u.role = 'student'`
-    );
-
     const radarMap = new Map();
     for (const row of failedSubs) {
       const tag = row.error_tag;
@@ -142,7 +202,11 @@ router.get(
       }
       const entry = radarMap.get(tag);
       entry.count += 1;
-      entry.studentsMap.set(Number(row.user_id), { id: Number(row.user_id), name: row.user_name });
+      entry.studentsMap.set(Number(row.user_id), {
+        id: Number(row.user_id),
+        name: row.user_name,
+        avatarUrl: avatarUrlFor(row.user_id, row.user_avatar_version),
+      });
       entry.challengeIds.add(Number(row.challenge_id));
     }
 
@@ -158,15 +222,6 @@ router.get(
       }))
       .sort((a, b) => b.count - a.count);
 
-    const recentChatRows = await db.all(
-      `SELECT cl.*, u.name AS user_name, c.title AS challenge_title
-       FROM chat_logs cl
-       JOIN users u ON u.id = cl.user_id
-       JOIN challenges c ON c.id = cl.challenge_id
-       ORDER BY cl.created_at DESC, cl.id DESC
-       LIMIT 25`
-    );
-
     const maxPossibleCompletions = students.length * totalChallenges;
     const avgProgressPercent =
       maxPossibleCompletions > 0
@@ -174,6 +229,7 @@ router.get(
         : 0;
 
     res.json({
+      classroom: { id: Number(req.classroom.id), name: req.classroom.name },
       summary: {
         totalStudents: students.length,
         reasoning,
@@ -185,7 +241,10 @@ router.get(
       },
       students,
       errorRadar,
-      recentChats: recentChatRows.map(formatChatLogRow),
+      recentChats: recentChatRows.map((row) => ({
+        ...formatChatLogRow(row),
+        studentAvatarUrl: avatarUrlFor(row.user_id, row.user_avatar_version),
+      })),
       globalPedagogyMode,
     });
   })
@@ -197,9 +256,12 @@ router.get(
   asyncHandler(async (req, res) => {
     const db = getDb();
     const userId = Number(req.params.userId);
-    const userRow = await db.get('SELECT * FROM users WHERE id = $1', [userId]);
+    const userRow = await db.get(`SELECT ${USER_COLUMNS} FROM users WHERE id = $1`, [userId]);
     if (!userRow) {
       return res.status(404).json({ error: 'Estudiante no encontrado.' });
+    }
+    if (req.user.role === 'teacher' && !(await shareClassroom(db, userId, req.user.id))) {
+      return res.status(403).json({ error: 'Este alumno no pertenece a ninguna de tus clases.' });
     }
 
     const globalPedagogyMode = await getGlobalPedagogyMode(db);
@@ -264,7 +326,10 @@ router.get(
       student,
       analytics,
       submissions,
-      chats: chatRows.map(formatChatLogRow),
+      chats: chatRows.map((row) => ({
+        ...formatChatLogRow(row),
+        studentAvatarUrl: student.avatarUrl,
+      })),
     });
   })
 );
@@ -307,6 +372,9 @@ router.post(
     if (!existing) {
       return res.status(404).json({ error: 'Estudiante no encontrado.' });
     }
+    if (req.user.role === 'teacher' && !(await shareClassroom(db, userId, req.user.id))) {
+      return res.status(403).json({ error: 'Este alumno no pertenece a ninguna de tus clases.' });
+    }
 
     await db.run('UPDATE users SET pedagogy_mode = $1 WHERE id = $2', [pedagogyMode ?? null, userId]);
     const globalPedagogyMode = await getGlobalPedagogyMode(db);
@@ -338,9 +406,12 @@ router.post(
     }
 
     const db = getDb();
-    const student = await db.get('SELECT * FROM users WHERE id = $1', [Number(userId)]);
+    const student = await db.get(`SELECT ${USER_COLUMNS} FROM users WHERE id = $1`, [Number(userId)]);
     if (!student) {
       return res.status(404).json({ error: 'Estudiante no encontrado.' });
+    }
+    if (req.user.role === 'teacher' && !(await shareClassroom(db, student.id, req.user.id))) {
+      return res.status(403).json({ error: 'Este alumno no pertenece a ninguna de tus clases.' });
     }
 
     let challenge = null;
@@ -379,6 +450,7 @@ router.post(
       id: Number(insert.lastInsertRowid),
       userId: Number(student.id),
       userName: student.name,
+      studentAvatarUrl: avatarUrlFor(student.id, student.avatar_version),
       challengeId: Number(challenge.id),
       challengeTitle: challenge.title,
       sender: 'teacher',

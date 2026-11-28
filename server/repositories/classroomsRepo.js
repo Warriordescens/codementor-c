@@ -40,15 +40,15 @@ const CLASS_SELECT = `
 export async function listClassroomsFor(db, user) {
   if (user.role === 'student') {
     const rows = await db.all(
-      `${CLASS_SELECT} JOIN classroom_members me ON me.classroom_id = c.id AND me.user_id = $1 ORDER BY c.name`,
+      `${CLASS_SELECT} JOIN classroom_members me ON me.classroom_id = c.id AND me.user_id = $1 ORDER BY c.id ASC`,
       [user.id]
     );
     return rows.map((r) => formatClassroom(r));
   }
   const rows =
     user.role === 'admin'
-      ? await db.all(`${CLASS_SELECT} ORDER BY c.name`)
-      : await db.all(`${CLASS_SELECT} WHERE c.teacher_id = $1 ORDER BY c.name`, [user.id]);
+      ? await db.all(`${CLASS_SELECT} ORDER BY c.id ASC`)
+      : await db.all(`${CLASS_SELECT} WHERE c.teacher_id = $1 ORDER BY c.id ASC`, [user.id]);
   return rows.map((r) => formatClassroom(r, { includeCode: true }));
 }
 

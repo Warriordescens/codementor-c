@@ -22,7 +22,10 @@ INSERT INTO users (username, auth0_id, email, name, role, class_group, is_simula
   ('sim_jorge',  'sim|jorge',  'jorge.ruiz@codementor.local',    'Jorge Ruiz',    'student', '1º DAW', 1, '#f97316')
 ON CONFLICT (username) DO NOTHING;
 
--- Clase por defecto (se recrea tras "Reiniciar datos de demo", que vacía users en cascada)
-INSERT INTO classrooms (code, name, teacher_id)
-SELECT '1º DAW', '1º DAW', (SELECT id FROM users WHERE username = 'profe')
-ON CONFLICT (code) DO UPDATE SET teacher_id = COALESCE(classrooms.teacher_id, EXCLUDED.teacher_id);
+-- Clases de demostración (se completan con miembros y tareas en seedClassroom)
+INSERT INTO classrooms (code, name, description, teacher_id, join_code)
+SELECT '1º DAW', '1º DAW', 'Desarrollo de Aplicaciones Web — Fundamentos de C', (SELECT id FROM users WHERE username = 'profe'), 'DAW2026'
+ON CONFLICT (code) DO UPDATE SET
+  teacher_id = COALESCE(classrooms.teacher_id, EXCLUDED.teacher_id),
+  description = CASE WHEN classrooms.description = '' THEN EXCLUDED.description ELSE classrooms.description END,
+  join_code = COALESCE(NULLIF(classrooms.join_code, ''), EXCLUDED.join_code);

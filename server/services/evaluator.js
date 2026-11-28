@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { evaluateAiBlocks } from './aiBlocksEvaluator.js';
 /**
  * Evaluador puro de los 3 retos progresivos de CodeMentor C.
@@ -603,13 +604,15 @@ export function renderBlockTemplate(template, block) {
 }
 
 export function generateCCode(challenge, blocks) {
-  const safeBlocks = Array.isArray(blocks) && blocks.length > 0 ? blocks : challenge.initialBlocks;
+  const safeBlocks = Array.isArray(blocks) && blocks.length > 0 ? blocks : challenge.initialBlocks || [];
   const lines = [];
   let lineNumber = 1;
 
-  const topLines = String(challenge.cWrapperTop || '').split('\n');
-  for (const code of topLines) {
-    lines.push({ lineNumber: lineNumber++, code, blockId: null });
+  const rawTop = String(challenge.cWrapperTop || '');
+  if (rawTop.length > 0) {
+    for (const code of rawTop.split('\n')) {
+      lines.push({ lineNumber: lineNumber++, code, blockId: null });
+    }
   }
 
   for (const block of safeBlocks) {
@@ -617,9 +620,11 @@ export function generateCCode(challenge, blocks) {
     lines.push({ lineNumber: lineNumber++, code: rendered, blockId: block.id });
   }
 
-  const bottomLines = String(challenge.cWrapperBottom || '').split('\n');
-  for (const code of bottomLines) {
-    lines.push({ lineNumber: lineNumber++, code, blockId: null });
+  const rawBottom = String(challenge.cWrapperBottom || '');
+  if (rawBottom.length > 0) {
+    for (const code of rawBottom.split('\n')) {
+      lines.push({ lineNumber: lineNumber++, code, blockId: null });
+    }
   }
 
   return {
@@ -1647,6 +1652,73 @@ function buildMemoryTraceIntercambio(blocks) {
   };
 }
 
+function buildMemoryTraceAiBlocks(challenge, blocks) {
+  const solution = challenge.evalSpec?.solution || { order: [], fields: {} };
+  const expectedOrder = Array.isArray(solution.order) ? solution.order : [];
+  const solutionFields = solution.fields || {};
+  const langLabel = (challenge.language || 'c').toUpperCase();
+
+  const steps = [];
+  const cells = [];
+  let cellIdx = 0;
+
+  blocks.forEach((block, idx) => {
+    const renderedCode = renderBlockTemplate(block.cTemplate, block).trim();
+    const renderedLabel = renderBlockTemplate(block.label || block.cTemplate, block).trim();
+    const orderMatch = expectedOrder[idx] === block.id;
+    const expectedForBlock = solutionFields[block.id] || {};
+    let fieldsMatch = true;
+
+    for (const [key, correct] of Object.entries(expectedForBlock)) {
+      const chosen = getFieldValue(block, key, '');
+      const ok = String(chosen) === String(correct);
+      if (!ok) fieldsMatch = false;
+      cells.push({
+        name: key,
+        address: `0x7ffd${(cellIdx * 4).toString(16).padStart(2, '0')}`,
+        type: langLabel,
+        initialValue: String(chosen || '—'),
+        currentValue: String(chosen || '—'),
+        status: ok ? 'updated' : 'warning',
+        pointsTo: null,
+        note: `Bloque ${idx + 1}`,
+      });
+      cellIdx += 1;
+    }
+
+    steps.push({
+      step: idx + 1,
+      blockId: block.id,
+      code: renderedCode,
+      detail: renderedLabel || renderedCode,
+      status: orderMatch && fieldsMatch ? 'ok' : 'warning',
+    });
+  });
+
+  if (cells.length === 0) {
+    const orderOk =
+      blocks.length === expectedOrder.length && blocks.every((b, idx) => b.id === expectedOrder[idx]);
+    cells.push({
+      name: 'estructura',
+      address: '0x7ffd00',
+      type: langLabel,
+      initialValue: `${blocks.length} bloques`,
+      currentValue: orderOk ? 'Orden correcto' : 'Revisar orden',
+      status: orderOk ? 'updated' : 'warning',
+      pointsTo: null,
+      note: 'Estructura secuencial de bloques',
+    });
+  }
+
+  return {
+    sampleInputLabel: challenge.title || 'Traza de bloques',
+    hasMemoryHazard: false,
+    hazardMessage: null,
+    cells,
+    steps,
+  };
+}
+
 export function buildMemoryTrace(challengeOrSlug, blocks) {
   const challenge =
     typeof challengeOrSlug === 'string'
@@ -1666,6 +1738,9 @@ export function buildMemoryTrace(challengeOrSlug, blocks) {
   }
   if (challenge.slug === 'intercambio-fallido') {
     return buildMemoryTraceIntercambio(safeBlocks);
+  }
+  if (challenge.evalSpec?.templateType === 'ai_blocks') {
+    return buildMemoryTraceAiBlocks(challenge, safeBlocks);
   }
   return null;
 }
@@ -1756,14 +1831,45 @@ function evaluateCustomConditionGuard(challenge, blocks) {
   };
 }
 
+export function normalizeFreeBlocks(initialBlocks) {
+  return (Array.isArray(initialBlocks) ? initialBlocks : []).map((b) => {
+    const fields = {};
+    for (const [key, field] of Object.entries(b.fields || {})) {
+      const options = (field.options || []).map((opt) =>
+        typeof opt === 'string'
+          ? { value: opt, label: opt }
+          : { value: String(opt.value), label: String(opt.label || opt.value) }
+      );
+      fields[key] = { value: String(field.value), options };
+    }
+    const hasFields = Object.keys(fields).length > 0;
+    const cTemplate = String(b.cTemplate || '');
+    const label = String(b.label || '').trim() || cTemplate.trim();
+    return {
+      id: String(b.id),
+      category: b.category || 'action',
+      indent: Number.isInteger(b.indent) ? b.indent : 0,
+      editable: typeof b.editable === 'boolean' ? b.editable && hasFields : hasFields,
+      label,
+      cTemplate,
+      fields,
+    };
+  });
+}
+
 export function buildCustomChallengeDefinition({
   title,
-  subtitle = 'Reto personalizado de C',
+  subtitle,
   concept = 'Lógica en C',
   difficulty = 'Intermedio',
   description,
   goalSummary,
+  cWrapperTop,
+  cWrapperBottom,
+  initialBlocks,
   evalSpec,
+  language = 'c',
+  mode = 'correction',
   createdBy = null,
 }) {
   const baseSlug = String(title)
@@ -1772,8 +1878,41 @@ export function buildCustomChallengeDefinition({
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 48);
-  const slug = `${baseSlug || 'reto-custom'}-${Date.now().toString(36).slice(-4)}`;
+    .slice(0, 44);
+  const suffix = `${Date.now().toString(36).slice(-4)}-${crypto.randomBytes(2).toString('hex')}`;
+  const slug = `${baseSlug || 'reto-custom'}-${suffix}`;
+
+  if (evalSpec.templateType === 'ai_blocks') {
+    const cleanMode = mode === 'learning' ? 'learning' : 'correction';
+    const cleanLang = ['c', 'java', 'python'].includes(language) ? language : 'c';
+    return {
+      slug,
+      title,
+      subtitle: (subtitle && subtitle.trim()) || (cleanMode === 'learning' ? 'Construye el programa' : 'Ejercicio personalizado'),
+      concept: (concept && concept.trim()) || 'Programación',
+      difficulty,
+      description,
+      goalSummary: (goalSummary && goalSummary.trim()) || 'Completa y ordena los bloques para que el programa sea correcto.',
+      cWrapperTop: cWrapperTop ?? '',
+      cWrapperBottom: cWrapperBottom ?? '',
+      initialBlocks: normalizeFreeBlocks(initialBlocks),
+      testCases: [],
+      evalSpec: {
+        templateType: 'ai_blocks',
+        solution: {
+          order: evalSpec.solution.order,
+          fields: evalSpec.solution.fields || {},
+        },
+        hints: evalSpec.hints || {},
+      },
+      language: cleanLang,
+      mode: cleanMode,
+      aiGenerated: false,
+      createdBy,
+    };
+  }
+
+  const finalSubtitle = (subtitle && subtitle.trim()) || 'Reto personalizado de C';
 
   if (evalSpec.templateType === 'condition_guard') {
     const { varName, threshold, correctOp, initialOp, trueReturn, falseReturn } = evalSpec;
@@ -1798,7 +1937,7 @@ export function buildCustomChallengeDefinition({
     return {
       slug,
       title,
-      subtitle,
+      subtitle: finalSubtitle,
       concept,
       difficulty,
       description,
@@ -1890,7 +2029,7 @@ export function buildCustomChallengeDefinition({
   return {
     slug,
     title,
-    subtitle,
+    subtitle: finalSubtitle,
     concept,
     difficulty,
     description,

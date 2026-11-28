@@ -2,6 +2,16 @@ import { DEMO_PASSWORD } from '../services/accounts.js';
 
 const tokenCache = new Map();
 
+export function clearTokenCache(baseUrl = null) {
+  if (!baseUrl) {
+    tokenCache.clear();
+    return;
+  }
+  for (const key of tokenCache.keys()) {
+    if (key.startsWith(`${baseUrl}|`)) tokenCache.delete(key);
+  }
+}
+
 /** Inicia sesión con la contraseña de demo y cachea el token por servidor + usuario. */
 export async function loginToken(baseUrl, username, password = DEMO_PASSWORD) {
   const key = `${baseUrl}|${username}`;
@@ -15,6 +25,27 @@ export async function loginToken(baseUrl, username, password = DEMO_PASSWORD) {
   if (!res.ok) throw new Error(`Login de test fallido para ${username}: ${data.error}`);
   tokenCache.set(key, data.token);
   return data.token;
+}
+
+/** Obtiene el ID de una clase del usuario por nombre exacto o índice (0 por defecto). */
+export async function getClassroomId(api, user, nameOrIndex = 0) {
+  const res = await api('/api/classrooms/mine', { user });
+  if (res.status !== 200) {
+    throw new Error(`No se pudieron listar clases de ${user}: HTTP ${res.status}`);
+  }
+  const classrooms = res.data?.classrooms || [];
+  if (typeof nameOrIndex === 'string') {
+    const match = classrooms.find((c) => c.name === nameOrIndex);
+    if (!match) {
+      throw new Error(`Clase "${nameOrIndex}" no encontrada para ${user} (disponibles: ${classrooms.map((c) => c.name).join(', ')})`);
+    }
+    return match.id;
+  }
+  const item = classrooms[nameOrIndex];
+  if (!item) {
+    throw new Error(`Clase en índice ${nameOrIndex} no encontrada para ${user}`);
+  }
+  return item.id;
 }
 
 export const TEST_DATABASE_URL =
@@ -42,20 +73,28 @@ export async function startTestServer(options = {}) {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
 
-  async function api(path, { method = 'GET', user = null, token = null, body = null } = {}) {
+  async function api(path, { method = 'GET', user = null, token = null, body = null, classroomId = null, raw = false } = {}) {
     const headers = { 'Content-Type': 'application/json' };
     const bearer = token || (user ? await loginToken(baseUrl, user) : null);
     if (bearer) headers.Authorization = `Bearer ${bearer}`;
+    if (classroomId !== null && classroomId !== undefined) {
+      headers['X-Classroom-Id'] = String(classroomId);
+    }
     const res = await fetch(`${baseUrl}${path}`, {
       method,
       headers,
       body: body ? JSON.stringify(body) : undefined,
     });
+    if (raw) {
+      const buffer = Buffer.from(await res.arrayBuffer());
+      return { status: res.status, buffer, contentType: res.headers.get('content-type'), headers: res.headers };
+    }
     const text = await res.text();
-    return { status: res.status, data: parseBody(text) };
+    return { status: res.status, data: parseBody(text), headers: res.headers };
   }
 
   async function stop() {
+    clearTokenCache(baseUrl);
     const { closeDatabase } = await import('../db/database.js');
     await new Promise((resolve) => server.close(resolve));
     await closeDatabase();

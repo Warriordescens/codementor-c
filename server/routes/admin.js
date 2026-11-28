@@ -6,6 +6,7 @@ import {
   getGlobalPedagogyMode,
   formatUserRow,
   resetDemoData,
+  USER_COLUMNS,
 } from '../db/database.js';
 import { requireAuth, requireRole, getAuthMode } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
@@ -14,6 +15,7 @@ import { hashPassword } from '../services/accounts.js';
 import { emitPedagogy, emitClassroomUpdate } from '../websocket.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { listAll as listAllUsers, findById as findUserById } from '../repositories/usersRepo.js';
+import { uniqueJoinCode, findClassroom, formatClassroom } from '../repositories/classroomsRepo.js';
 import { usernameSchema, passwordSchema } from './auth.js';
 
 const router = express.Router();
@@ -22,34 +24,99 @@ const STARTED_AT = Date.now();
 
 router.use(requireAuth, requireRole('admin'));
 
+const classroomIdParam = z.union([
+  z.number().int().positive(),
+  z.string().regex(/^\d+$/).transform(Number),
+]);
+
 const createUserSchema = z.object({
   role: z.enum(['admin', 'teacher', 'student']),
   username: usernameSchema,
   name: z.string().trim().min(2).max(120),
   password: passwordSchema,
   classGroup: z.string().trim().max(80).optional(),
+  classroomIds: z.array(classroomIdParam).max(50).optional(),
   email: z.union([z.string().trim().email(), z.literal('')]).optional(),
 });
 
 const updateUserSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
   role: z.enum(['admin', 'teacher', 'student']).optional(),
-  classGroup: z.string().trim().min(1).max(80).optional(),
+  classGroup: z.string().trim().max(80).optional(),
+  classroomIds: z.array(classroomIdParam).max(50).optional(),
   password: z.union([passwordSchema, z.literal('')]).optional(),
   email: z.union([z.string().trim().email(), z.literal('')]).optional(),
 });
 
 const classSchema = z.object({
-  code: z.string().trim().min(2).max(40),
+  code: z.string().trim().min(2).max(80).optional(),
   name: z.string().trim().min(2).max(80),
-  teacherId: z.union([z.number().int().positive(), z.null()]).optional(),
+  description: z.string().trim().max(400).optional().default(''),
+  teacherId: z
+    .union([z.number().int().positive(), z.string().regex(/^\d+$/).transform(Number), z.null()])
+    .optional(),
 });
 
-async function resolveClassGroup(db, role, classGroup) {
-  if (role === 'admin') return 'Administración';
-  const code = classGroup || '1º DAW';
-  const cls = await db.get('SELECT code FROM classrooms WHERE code = $1', [code]);
-  return cls ? cls.code : null;
+async function loadUserClassrooms(db, userId, role) {
+  if (role === 'student') {
+    const rows = await db.all(
+      `SELECT c.id, c.name
+       FROM classroom_members m
+       JOIN classrooms c ON c.id = m.classroom_id
+       WHERE m.user_id = $1
+       ORDER BY c.name ASC`,
+      [Number(userId)]
+    );
+    return rows.map((r) => ({ id: Number(r.id), name: r.name }));
+  }
+  if (role === 'teacher') {
+    const rows = await db.all(
+      'SELECT id, name FROM classrooms WHERE teacher_id = $1 ORDER BY name ASC',
+      [Number(userId)]
+    );
+    return rows.map((r) => ({ id: Number(r.id), name: r.name }));
+  }
+  return [];
+}
+
+async function resolveTargetClassrooms(db, { role, classroomIds, classGroup }) {
+  if (role === 'admin') {
+    return { classGroup: 'Administración', memberIds: [] };
+  }
+  if (classroomIds !== undefined) {
+    const uniqueIds = [...new Set(classroomIds.map(Number))];
+    if (uniqueIds.length === 0) {
+      return { classGroup: '', memberIds: [] };
+    }
+    const found = await db.all('SELECT id, code, name FROM classrooms WHERE id = ANY($1::int[]) ORDER BY id ASC', [
+      uniqueIds,
+    ]);
+    if (found.length !== uniqueIds.length) {
+      return { error: { status: 400, error: 'Alguna de las clases elegidas no existe.', field: 'classroomIds' } };
+    }
+    return { classGroup: found[0].code, memberIds: uniqueIds };
+  }
+  if (classGroup !== undefined) {
+    if (!classGroup) return { classGroup: '', memberIds: [] };
+    const cls = await db.get('SELECT id, code, name FROM classrooms WHERE code = $1 OR name = $1 LIMIT 1', [
+      classGroup,
+    ]);
+    if (!cls) {
+      return { error: { status: 400, error: 'La clase elegida no existe.', field: 'classGroup' } };
+    }
+    return { classGroup: cls.code, memberIds: [Number(cls.id)] };
+  }
+  return { classGroup: '', memberIds: null };
+}
+
+async function syncStudentMemberships(db, userId, classroomIds) {
+  await db.run('DELETE FROM classroom_members WHERE user_id = $1', [Number(userId)]);
+  for (const cid of classroomIds) {
+    await db.run(
+      'INSERT INTO classroom_members (classroom_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+      [Number(cid), Number(userId)]
+    );
+  }
 }
 
 // GET /api/admin/users
@@ -57,13 +124,53 @@ router.get(
   '/users',
   asyncHandler(async (req, res) => {
     const db = getDb();
-    const globalPedagogyMode = await getGlobalPedagogyMode(db);
-    const rows = await listAllUsers(db);
-    const users = rows.map((r) => ({
-      ...formatUserRow(r, globalPedagogyMode),
-      hasPassword: Boolean(r.password_hash),
-      editable: r.role !== 'admin' || Number(r.id) === req.user.id,
-    }));
+    const [globalPedagogyMode, rows, memberRows, ownedRows] = await Promise.all([
+      getGlobalPedagogyMode(db),
+      listAllUsers(db),
+      db.all(
+        `SELECT m.user_id, c.id, c.name
+         FROM classroom_members m
+         JOIN classrooms c ON c.id = m.classroom_id
+         ORDER BY c.name ASC`
+      ),
+      db.all(
+        `SELECT c.teacher_id, c.id, c.name
+         FROM classrooms c
+         WHERE c.teacher_id IS NOT NULL
+         ORDER BY c.name ASC`
+      ),
+    ]);
+
+    const studentMap = new Map();
+    for (const r of memberRows) {
+      const uid = Number(r.user_id);
+      if (!studentMap.has(uid)) studentMap.set(uid, []);
+      studentMap.get(uid).push({ id: Number(r.id), name: r.name });
+    }
+
+    const teacherMap = new Map();
+    for (const r of ownedRows) {
+      const tid = Number(r.teacher_id);
+      if (!teacherMap.has(tid)) teacherMap.set(tid, []);
+      teacherMap.get(tid).push({ id: Number(r.id), name: r.name });
+    }
+
+    const users = rows.map((r) => {
+      const uid = Number(r.id);
+      const classrooms =
+        r.role === 'student'
+          ? studentMap.get(uid) || []
+          : r.role === 'teacher'
+            ? teacherMap.get(uid) || []
+            : [];
+      return {
+        ...formatUserRow(r, globalPedagogyMode),
+        classrooms,
+        hasPassword: Boolean(r.password_hash),
+        editable: r.role !== 'admin' || uid === req.user.id,
+      };
+    });
+
     res.json({
       users,
       stats: {
@@ -91,7 +198,7 @@ router.post(
   validateBody(createUserSchema),
   asyncHandler(async (req, res) => {
     const db = getDb();
-    const { role, username, name, password, classGroup, email } = req.body;
+    const { role, username, name, password, classGroup, classroomIds, email } = req.body;
 
     const conflict = await db.get('SELECT id FROM users WHERE lower(username) = lower($1)', [username]);
     if (conflict) return res.status(409).json({ error: 'Ese nombre de usuario ya existe.', field: 'username' });
@@ -100,23 +207,41 @@ router.post(
       if (emailConflict) return res.status(409).json({ error: 'Ese email ya está en uso.', field: 'email' });
     }
 
-    const group = await resolveClassGroup(db, role, classGroup);
-    if (!group) return res.status(400).json({ error: 'La clase elegida no existe.', field: 'classGroup' });
+    const resolved = await resolveTargetClassrooms(db, { role, classroomIds, classGroup });
+    if (resolved.error) {
+      return res.status(resolved.error.status).json({ error: resolved.error.error, field: resolved.error.field });
+    }
 
     const insert = await db.run(
       `INSERT INTO users (username, email, name, role, class_group, is_simulated, avatar_color, password_hash)
-       VALUES ($1, $2, $3, $4, $5, 0, $6, $7) RETURNING *`,
+       VALUES ($1, $2, $3, $4, $5, 0, $6, $7) RETURNING ${USER_COLUMNS}`,
       [
         username,
         email ? email.toLowerCase() : null,
         name,
         role,
-        group,
+        resolved.classGroup,
         AVATAR_PALETTE[Math.floor(Math.random() * AVATAR_PALETTE.length)],
         hashPassword(password),
       ]
     );
-    res.status(201).json({ user: formatUserRow(insert.rows[0], await getGlobalPedagogyMode(db)) });
+    const createdRow = insert.rows[0];
+
+    if (role === 'student' && Array.isArray(resolved.memberIds) && resolved.memberIds.length > 0) {
+      await syncStudentMemberships(db, createdRow.id, resolved.memberIds);
+    }
+
+    const [globalPedagogyMode, classrooms] = await Promise.all([
+      getGlobalPedagogyMode(db),
+      loadUserClassrooms(db, createdRow.id, createdRow.role),
+    ]);
+
+    res.status(201).json({
+      user: {
+        ...formatUserRow(createdRow, globalPedagogyMode),
+        classrooms,
+      },
+    });
   })
 );
 
@@ -135,16 +260,32 @@ router.patch(
       return res.status(403).json({ error: 'No puedes modificar la cuenta de otro administrador.' });
     }
 
-    const { name, role, classGroup, password, email } = req.body;
+    const { name, role, classGroup, classroomIds, password, email } = req.body;
     if (isSelf && role && role !== 'admin') {
       return res.status(400).json({ error: 'No puedes quitarte a ti mismo el rol de administrador.' });
     }
 
     const nextRole = role ?? existing.role;
     let nextGroup = existing.class_group;
-    if (classGroup !== undefined || nextRole !== existing.role) {
-      nextGroup = await resolveClassGroup(db, nextRole, classGroup ?? (existing.role === 'admin' ? undefined : existing.class_group));
-      if (!nextGroup) return res.status(400).json({ error: 'La clase elegida no existe.', field: 'classGroup' });
+    let memberIdsToSync = null;
+
+    if (nextRole === 'admin') {
+      nextGroup = 'Administración';
+      if (existing.role === 'student') memberIdsToSync = [];
+    } else if (classroomIds !== undefined || classGroup !== undefined) {
+      const resolved = await resolveTargetClassrooms(db, { role: nextRole, classroomIds, classGroup });
+      if (resolved.error) {
+        return res.status(resolved.error.status).json({ error: resolved.error.error, field: resolved.error.field });
+      }
+      nextGroup = resolved.classGroup;
+      if (nextRole === 'student') {
+        memberIdsToSync = resolved.memberIds || [];
+      } else if (existing.role === 'student') {
+        memberIdsToSync = [];
+      }
+    } else if (nextRole !== existing.role) {
+      if (existing.role === 'admin') nextGroup = '';
+      if (nextRole === 'teacher') memberIdsToSync = [];
     }
 
     let nextEmail = existing.email;
@@ -162,8 +303,23 @@ router.patch(
        WHERE id = $6`,
       [name ?? existing.name, nextRole, nextGroup, nextEmail, password ? hashPassword(password) : null, targetId]
     );
-    const updated = await db.get('SELECT * FROM users WHERE id = $1', [targetId]);
-    res.json({ user: formatUserRow(updated, await getGlobalPedagogyMode(db)) });
+
+    if (memberIdsToSync !== null) {
+      await syncStudentMemberships(db, targetId, memberIdsToSync);
+    }
+
+    const [updated, globalPedagogyMode, classrooms] = await Promise.all([
+      db.get(`SELECT ${USER_COLUMNS} FROM users WHERE id = $1`, [targetId]),
+      getGlobalPedagogyMode(db),
+      loadUserClassrooms(db, targetId, nextRole),
+    ]);
+
+    res.json({
+      user: {
+        ...formatUserRow(updated, globalPedagogyMode),
+        classrooms,
+      },
+    });
   })
 );
 
@@ -173,7 +329,7 @@ router.delete(
   asyncHandler(async (req, res) => {
     const db = getDb();
     const targetId = Number(req.params.id);
-    const existing = await db.get('SELECT * FROM users WHERE id = $1', [targetId]);
+    const existing = await db.get(`SELECT ${USER_COLUMNS} FROM users WHERE id = $1`, [targetId]);
     if (!existing) return res.status(404).json({ error: 'Usuario no encontrado.' });
     if (targetId === req.user.id) return res.status(400).json({ error: 'No puedes eliminar tu propia cuenta.' });
     if (existing.role === 'admin') {
@@ -213,9 +369,10 @@ router.get(
       db.get('SELECT pg_database_size(current_database()) AS bytes').catch(() => null),
       db.all('SELECT version, applied_at FROM schema_migrations ORDER BY version'),
       db.all(
-        `SELECT c.code, c.name, c.teacher_id, t.name AS teacher_name,
-                (SELECT COUNT(*) FROM users u WHERE u.class_group = c.code AND u.role = 'student') AS students
-         FROM classrooms c LEFT JOIN users t ON t.id = c.teacher_id ORDER BY c.name`
+        `SELECT c.id, c.code, c.name, c.description, c.join_code, c.teacher_id, t.name AS teacher_name,
+                (SELECT COUNT(*) FROM classroom_members m JOIN users u ON u.id = m.user_id
+                  WHERE m.classroom_id = c.id AND u.role = 'student') AS students
+         FROM classrooms c LEFT JOIN users t ON t.id = c.teacher_id ORDER BY c.id ASC`
       ),
     ]);
     const teachers = await db.all("SELECT id, name FROM users WHERE role = 'teacher' ORDER BY name");
@@ -232,50 +389,83 @@ router.get(
       },
       counts,
       classes: classes.map((c) => ({
+        id: Number(c.id),
         code: c.code,
         name: c.name,
+        description: c.description || '',
+        joinCode: c.join_code,
         teacherId: c.teacher_id ? Number(c.teacher_id) : null,
         teacherName: c.teacher_name || null,
         students: Number(c.students),
+        studentCount: Number(c.students),
       })),
       teachers: teachers.map((t) => ({ id: Number(t.id), name: t.name })),
     });
   })
 );
 
-// POST /api/admin/classes — crear clase
+// POST /api/admin/classes — crear clase (genera join_code y code automático si se omite)
 router.post(
   '/classes',
   validateBody(classSchema),
   asyncHandler(async (req, res) => {
     const db = getDb();
-    const { code, name, teacherId = null } = req.body;
-    const exists = await db.get('SELECT code FROM classrooms WHERE lower(code) = lower($1)', [code]);
+    const { code, name, description = '', teacherId = null } = req.body;
+    const joinCode = await uniqueJoinCode(db);
+    const finalCode = code || `c-${joinCode.toLowerCase()}`;
+
+    const exists = await db.get('SELECT id FROM classrooms WHERE lower(code) = lower($1)', [finalCode]);
     if (exists) return res.status(409).json({ error: 'Ya existe una clase con ese código.' });
+
     if (teacherId) {
       const t = await db.get("SELECT id FROM users WHERE id = $1 AND role = 'teacher'", [teacherId]);
       if (!t) return res.status(400).json({ error: 'El profesor elegido no existe.' });
     }
-    await db.run('INSERT INTO classrooms (code, name, teacher_id) VALUES ($1, $2, $3)', [code, name, teacherId]);
-    res.status(201).json({ ok: true });
+
+    const insert = await db.run(
+      `INSERT INTO classrooms (code, name, description, teacher_id, join_code)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [finalCode, name, description, teacherId, joinCode]
+    );
+    const created = await findClassroom(db, insert.lastInsertRowid);
+    emitClassroomUpdate({ type: 'classroom:created', classroomId: Number(created.id) });
+    res.status(201).json({
+      ok: true,
+      classroom: {
+        ...formatClassroom(created, { includeCode: true }),
+        code: created.code,
+        students: Number(created.student_count || 0),
+      },
+    });
   })
 );
 
-// DELETE /api/admin/classes/:code — solo si no tiene alumnos
+// DELETE /api/admin/classes/:idOrCode — borra por id numérico o por code (solo si no tiene alumnos)
 router.delete(
-  '/classes/:code',
+  '/classes/:idOrCode',
   asyncHandler(async (req, res) => {
     const db = getDb();
-    const code = req.params.code;
+    const param = req.params.idOrCode;
+    const cls = /^\d+$/.test(param)
+      ? await db.get('SELECT id, code FROM classrooms WHERE id = $1 OR code = $2 LIMIT 1', [Number(param), param])
+      : await db.get('SELECT id, code FROM classrooms WHERE code = $1 LIMIT 1', [param]);
+
+    if (!cls) return res.status(404).json({ error: 'Clase no encontrada.' });
+
     const row = await db.get(
-      `SELECT COUNT(*) AS cnt FROM users WHERE class_group = $1 AND role = 'student'`,
-      [code]
+      `SELECT COUNT(*) AS cnt
+       FROM classroom_members m
+       JOIN users u ON u.id = m.user_id
+       WHERE m.classroom_id = $1 AND u.role = 'student'`,
+      [cls.id]
     );
     if (Number(row?.cnt || 0) > 0) {
-      return res.status(400).json({ error: 'No se puede borrar una clase que tiene alumnos. Muévelos antes a otra clase.' });
+      return res.status(400).json({
+        error: 'No se puede borrar una clase que tiene alumnos. Muévelos antes a otra clase.',
+      });
     }
-    const del = await db.run('DELETE FROM classrooms WHERE code = $1', [code]);
-    if (!del.rowCount) return res.status(404).json({ error: 'Clase no encontrada.' });
+    await db.run('DELETE FROM classrooms WHERE id = $1', [cls.id]);
+    emitClassroomUpdate({ type: 'classroom:deleted', classroomId: Number(cls.id) });
     res.json({ ok: true });
   })
 );
