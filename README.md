@@ -88,18 +88,41 @@ No hace falta Docker para usar la app.
 
 > **La base de datos de Supabase es compartida.** Lo que haga uno (entregas, chats, cuentas) lo ven todos, y "Reiniciar datos de demo" (Admin → Mantenimiento) reinicia los datos de todo el equipo.
 
-### Cuentas de demostración
+### Usuarios y contraseñas
 
-Todas usan la contraseña **`demo1234`**:
+#### Cuentas con acceso
 
-| Rol | Usuario | Qué ve |
+| Rol | Usuario | Contraseña | Nombre | Clase | Qué ve |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Administrador | `admin` | `demo1234` | Admin Sistema | — | Cuentas, mantenimiento y vista de profesor |
+| Profesor | `profe` | `demo1234` | Prof. Elena Vance | 1º DAW | Aula en vivo, alumnos, temas, tareas, notas y mensajes |
+| Alumno | `alumno1` | `demo1234` | Alex Rivera | 1º DAW | Actividades, práctica con IA, notas, compañeros y mensajes |
+| Alumno | `alumno2` | `demo1234` | Sofía Martín | 1º DAW | Igual; útil para probar en una segunda ventana |
+
+#### Alumnos simulados (sin acceso)
+
+No tienen contraseña, así que no se puede entrar con ellos. Solo sirven para que el aula del profesor tenga actividad:
+
+| Usuario | Nombre | Clase |
 | :--- | :--- | :--- |
-| Administrador | `admin` | Cuentas, mantenimiento y vista de profesor |
-| Profesor | `profe` | Aula en vivo, alumnos, tareas, notas y mensajes |
-| Alumno | `alumno1` | Actividades, notas, compañeros y mensajes |
-| Alumno | `alumno2` | Igual; útil para probar en una segunda ventana |
+| `sim_maria` | María López | 1º DAW |
+| `sim_carlos` | Carlos Méndez | 1º DAW |
+| `sim_lucia` | Lucía Gómez | 1º DAW |
+| `sim_pedro` | Pedro Navarro | 1º DAW |
+| `sim_ana` | Ana Torres | 1º DAW |
+| `sim_jorge` | Jorge Ruiz | 1º DAW |
 
-Además hay 6 alumnos simulados (sin acceso) para que el aula se vea con actividad.
+#### Contraseñas de acceso para crear cuentas (Create account)
+
+| Tipo de cuenta | Contraseña extra | Variable para cambiarla |
+| :--- | :--- | :--- |
+| Administrador | `geishack123` | `ADMIN_SIGNUP_CODE` |
+| Profesor | `geiscode123` | `TEACHER_SIGNUP_CODE` |
+| Alumno | No necesita | — |
+
+Las cuentas que se crean desde *Create account* o desde Admin → Cuentas usan la contraseña que elija quien las crea. Se guardan cifradas, así que no se pueden consultar: si alguien la olvida, un admin puede ponerle una nueva en Admin → Cuentas.
+
+> "Reiniciar datos de demo" (Admin → Mantenimiento) borra las cuentas creadas y deja solo las de esta tabla.
 
 > **Demo en directo**: abre una ventana normal con **profe** y otra de incógnito con **alumno1**. Publica una tarea desde *Tareas* y verás cómo aparece al momento en las actividades del alumno. Los mensajes y el semáforo también se actualizan en vivo.
 
