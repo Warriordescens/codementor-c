@@ -14,6 +14,8 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { buildCustomChallengeDefinition, normalizeFreeBlocks } from '../services/evaluator.js';
 import { getAiMode } from '../services/ai-coach.js';
 import { avatarUrlFor } from '../services/avatars.js';
+import { extractDocumentText, MAX_FILE_BYTES } from '../services/documentText.js';
+import { generateAiExercise, hasOpenAiKey } from '../services/aiExerciseGenerator.js';
 import { createCustomChallenge } from '../repositories/challengesRepo.js';
 import { computeAutoGrade, listAssignmentStudents } from '../repositories/classroomRepo.js';
 import { listClassroomsFor } from '../repositories/classroomsRepo.js';
@@ -27,6 +29,26 @@ const modeEnum = z.enum(['learning', 'correction']);
 const langEnum = z.enum(['c', 'java', 'python']);
 
 const manualSchema = customChallengeSchema;
+
+const aiExerciseSchema = z.object({
+  title: z.string().trim().min(2, 'Escribe un título.').max(120),
+  description: z.string().trim().max(2000).optional().default(''),
+  mode: modeEnum.optional().default('learning'),
+  difficulty: z.enum(['Básico', 'Intermedio', 'Avanzado']).optional().default('Básico'),
+  language: z.enum(['c', 'java', 'python']).optional().default('c'),
+  count: z.number().int().min(1).max(5).optional().default(1),
+  files: z
+    .array(
+      z.object({
+        filename: z.string().trim().min(1).max(200),
+        mimeType: z.string().trim().max(120).optional().default(''),
+        contentBase64: z.string().min(1).max(Math.ceil((MAX_FILE_BYTES * 4) / 3) + 16),
+      })
+    )
+    .max(10)
+    .optional()
+    .default([]),
+});
 
 const editSchema = z.object({
   title: z.string().trim().min(3).max(120).optional(),
@@ -225,6 +247,61 @@ router.post(
     const def = buildCustomChallengeDefinition({ ...req.body, createdBy: req.user.id });
     const challenge = await createCustomChallenge(getDb(), def);
     res.status(201).json({ challenge });
+  })
+);
+
+// POST /api/teacher/exercises/ai — ejercicios generados con IA desde título, descripción y documentos adjuntos
+router.post(
+  '/exercises/ai',
+  validateBody(aiExerciseSchema),
+  asyncHandler(async (req, res) => {
+    const db = getDb();
+    const { title, description, mode, difficulty, language, count, files } = req.body;
+
+    const extractedFiles = [];
+    for (const f of files) {
+      try {
+        const buffer = Buffer.from(f.contentBase64, 'base64');
+        const extracted = await extractDocumentText(f.filename, buffer);
+        extractedFiles.push({ filename: f.filename, text_content: extracted.text });
+      } catch (err) {
+        return res.status(err.status || 400).json({ error: `${f.filename}: ${err.message}` });
+      }
+    }
+
+    const avoidTitles = [];
+    const created = [];
+    const errors = [];
+    for (let i = 0; i < count; i++) {
+      try {
+        const def = await generateAiExercise({
+          topic: { title, description },
+          files: extractedFiles,
+          mode,
+          difficulty,
+          instructions: description,
+          avoidTitles,
+          language,
+          uiLanguage: req.user.preferences?.language || 'es',
+          preferTopicTitle: count === 1,
+        });
+        const challenge = await createCustomChallenge(db, { ...def, createdBy: req.user.id });
+        created.push(challenge);
+        avoidTitles.unshift(def.title);
+      } catch (err) {
+        errors.push(err.message);
+        if (err.status === 503 || /API key|límite de uso|saldo/.test(err.message)) break;
+      }
+    }
+
+    if (!created.length) {
+      return res.status(502).json({ error: errors[0] || 'No se pudo generar el ejercicio.' });
+    }
+    res.status(201).json({
+      exercises: created,
+      errors,
+      generatedBy: hasOpenAiKey() ? 'openai' : 'demo',
+    });
   })
 );
 

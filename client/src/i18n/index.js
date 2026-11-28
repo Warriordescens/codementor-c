@@ -1,8 +1,9 @@
 import ca from './ca.js';
 import en from './en.js';
+import sr from './sr.js';
 
 /**
- * Traducción ligera de la interfaz (castellano, català, English).
+ * Traducción ligera de la interfaz (castellano, català, English, Srpski).
  * Las claves son los textos en castellano: si falta una traducción se muestra el original.
  * El idioma se lee al cargar la página; cambiarlo guarda la preferencia y recarga.
  */
@@ -13,9 +14,10 @@ export const UI_LANGUAGES = [
   { id: 'ca', name: 'Català' },
   { id: 'es', name: 'Castellano' },
   { id: 'en', name: 'English' },
+  { id: 'sr', name: 'Srpski' },
 ];
 
-const DICTIONARIES = { ca, en };
+const DICTIONARIES = { ca, en, sr };
 
 export function readLocalPrefs() {
   try {
@@ -37,6 +39,7 @@ function detectBrowserLanguage() {
   const nav = String((typeof navigator !== 'undefined' && navigator.language) || 'es').toLowerCase();
   if (nav.startsWith('ca')) return 'ca';
   if (nav.startsWith('en')) return 'en';
+  if (nav.startsWith('sr')) return 'sr';
   return 'es';
 }
 
@@ -60,5 +63,5 @@ export function t(text, vars) {
 
 /** Locale para fechas y números según el idioma de la interfaz. */
 export function getLocale() {
-  return { es: 'es-ES', ca: 'ca-ES', en: 'en-GB' }[currentLanguage] || 'es-ES';
+  return { es: 'es-ES', ca: 'ca-ES', en: 'en-GB', sr: 'sr-RS' }[currentLanguage] || 'es-ES';
 }

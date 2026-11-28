@@ -1,15 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Blocks,
   CalendarClock,
   Eye,
+  FileText,
   Loader2,
   Pencil,
   PenLine,
   Send,
   Sparkles,
   Trash2,
+  UploadCloud,
   Users,
+  X,
 } from 'lucide-react';
 import { api } from '../../api/client';
 import Badge from '../../components/ui/Badge';
@@ -17,10 +20,29 @@ import { Field, ModeBadge, ModePicker, ExercisePreview, PublishModal } from '../
 import FreeExerciseModal from '../../components/teacher/FreeExerciseModal';
 import { fieldClass } from '../../components/teacher/fieldStyles';
 import Button from '../../components/ui/Button';
+import LanguagePicker from '../../components/ui/LanguagePicker';
 import Modal from '../../components/ui/Modal';
 import { useClassroom } from '../../context/ClassroomContext';
 import { formatRelativeTime } from '../../utils/formatters';
 import { getLanguageMeta } from '../../utils/languages';
+
+const ACCEPT_DOCS = '.pdf,.docx,.txt,.md,.c,.h';
+const MAX_DOC_BYTES = 10 * 1024 * 1024;
+
+function readFileAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+    reader.onerror = () => reject(new Error(tr('No se pudo leer "{0}".', [file.name])));
+    reader.readAsDataURL(file);
+  });
+}
+
+function formatFileSize(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
 import { getLocale, t as tr } from '../../i18n';
 
 const OPS = ['==', '!=', '>=', '<=', '>', '<'];
@@ -232,6 +254,190 @@ function EditModal({ exercise, onClose, onSaved }) {
   );
 }
 
+function AiCreateModal({ open, onClose, onCreated }) {
+  const inputRef = useRef(null);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [mode, setMode] = useState('learning');
+  const [language, setLanguage] = useState('c');
+  const [difficulty, setDifficulty] = useState('Básico');
+  const [count, setCount] = useState(1);
+  const [files, setFiles] = useState([]);
+  const [dragging, setDragging] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const addFiles = (fileList) => {
+    const incoming = [...fileList];
+    if (!incoming.length) return;
+    setError(null);
+    for (const f of incoming) {
+      if (f.size > MAX_DOC_BYTES) {
+        setError(tr('"{0}" supera el máximo de 10 MB.', [f.name]));
+        return;
+      }
+    }
+    setFiles((prev) => {
+      const seen = new Set(prev.map((x) => `${x.name}:${x.size}`));
+      return [...prev, ...incoming.filter((x) => !seen.has(`${x.name}:${x.size}`))].slice(0, 10);
+    });
+    if (inputRef.current) inputRef.current.value = '';
+  };
+
+  const removeFile = (idx) => setFiles((prev) => prev.filter((_, i) => i !== idx));
+
+  const submit = async () => {
+    if (title.trim().length < 2) {
+      setError(tr('Escribe un título de al menos 2 caracteres.'));
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const encodedFiles = await Promise.all(
+        files.map(async (f) => ({
+          filename: f.name,
+          mimeType: f.type || '',
+          contentBase64: await readFileAsBase64(f),
+        }))
+      );
+      const res = await api.createExerciseWithAi({
+        title: title.trim(),
+        description: description.trim(),
+        mode,
+        language,
+        difficulty,
+        count: Number(count),
+        files: encodedFiles,
+      });
+      setTitle('');
+      setDescription('');
+      setFiles([]);
+      onCreated(res.exercises, res.generatedBy);
+    } catch (err) {
+      setError(err.data?.details?.map((d) => `${d.path}: ${d.message}`).join(' · ') || err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={() => !loading && onClose()}
+      maxWidth="max-w-2xl"
+      title={tr('Crear ejercicio con IA')}
+      subtitle={tr('Indica el título, la descripción y adjunta documentos (apuntes, PDF, Word o código) para que la IA genere los ejercicios.')}
+      footer={
+        <>
+          <Button variant="ghost" size="sm" onClick={onClose} disabled={loading}>
+            {tr('Cancelar')}
+          </Button>
+          <Button size="sm" onClick={submit} loading={loading} disabled={title.trim().length < 2}>
+            {!loading && <Sparkles className="h-3.5 w-3.5" />}
+            {loading
+              ? count > 1
+                ? tr('Generando {0} ejercicios...', [count])
+                : tr('Generando ejercicio...')
+              : tr('Generar con IA')}
+          </Button>
+        </>
+      }
+    >
+      <div className="max-h-[68vh] space-y-4 overflow-y-auto pr-1">
+        <Field label={tr('Título')}>
+          <input
+            className={fieldClass}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder={tr('Ej.: Recorrido de arrays y búsqueda del máximo')}
+            disabled={loading}
+            autoFocus
+          />
+        </Field>
+        <Field label={tr('Descripción / indicaciones para la IA')}>
+          <textarea
+            className={`${fieldClass} min-h-[84px]`}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder={tr('Describe qué deben practicar los alumnos, qué conceptos evaluar o el contexto del ejercicio...')}
+            maxLength={2000}
+            disabled={loading}
+          />
+        </Field>
+
+        <div>
+          <span className="mb-1 block text-xs font-semibold text-slate-300">{tr('Documentos de referencia (opcional)')}</span>
+          <button
+            type="button"
+            onClick={() => !loading && inputRef.current?.click()}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              if (!loading) addFiles(e.dataTransfer.files);
+            }}
+            className={`flex w-full cursor-pointer flex-col items-center gap-1 rounded-2xl border-2 border-dashed px-4 py-4 text-center transition ${
+              dragging ? 'border-indigo-400 bg-indigo-500/10' : 'border-slate-700 hover:border-indigo-500/50 hover:bg-slate-800/40'
+            }`}
+          >
+            <UploadCloud className="h-6 w-6 text-indigo-300" />
+            <span className="text-xs font-semibold text-slate-100">{tr('Adjuntar documentos')}</span>
+            <span className="text-[11px] text-slate-400">{tr('Arrastra aquí o haz clic · PDF, Word (.docx), TXT, MD o .c/.h · máx. 10 MB')}</span>
+          </button>
+          <input ref={inputRef} type="file" multiple accept={ACCEPT_DOCS} className="hidden" onChange={(e) => addFiles(e.target.files)} />
+          {files.length > 0 && (
+            <ul className="mt-2 divide-y divide-slate-800/70 rounded-xl border border-slate-800 bg-slate-950/50">
+              {files.map((f, idx) => (
+                <li key={`${f.name}-${idx}`} className="flex items-center gap-2 px-3 py-1.5 text-xs">
+                  <FileText className="h-3.5 w-3.5 shrink-0 text-indigo-300" />
+                  <span className="min-w-0 flex-1 truncate text-slate-200">{f.name}</span>
+                  <span className="text-[11px] text-slate-500">{formatFileSize(f.size)}</span>
+                  <button
+                    type="button"
+                    onClick={() => removeFile(idx)}
+                    disabled={loading}
+                    title={tr('Quitar archivo')}
+                    className="cursor-pointer rounded p-1 text-slate-400 hover:bg-rose-500/15 hover:text-rose-300"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <ModePicker value={mode} onChange={setMode} />
+        <LanguagePicker value={language} onChange={setLanguage} disabled={loading} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label={tr('Dificultad')}>
+            <select className={fieldClass} value={difficulty} onChange={(e) => setDifficulty(e.target.value)} disabled={loading}>
+              <option value="Básico">{tr('Básico')}</option>
+              <option value="Intermedio">{tr('Intermedio')}</option>
+              <option value="Avanzado">{tr('Avanzado')}</option>
+            </select>
+          </Field>
+          <Field label={tr('Cuántos ejercicios')}>
+            <select className={fieldClass} value={count} onChange={(e) => setCount(e.target.value)} disabled={loading}>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+        {error && <p className="text-xs text-rose-300">{error}</p>}
+      </div>
+    </Modal>
+  );
+}
+
 export default function TasksPage() {
   const { activeClassroom, activeClassroomId, loadingClassrooms } = useClassroom();
   const [exercises, setExercises] = useState([]);
@@ -244,6 +450,7 @@ export default function TasksPage() {
 
   const [manualOpen, setManualOpen] = useState(false);
   const [freeEditor, setFreeEditor] = useState(null);
+  const [aiOpen, setAiOpen] = useState(false);
   const [preview, setPreview] = useState(null);
   const [editing, setEditing] = useState(null);
   const [publishing, setPublishing] = useState(null);
@@ -308,6 +515,17 @@ export default function TasksPage() {
     }
   };
 
+  const onAiCreated = async (createdList, generatedBy) => {
+    setAiOpen(false);
+    await load();
+    if (createdList?.length > 1) {
+      flash(tr('{0} ejercicios creados con IA como borrador.', [createdList.length]));
+    }
+    if (createdList?.[0]) {
+      setPreview({ ...createdList[0], justCreated: true, generatedBy });
+    }
+  };
+
   const removeExercise = async (ex) => {
     const extra = ex.assignmentCount ? tr(' y retirar sus {0} tarea(s) publicada(s)', [ex.assignmentCount]) : '';
     if (!window.confirm(tr('¿Borrar "{0}"{1}?', [ex.title, extra]))) return;
@@ -357,11 +575,14 @@ export default function TasksPage() {
           <Button variant="secondary" size="sm" onClick={() => setManualOpen(true)}>
             <PenLine className="h-3.5 w-3.5" /> {tr('Crear a mano')}
           </Button>
+          <Button size="sm" onClick={() => setAiOpen(true)}>
+            <Sparkles className="h-3.5 w-3.5" /> {tr('Crear ejercicio con IA')}
+          </Button>
           <a
             href="#/profesor/temas"
             className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-400/35 bg-indigo-500/15 px-3 py-1.5 text-xs font-medium text-indigo-100 transition hover:bg-indigo-500/25"
           >
-            <Sparkles className="h-3.5 w-3.5" /> {tr('Generar con IA desde un tema')}
+            {tr('Desde un tema')}
           </a>
         </div>
       </div>
@@ -495,6 +716,7 @@ export default function TasksPage() {
       </section>
 
       <ManualModal open={manualOpen} onClose={() => setManualOpen(false)} onCreated={onCreated} />
+      <AiCreateModal open={aiOpen} onClose={() => setAiOpen(false)} onCreated={onAiCreated} />
 
       <FreeExerciseModal
         open={Boolean(freeEditor)}

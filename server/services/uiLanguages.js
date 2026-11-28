@@ -3,6 +3,7 @@ export const UI_LANGUAGES = {
   es: 'español',
   ca: 'catalán',
   en: 'inglés',
+  sr: 'serbio',
 };
 
 export function uiLanguageName(code) {

@@ -189,6 +189,7 @@ export const api = {
   getTeacherStudents: () => apiFetch('/api/teacher/students'),
   getExercises: () => apiFetch('/api/teacher/exercises'),
   createExercise: (payload) => apiFetch('/api/teacher/exercises', { method: 'POST', body: payload }),
+  createExerciseWithAi: (payload) => apiFetch('/api/teacher/exercises/ai', { method: 'POST', body: payload }),
   updateExercise: (id, payload) => apiFetch(`/api/teacher/exercises/${id}`, { method: 'PATCH', body: payload }),
   deleteExercise: (id) => apiFetch(`/api/teacher/exercises/${id}`, { method: 'DELETE' }),
   getAssignments: () => apiFetch('/api/teacher/assignments'),

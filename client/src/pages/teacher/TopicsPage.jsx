@@ -121,9 +121,9 @@ function TopicList({ navigate }) {
         </Button>
       </div>
 
-      {data && !data.aiConfigured && (
-        <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
-          {tr('La IA no está configurada: añade OPENAI_API_KEY en el archivo .env para poder generar ejercicios.')}
+      {data && data.aiMode === 'demo' && (
+        <div className="rounded-xl border border-indigo-500/35 bg-indigo-500/10 px-4 py-2.5 text-xs text-indigo-200">
+          {tr('Modo Demo IA activo: puedes generar ejercicios con el motor pedagógico local. Añade OPENAI_API_KEY en .env si prefieres usar OpenAI.')}
         </div>
       )}
       {error && <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">{error}</div>}

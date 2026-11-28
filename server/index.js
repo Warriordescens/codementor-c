@@ -157,11 +157,12 @@ export async function createApp(options = {}) {
     })
   );
 
-  // Preferencias de interfaz del usuario (idioma, color principal y tono de fondo)
+  // Preferencias de interfaz del usuario (idioma, color principal, tono de fondo y daltonismo)
   const preferencesSchema = z.object({
-    language: z.enum(['es', 'ca', 'en']).optional(),
+    language: z.enum(['es', 'ca', 'en', 'sr']).optional(),
     accent: z.string().trim().regex(/^[a-z]{2,20}$/).optional(),
     tone: z.string().trim().regex(/^[a-z]{2,20}$/).optional(),
+    colorblind: z.enum(['none', 'deuteranopia', 'protanopia', 'tritanopia']).optional(),
   });
   app.patch(
     '/api/me/preferences',

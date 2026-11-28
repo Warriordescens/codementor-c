@@ -1,6 +1,7 @@
 import OpenAI from 'openai';
 import { evaluateSubmission } from './evaluator.js';
 import { getLanguage } from './languages.js';
+import { buildDemoAiExercise } from './aiDemoGenerator.js';
 import { uiLanguageName } from './uiLanguages.js';
 
 /**
@@ -28,8 +29,12 @@ export function setAiCompletionForTests(fn) {
   completionOverride = fn;
 }
 
-export function isAiConfigured() {
+export function hasOpenAiKey() {
   return Boolean(completionOverride || (process.env.OPENAI_API_KEY || '').trim());
+}
+
+export function isAiConfigured() {
+  return true;
 }
 
 const EXERCISE_SCHEMA = {
@@ -491,12 +496,35 @@ export function normalizeAiExercise(raw, { mode, difficulty, language = 'c' }) {
  * Genera un ejercicio nuevo con IA a partir de un tema y sus apuntes.
  * Reintenta una vez si la respuesta no pasa la validación.
  */
-export async function generateAiExercise({ topic, files = [], mode = 'learning', difficulty = 'Básico', instructions = '', avoidTitles = [], language = 'c', uiLanguage = 'es' }) {
+export async function generateAiExercise({
+  topic,
+  files = [],
+  mode = 'learning',
+  difficulty = 'Básico',
+  instructions = '',
+  avoidTitles = [],
+  language = 'c',
+  uiLanguage = 'es',
+  preferTopicTitle = false,
+}) {
   const lang = getLanguage(language);
-  if (!isAiConfigured()) {
-    throw new AiGenerationError('La IA no está configurada: añade OPENAI_API_KEY en el archivo .env.', 503);
-  }
   const cleanMode = mode === 'correction' ? 'correction' : 'learning';
+
+  // Si no hay clave de OpenAI configurada (ni override de test), usamos el motor Demo IA local
+  if (!hasOpenAiKey()) {
+    const demoRaw = buildDemoAiExercise({
+      topic,
+      files,
+      mode: cleanMode,
+      difficulty,
+      instructions,
+      avoidTitles,
+      language: lang.id,
+      preferTopicTitle,
+    });
+    return normalizeAiExercise(demoRaw, { mode: cleanMode, difficulty, language: lang.id });
+  }
+
   const messages = [
     { role: 'system', content: systemPrompt(cleanMode, lang, uiLanguage) },
     { role: 'user', content: buildUserPrompt({ topic, files, mode: cleanMode, difficulty, instructions, avoidTitles, lang }) },

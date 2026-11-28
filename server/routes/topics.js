@@ -5,7 +5,7 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { extractDocumentText, MAX_FILE_BYTES } from '../services/documentText.js';
-import { generateAiExercise, isAiConfigured } from '../services/aiExerciseGenerator.js';
+import { generateAiExercise, hasOpenAiKey, isAiConfigured } from '../services/aiExerciseGenerator.js';
 import { createCustomChallenge } from '../repositories/challengesRepo.js';
 import { requireClassroom } from '../middleware/classroom.js';
 
@@ -88,7 +88,7 @@ router.get(
        ORDER BY t.created_at DESC, t.id DESC`,
       [req.classroom.id]
     );
-    res.json({ topics: rows.map(formatTopic), aiConfigured: isAiConfigured() });
+    res.json({ topics: rows.map(formatTopic), aiConfigured: isAiConfigured(), aiMode: hasOpenAiKey() ? 'openai' : 'demo' });
   })
 );
 
@@ -141,6 +141,7 @@ router.get(
         assignmentCount: Number(e.assignment_count),
       })),
       aiConfigured: isAiConfigured(),
+      aiMode: hasOpenAiKey() ? 'openai' : 'demo',
     });
   })
 );

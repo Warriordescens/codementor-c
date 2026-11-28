@@ -233,6 +233,35 @@ describe('Ejercicios de IA: validación y corrección', () => {
     await assert.rejects(() => extractDocumentText('foto.png', Buffer.from('x')), /no admitido/);
     await assert.rejects(() => extractDocumentText('vacio.txt', Buffer.from('  ')), /vacío|texto/);
   });
+
+  it('genera ejercicios válidos en Modo Demo IA sin OPENAI_API_KEY en C, Java y Python', async () => {
+    const { generateAiExercise } = await import('../services/aiExerciseGenerator.js');
+    const prevKey = process.env.OPENAI_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    setAiCompletionForTests(null);
+    try {
+      for (const language of ['c', 'java', 'python']) {
+        for (const mode of ['learning', 'correction']) {
+          const def = await generateAiExercise({
+            topic: { title: 'Arrays en clase', description: 'Recorrer un vector y buscar el máximo' },
+            files: [{ filename: 'arrays.md', text_content: 'Un array guarda elementos contiguos en memoria.' }],
+            mode,
+            difficulty: 'Avanzado',
+            language,
+            preferTopicTitle: true,
+          });
+          assert.equal(def.title, 'Arrays en clase');
+          assert.equal(def.language, language);
+          assert.equal(def.mode, mode);
+          assert.equal(def.aiGenerated, true);
+          assert.equal(evaluateSubmission(def, def.initialBlocks).passed, false);
+          assert.equal(evaluateSubmission(def, aiSolutionBlocks(def)).passed, true);
+        }
+      }
+    } finally {
+      if (prevKey !== undefined) process.env.OPENAI_API_KEY = prevKey;
+    }
+  });
 });
 
 describe('Temas, apuntes y generación con IA (HTTP)', () => {
