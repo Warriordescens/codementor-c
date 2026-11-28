@@ -24,7 +24,7 @@ export const ACTIVITY_MODES = {
     short: tr('Juego'),
     icon: Gamepad2,
     tone: 'fuchsia',
-    text: tr('Retos con puntos y niveles. Muy pronto.'),
+    text: tr('Juega para practicar programando: lógica, bucles y automatización.'),
   },
 };
 

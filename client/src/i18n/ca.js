@@ -909,4 +909,18 @@ export default {
   "Brasa": "Brasa",
   "Monocromo": "Monocrom",
   "Ver perfil": "Veure perfil",
+
+  // Modo juego
+  "Juega para practicar programando: lógica, bucles y automatización.": "Juga per practicar programació: lògica, bucles i automatització.",
+  "Programa robots jardineros con diagramas de flujo para automatizar un invernadero.": "Programa robots jardiners amb diagrames de flux per automatitzar un hivernacle.",
+  "Condicionales": "Condicionals",
+  "Bucles": "Bucles",
+  "Variables": "Variables",
+  "Juegos": "Jocs",
+  "juego": "joc",
+  "juegos": "jocs",
+  "Volver a los juegos": "Torna als jocs",
+  "Pantalla completa": "Pantalla completa",
+  "Tu partida se guarda en este navegador.": "La teva partida es desa en aquest navegador.",
+  "Todavía no hay juegos disponibles.": "Encara no hi ha jocs disponibles.",
 };

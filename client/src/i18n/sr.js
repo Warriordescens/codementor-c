@@ -909,4 +909,18 @@ export default {
   "Brasa": "Žar",
   "Monocromo": "Monohrom",
   "Ver perfil": "Vidi profil",
+
+  // Modo juego
+  "Juega para practicar programando: lógica, bucles y automatización.": "Igraj da vežbaš programiranje: logika, petlje i automatizacija.",
+  "Programa robots jardineros con diagramas de flujo para automatizar un invernadero.": "Programiraj robote baštovane dijagramima toka da automatizuješ staklenik.",
+  "Condicionales": "Uslovi",
+  "Bucles": "Petlje",
+  "Variables": "Promenljive",
+  "Juegos": "Igre",
+  "juego": "igra",
+  "juegos": "igre",
+  "Volver a los juegos": "Nazad na igre",
+  "Pantalla completa": "Ceo ekran",
+  "Tu partida se guarda en este navegador.": "Tvoja igra se čuva u ovom pregledaču.",
+  "Todavía no hay juegos disponibles.": "Još nema dostupnih igara.",
 };

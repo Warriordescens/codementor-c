@@ -181,6 +181,7 @@ export default function StudentArea({ segments, navigate }) {
           loading={loadingActivities}
           error={activitiesError}
           modeSlug={sub === 'modo' ? segments[3] : 'aprendizaje'}
+          gameSlug={sub === 'modo' && segments[3] === 'juego' ? segments[4] : undefined}
           onPracticeCreated={async (assignmentId) => {
             await loadActivities();
             navigate(`/alumno/actividades/${assignmentId}`);

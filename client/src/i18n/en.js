@@ -909,4 +909,18 @@ export default {
   "Brasa": "Ember",
   "Monocromo": "Monochrome",
   "Ver perfil": "View profile",
+
+  // Modo juego
+  "Juega para practicar programando: lógica, bucles y automatización.": "Play to practise programming: logic, loops and automation.",
+  "Programa robots jardineros con diagramas de flujo para automatizar un invernadero.": "Program gardener robots with flowcharts to automate a greenhouse.",
+  "Condicionales": "Conditionals",
+  "Bucles": "Loops",
+  "Variables": "Variables",
+  "Juegos": "Games",
+  "juego": "game",
+  "juegos": "games",
+  "Volver a los juegos": "Back to games",
+  "Pantalla completa": "Fullscreen",
+  "Tu partida se guarda en este navegador.": "Your game is saved in this browser.",
+  "Todavía no hay juegos disponibles.": "No games available yet.",
 };

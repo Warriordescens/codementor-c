@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
-import { BookOpenCheck, CalendarClock, CheckCircle2, ChevronRight, Circle, Gamepad2, Loader2, Sparkles } from 'lucide-react';
+import { BookOpenCheck, CalendarClock, CheckCircle2, ChevronRight, Circle, Loader2, Sparkles } from 'lucide-react';
 import PracticePanel from './PracticePanel';
+import GamesPanel from './GamesPanel';
+import { GAMES } from '../../utils/games';
 import { getLanguageMeta } from '../../utils/languages';
 import { ACTIVITY_MODES, MODE_BY_SLUG } from '../../utils/activityModes';
 import Badge from '../../components/ui/Badge';
@@ -69,22 +71,7 @@ function ActivityCard({ activity }) {
   );
 }
 
-function GameComingSoon() {
-  return (
-    <div className="glass-panel flex flex-col items-center justify-center gap-3 rounded-2xl px-6 py-16 text-center">
-      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-fuchsia-500/15 text-fuchsia-300">
-        <Gamepad2 className="h-7 w-7" />
-      </div>
-      <h2 className="text-lg font-bold text-white">{tr('Modo juego')}</h2>
-      <p className="max-w-md text-sm text-slate-400">
-        {tr('Estamos preparando retos con puntos, niveles y clasificación de la clase. Esta sección se implementará en una próxima versión.')}
-      </p>
-      <Badge tone="fuchsia">{tr('Próximamente')}</Badge>
-    </div>
-  );
-}
-
-export default function ActivitiesPage({ activities, loading, error, modeSlug, onPracticeCreated }) {
+export default function ActivitiesPage({ activities, loading, error, modeSlug, gameSlug, onPracticeCreated }) {
   const mode = MODE_BY_SLUG[modeSlug] || 'learning';
 
   const counts = useMemo(() => {
@@ -123,7 +110,7 @@ export default function ActivitiesPage({ activities, loading, error, modeSlug, o
                 {key !== 'game' ? (
                   counts[key] > 0 && <Badge tone={meta.tone}>{counts[key]} {tr('por hacer')}</Badge>
                 ) : (
-                  <Badge tone="fuchsia">{tr('Próximamente')}</Badge>
+                  <Badge tone="fuchsia">{GAMES.length} {GAMES.length === 1 ? tr('juego') : tr('juegos')}</Badge>
                 )}
               </div>
               <div className="mt-2 text-sm font-bold text-white">{meta.label}</div>
@@ -140,7 +127,7 @@ export default function ActivitiesPage({ activities, loading, error, modeSlug, o
       {mode === 'learning' && <PracticePanel onCreated={onPracticeCreated} />}
 
       {mode === 'game' ? (
-        <GameComingSoon />
+        <GamesPanel gameSlug={gameSlug} />
       ) : loading ? (
         <div className="flex justify-center py-16">
           <Loader2 className="h-6 w-6 animate-spin text-indigo-400" />
