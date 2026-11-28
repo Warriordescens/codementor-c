@@ -34,7 +34,7 @@ import classroomRouter from './routes/classroom.js';
 import messagesRouter from './routes/messages.js';
 import teacherRouter from './routes/teacher.js';
 import topicsRouter from './routes/topics.js';
-import profileRouter, { avatarsRouter } from './routes/profile.js';
+import profileRouter, { avatarsRouter, bannersRouter, publicProfileRouter } from './routes/profile.js';
 import classroomsRouter from './routes/classrooms.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -190,6 +190,8 @@ export async function createApp(options = {}) {
   app.use('/api/topics', topicsRouter);
   app.use('/api/me', profileRouter);
   app.use('/api/avatars', avatarsRouter);
+  app.use('/api/banners', bannersRouter);
+  app.use('/api/users', publicProfileRouter);
   app.use('/api/classrooms', classroomsRouter);
   app.use('/api/challenges', challengesRouter);
   app.use('/api', submissionsRouter);

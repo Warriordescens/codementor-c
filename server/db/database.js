@@ -5,7 +5,7 @@ import pg from 'pg';
 import { CHALLENGES_CATALOG } from '../services/evaluator.js';
 import { seedSimulatedActivity } from '../services/simulated.js';
 import { ensureDemoPasswords } from '../services/accounts.js';
-import { avatarUrlFor } from '../services/avatars.js';
+import { avatarUrlFor, bannerUrlFor } from '../services/avatars.js';
 
 const { Pool } = pg;
 
@@ -424,9 +424,9 @@ export async function setGlobalPedagogyMode(mode, db = getDb()) {
   return mode;
 }
 
-/** Columnas de users sin avatar_data (la foto se sirve aparte). */
+/** Columnas de users sin avatar_data ni banner_data (las imágenes se sirven aparte). */
 export const USER_COLUMNS =
-  'id, username, email, name, role, class_group, pedagogy_mode, is_simulated, avatar_color, avatar_version, preferences, password_hash, created_at';
+  'id, username, email, name, role, class_group, pedagogy_mode, is_simulated, avatar_color, avatar_version, headline, bio, location, favorite_language, banner_preset, banner_color, banner_version, interests_json, profile_links_json, preferences, password_hash, created_at';
 
 export function formatUserRow(row, globalPedagogyMode = 'socratic') {
   if (!row) return null;
@@ -442,6 +442,15 @@ export function formatUserRow(row, globalPedagogyMode = 'socratic') {
     isSimulated: Boolean(row.is_simulated),
     avatarColor: row.avatar_color || '#6366f1',
     avatarUrl: avatarUrlFor(row.id, row.avatar_version),
+    headline: row.headline || '',
+    bio: row.bio || '',
+    location: row.location || '',
+    favoriteLanguage: row.favorite_language || '',
+    bannerPreset: row.banner_preset || 'aurora',
+    bannerColor: row.banner_color || '#4f46e5',
+    bannerUrl: bannerUrlFor(row.id, row.banner_version),
+    interests: parseJsonCol(row.interests_json, []) || [],
+    links: parseJsonCol(row.profile_links_json, {}) || {},
     preferences: parseJsonCol(row.preferences, {}) || {},
     createdAt: row.created_at,
   };

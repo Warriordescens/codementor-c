@@ -281,17 +281,19 @@ export default function MessagesPage({ selectedId, onSelect, emptyHint }) {
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
-            <UserAvatar
-              name={thread.contact.name}
-              username={thread.contact.username}
-              avatarUrl={thread.contact.avatarUrl}
-              avatarColor={thread.contact.avatarColor}
-              size="md"
-            />
-            <div>
-              <div className="text-sm font-semibold text-white">{thread.contact.name}</div>
-              <div className="text-[11px] text-slate-400">{ROLE_META[thread.contact.role]?.shortLabel}</div>
-            </div>
+            <a href={`#/perfil/${thread.contact.id}`} className="flex min-w-0 flex-1 items-center gap-3 group">
+              <UserAvatar
+                name={thread.contact.name}
+                username={thread.contact.username}
+                avatarUrl={thread.contact.avatarUrl}
+                avatarColor={thread.contact.avatarColor}
+                size="md"
+              />
+              <div className="min-w-0">
+                <div className="truncate text-sm font-semibold text-white group-hover:text-indigo-200">{thread.contact.name}</div>
+                <div className="text-[11px] text-slate-400">{ROLE_META[thread.contact.role]?.shortLabel} · {tr('Ver perfil')}</div>
+              </div>
+            </a>
           </div>
 
           <div className="max-h-[55vh] flex-1 space-y-2 overflow-y-auto px-4 py-4">

@@ -71,7 +71,7 @@ export default function StudentsPage() {
                 return (
                   <tr key={s.id} className="hover:bg-slate-800/30">
                     <td className="px-4 py-2.5">
-                      <div className="flex items-center gap-2.5">
+                      <a href={`#/perfil/${s.id}`} className="group flex items-center gap-2.5">
                         <UserAvatar
                           name={s.name}
                           username={s.username}
@@ -80,12 +80,12 @@ export default function StudentsPage() {
                           size="lg"
                         />
                         <div className="min-w-0">
-                          <div className="truncate font-semibold text-slate-100">
+                          <div className="truncate font-semibold text-slate-100 group-hover:text-indigo-200">
                             {s.name} {s.isSimulated && <span className="text-[10px] font-normal text-slate-500">(simulado)</span>}
                           </div>
                           <div className="text-[11px] text-slate-500">@{s.username}</div>
                         </div>
-                      </div>
+                      </a>
                     </td>
                     <td className="px-4 py-2.5 text-xs text-slate-300">{activeClassroom?.name || s.classGroup || '—'}</td>
                     <td className="px-4 py-2.5 text-xs text-slate-200">

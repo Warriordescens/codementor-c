@@ -6,20 +6,22 @@ import { t as tr } from '../../i18n';
 
 function Person({ person, action }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-slate-800/90 bg-slate-900/60 px-3 py-2.5">
-      <UserAvatar
-        name={person.name}
-        username={person.username}
-        avatarUrl={person.avatarUrl}
-        avatarColor={person.avatarColor}
-        size="lg"
-      />
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-semibold text-slate-100">
-          {person.name} {person.isMe && <span className="text-xs font-normal text-indigo-300">{tr('(tú)')}</span>}
+    <div className="flex items-center gap-3 rounded-xl border border-slate-800/90 bg-slate-900/60 px-3 py-2.5 transition hover:border-indigo-500/40">
+      <a href={`#/perfil/${person.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+        <UserAvatar
+          name={person.name}
+          username={person.username}
+          avatarUrl={person.avatarUrl}
+          avatarColor={person.avatarColor}
+          size="lg"
+        />
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-semibold text-slate-100 hover:text-indigo-200">
+            {person.name} {person.isMe && <span className="text-xs font-normal text-indigo-300">{tr('(tú)')}</span>}
+          </div>
+          <div className="truncate text-[11px] text-slate-500">@{person.username}</div>
         </div>
-        <div className="truncate text-[11px] text-slate-500">@{person.username}</div>
-      </div>
+      </a>
       {action}
     </div>
   );

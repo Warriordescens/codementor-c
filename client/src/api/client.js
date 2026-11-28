@@ -124,6 +124,10 @@ export const api = {
   uploadAvatar: (dataUrl) =>
     apiFetch('/api/me/avatar', { method: 'PUT', body: { dataUrl }, skipClassroom: true }),
   deleteAvatar: () => apiFetch('/api/me/avatar', { method: 'DELETE', skipClassroom: true }),
+  uploadBanner: (dataUrl) =>
+    apiFetch('/api/me/banner', { method: 'PUT', body: { dataUrl }, skipClassroom: true }),
+  deleteBanner: () => apiFetch('/api/me/banner', { method: 'DELETE', skipClassroom: true }),
+  getUserProfile: (userId) => apiFetch(`/api/users/${userId}/profile`, { skipClassroom: true }),
   changePassword: (payload) =>
     apiFetch('/api/me/password', { method: 'POST', body: payload, skipClassroom: true }),
 

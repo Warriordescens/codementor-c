@@ -82,11 +82,12 @@ export default function App() {
   }
 
   if (area === 'perfil') {
+    const targetId = segments[1] && /^\d+$/.test(segments[1]) ? Number(segments[1]) : null;
     return (
       <div className="bg-ide-grid min-h-screen pb-10">
         <Navbar tabs={[]} />
         <main className="mx-auto max-w-[1600px] px-4 py-5 sm:px-6">
-          <ProfilePage homeHref={`#${HOME_BY_ROLE[role] || '/'}`} />
+          <ProfilePage homeHref={`#${HOME_BY_ROLE[role] || '/'}`} profileUserId={targetId} />
         </main>
       </div>
     );

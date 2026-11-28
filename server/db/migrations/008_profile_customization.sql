@@ -1,0 +1,12 @@
+-- Migration 008: personalización avanzada del perfil (descripción, banner, titular, ubicación, lenguaje favorito, intereses y enlaces)
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS headline TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS location TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS favorite_language TEXT NOT NULL DEFAULT 'c';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS banner_preset TEXT NOT NULL DEFAULT 'aurora';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS banner_color TEXT NOT NULL DEFAULT '#4f46e5';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS banner_data TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS banner_version INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS interests_json TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_links_json TEXT NOT NULL DEFAULT '{}';
