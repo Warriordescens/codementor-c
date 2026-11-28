@@ -5,9 +5,10 @@ import { closeDatabase, resetDemoData } from '../db/database.js';
 
 const TEST_DATABASE_URL =
   process.env.TEST_DATABASE_URL ||
+  process.env.DATABASE_URL ||
   'postgresql://codementor:codementor_hack_2026@localhost:5433/codementor_c_test';
 
-describe('API HTTP & RBAC Integration (PostgreSQL 16 Docker, Modo Demo)', () => {
+describe('API HTTP & RBAC Integration (PostgreSQL, Modo Demo)', () => {
   let server;
   let baseUrl;
 
@@ -158,7 +159,7 @@ describe('API HTTP & RBAC Integration (PostgreSQL 16 Docker, Modo Demo)', () => 
     const list = await api('/api/admin/users', { user: 'admin' });
     assert.equal(list.status, 200);
     assert.equal(list.data.stats.total, 10);
-    assert.ok(list.data.system.dbEngine.toLowerCase().includes('postgres'));
+    assert.match(list.data.system.dbEngine, /postgres|supabase/i);
 
     const created = await api('/api/admin/users', {
       method: 'POST',

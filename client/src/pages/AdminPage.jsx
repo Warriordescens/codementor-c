@@ -196,9 +196,9 @@ export default function AdminPage() {
     { key: 'OPENAI_API_KEY', desc: 'Clave API de OpenAI para tutor socrático real', ok: Boolean(system.openaiConfigured) },
     {
       key: 'DATABASE_URL',
-      desc: 'Conexión PostgreSQL en Docker Desktop (puerto 5433)',
+      desc: 'Conexión PostgreSQL en Supabase (Session Pooler)',
       ok: Boolean(
-        system.postgresConfigured ?? String(system.dbEngine || '').toLowerCase().includes('postgres')
+        system.postgresConfigured ?? /postgres|supabase/i.test(String(system.dbEngine || ''))
       ),
     },
   ];
@@ -290,12 +290,14 @@ export default function AdminPage() {
             <Database className="h-4 w-4 text-indigo-400" />
           </div>
           <div className="mt-2 font-mono text-sm font-bold text-white">
-            {system.dbEngine || 'PostgreSQL 16 (Docker)'}
+            {system.dbEngine || 'PostgreSQL (Supabase)'}
           </div>
           <p className="mt-1 text-[11px] text-slate-400">
             Node {system.nodeVersion || 'v22+'} ·{' '}
-            {String(system.dbEngine || '').toLowerCase().includes('postgres')
-              ? 'Docker Desktop · Persistencia PostgreSQL'
+            {/postgres|supabase/i.test(String(system.dbEngine || ''))
+              ? String(system.dbEngine).toLowerCase().includes('supabase')
+                ? 'Supabase · Persistencia PostgreSQL en la nube'
+                : 'Persistencia PostgreSQL'
               : 'Persistencia local'}
           </p>
         </div>

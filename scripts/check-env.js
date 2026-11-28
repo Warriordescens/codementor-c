@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * CodeMentor C — Diagnóstico de entorno, PostgreSQL (Docker) y Auth0/OpenAI
+ * CodeMentor C — Diagnóstico de entorno, PostgreSQL (Supabase) y Auth0/OpenAI
  * Cero dependencias externas. Compatible con Node.js 22.5+.
  *
  * SEGURIDAD: Este script NUNCA imprime valores de claves ni secretos de .env.
@@ -15,8 +15,7 @@ const path = require('node:path');
 const ROOT_DIR = path.resolve(__dirname, '..');
 const ENV_PATH = path.join(ROOT_DIR, '.env');
 const APP_URL = 'http://localhost:5173';
-const PG_HOST = '127.0.0.1';
-const PG_PORT = Number(process.env.POSTGRES_PORT || 5433);
+const DEFAULT_DB_URL = 'postgresql://codementor:codementor_hack_2026@localhost:5433/codementor_c';
 
 function parseNodeVersion(versionStr) {
   const [major = 0, minor = 0, patch = 0] = versionStr.split('.').map(Number);
@@ -30,8 +29,9 @@ function isNodeSupported(versionStr) {
 
 function parseEnvKeysPresence(filePath) {
   const present = new Map();
+  let databaseUrl = '';
   if (!fs.existsSync(filePath)) {
-    return { exists: false, present };
+    return { exists: false, present, databaseUrl };
   }
 
   const raw = fs.readFileSync(filePath, 'utf8');
@@ -51,9 +51,10 @@ function parseEnvKeysPresence(filePath) {
     }
     if (key) {
       present.set(key, val.length > 0);
+      if (key === 'DATABASE_URL') databaseUrl = val;
     }
   }
-  return { exists: true, present };
+  return { exists: true, present, databaseUrl };
 }
 
 function hasKey(envMap, key) {
@@ -87,16 +88,33 @@ async function main() {
   );
 
   // 2. .env file presence
-  const { exists, present } = parseEnvKeysPresence(ENV_PATH);
+  const { exists, present, databaseUrl } = parseEnvKeysPresence(ENV_PATH);
   console.log(
     `2. Archivo .env: ${exists ? '[ENCONTRADO] (.env en la raíz)' : '[NO ENCONTRADO] (se usará configuración por defecto)'}\n`
   );
 
-  // 3. PostgreSQL (Docker Desktop) check
+  // 3. PostgreSQL (Supabase) check — solo host/puerto, nunca credenciales
   const dbUrlSet = hasKey(present, 'DATABASE_URL');
-  const pgReachable = await checkTcpPort(PG_HOST, PG_PORT);
+  const effectiveUrl = (process.env.DATABASE_URL || databaseUrl || DEFAULT_DB_URL).trim();
+  let pgHost = '';
+  let pgPort = 5432;
+  let urlValid = true;
+  try {
+    const parsed = new URL(effectiveUrl);
+    pgHost = parsed.hostname;
+    pgPort = Number(parsed.port || 5432);
+  } catch {
+    urlValid = false;
+  }
+  const placeholder = /<[^>]+>/.test(effectiveUrl);
+  const isSupabase = /supabase\.(co|com)/i.test(pgHost);
+  const pgReachable = urlValid && !placeholder ? await checkTcpPort(pgHost, pgPort, 4000) : false;
+  let pgStatus = '[ACCESIBLE]';
+  if (!urlValid) pgStatus = '[URL INVÁLIDA — revisa DATABASE_URL]';
+  else if (placeholder) pgStatus = '[SIN CONFIGURAR — sustituye <project-ref> y <PASSWORD> en .env]';
+  else if (!pgReachable) pgStatus = '[NO RESPONDE — revisa DATABASE_URL / conexión a Internet]';
   console.log(
-    `3. Base de Datos PostgreSQL 16 (Docker · puerto ${PG_PORT}): ${pgReachable ? '[ACCESIBLE]' : '[NO RESPONDE — ejecuta npm run db:up]'}`
+    `3. Base de Datos PostgreSQL (${isSupabase ? 'Supabase' : 'local'} · ${pgHost || '?'}:${pgPort}): ${pgStatus}`
   );
   console.log(
     `   - ${'DATABASE_URL'.padEnd(24)} ${dbUrlSet ? '[CONFIGURADA]' : '[POR DEFECTO localhost:5433]'}`

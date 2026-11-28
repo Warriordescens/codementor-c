@@ -34,15 +34,20 @@ No necesitas cuenta de Auth0 ni clave de OpenAI para ejecutar y demostrar la pla
 
 ### Requisitos previos
 
-- **Node.js** 22.5+ (recomendado Node 22/24/26, incluye `node:sqlite` integrado) y **npm**
+- **Node.js** 22.5+ (recomendado Node 22/24/26) y **npm**
+- **Base de datos PostgreSQL** en [Supabase](https://supabase.com/) (plan gratuito suficiente). Copia la URI de conexión (Session Pooler) y pégala en `DATABASE_URL` del archivo `.env`.
 
 ### Instalación y arranque
 
 ```bash
-# 1. Instalar dependencias de la raíz, del servidor y del cliente
+# 1. Crear el archivo de entorno (solo la primera vez)
+cp .env.example .env
+#    → Edita .env y pega tu DATABASE_URL de Supabase
+
+# 2. Instalar dependencias de la raíz, del servidor y del cliente
 npm run install:all
 
-# 2. Arrancar API (puerto 3001) y Frontend (puerto 5173) en paralelo
+# 3. Arrancar API (puerto 3001) y Frontend (puerto 5173) en paralelo
 npm run dev
 ```
 
@@ -237,10 +242,10 @@ codementor-c/
 ├── PITCH_DEMO_GUIDE.md     # Guion de pitch (3 min), pantalla dividida, Plan B offline y Q&A
 ├── README.md               # Esta documentación
 ├── scripts/                # Utilidades CLI (check-env.js y auth0-post-login-action.js)
-├── server/                 # Backend: Express + Socket.IO + node:sqlite (DatabaseSync) + Auth0 + OpenAI
+├── server/                 # Backend: Express + Socket.IO + PostgreSQL (pg · Supabase) + Auth0 + OpenAI
 │   ├── index.js            # Punto de entrada HTTP + Express + Socket.IO
 │   ├── websocket.js        # Autenticación y salas de Socket.IO en tiempo real
-│   ├── db/                 # Esquema SQL, datos iniciales (seed) y SQLite en disco vía node:sqlite (DatabaseSync)
+│   ├── db/                 # Esquema SQL, migraciones, datos iniciales (seed) y pool PostgreSQL (pg)
 │   ├── middleware/         # Validación JWT de Auth0 + fallback automático Modo Demo
 │   ├── routes/             # Endpoints REST (/api/challenges, /submissions, /chat, /dashboard, /admin)
 │   ├── services/           # Evaluador de retos C, analítica conductual, IA socrática y aula simulada

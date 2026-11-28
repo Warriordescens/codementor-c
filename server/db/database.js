@@ -28,7 +28,7 @@ export const DEFAULT_DATABASE_URL =
 let poolInstance = null;
 let dbAdapter = null;
 let currentConnectionString = DEFAULT_DATABASE_URL;
-export const DB_ENGINE = 'PostgreSQL 16 (Docker · codementor-c-postgres:5433)';
+export const DB_ENGINE = 'PostgreSQL (Supabase)';
 let currentDbEngine = DB_ENGINE;
 
 export function getDbEngine() {
@@ -76,10 +76,15 @@ function formatEngineLabel(connectionString) {
     const host = parsed.hostname || 'localhost';
     const port = parsed.port || '5432';
     const dbName = (parsed.pathname || '/codementor_c').replace(/^\//, '') || 'codementor_c';
-    return `PostgreSQL 16 (Docker · ${host}:${port}/${dbName})`;
+    const provider = /supabase\.(co|com)/i.test(host) ? 'Supabase' : 'PostgreSQL';
+    return `${provider} (${host}:${port}/${dbName})`;
   } catch {
     return DB_ENGINE;
   }
+}
+
+function shouldUseSsl(connectionString) {
+  return /supabase\.(co|com)|sslmode=(require|verify-ca|verify-full)/i.test(connectionString);
 }
 
 function convertPlaceholders(sql) {
@@ -220,6 +225,7 @@ export async function initDatabase(connectionString) {
     currentDbEngine = formatEngineLabel(targetUrl);
     poolInstance = new Pool({
       connectionString: targetUrl,
+      ...(shouldUseSsl(targetUrl) ? { ssl: { rejectUnauthorized: false } } : {}),
       max: 10,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 10000,
