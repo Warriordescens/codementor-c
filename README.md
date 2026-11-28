@@ -53,6 +53,28 @@ npm run dev
 
 Abre **[http://localhost:5173](http://localhost:5173)** en tu navegador.
 
+### Para el equipo: abrir el proyecto en tu ordenador
+
+El archivo `.env` **no está en git** (contiene la contraseña de Supabase), así que `git pull` no basta.
+
+```bash
+# Primera vez
+git clone https://github.com/Warriordescens/codementor-c.git
+cd codementor-c
+# (si ya lo tienes clonado: git pull)
+
+npm run install:all
+cp .env.example .env
+```
+
+1. Pide la `DATABASE_URL` de Supabase **por mensaje privado** y pégala en la línea `DATABASE_URL=` del `.env`. Nunca la subas al repo ni la compartas en canales públicos.
+2. Comprueba la conexión con `npm run check:env` (debe salir `Supabase … [ACCESIBLE]`).
+3. Arranca con `npm run dev` y abre http://localhost:5173.
+
+Requisitos: **Node.js 22.5+** (`node -v`). No hace falta Docker para usar la app.
+
+> **La base de datos de Supabase es compartida.** Lo que haga uno (entregas, chats, usuarios) lo ven todos, y "Reiniciar datos de demo" en la consola de admin reinicia los datos de todo el equipo.
+
 ### Usuarios disponibles (Modo Demo y referencia para Auth0)
 
 En la pantalla de inicio en Modo Demo podrás entrar con un solo clic usando cualquiera de estos 4 perfiles:
@@ -223,6 +245,8 @@ Ejecuta cualquiera de estos comandos desde la raíz del proyecto:
 > **¿Vas a presentar en un hackathon o demo en vivo?** Consulta la guía cronometrada de 3 minutos, setup de pantalla dividida, Plan B offline y Q&A del jurado en [`PITCH_DEMO_GUIDE.md`](PITCH_DEMO_GUIDE.md).
 
 ### Pruebas automatizadas (`npm test`)
+
+> Los tests **nunca usan Supabase**: se conectan a `TEST_DATABASE_URL` o, por defecto, al PostgreSQL local de Docker (`localhost:5433/codementor_c_test`), y reinician sus datos. Para ejecutarlos levanta antes la base local con `npm run db:up` (requiere Docker Desktop).
 
 Los tests del servidor (`server/test/`) verifican de forma determinista:
 

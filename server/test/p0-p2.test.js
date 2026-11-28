@@ -15,7 +15,6 @@ import {
 
 const TEST_DATABASE_URL =
   process.env.TEST_DATABASE_URL ||
-  process.env.DATABASE_URL ||
   'postgresql://codementor:codementor_hack_2026@localhost:5433/codementor_c_test';
 
 describe('P0 + P2 Pure Unit Tests: Fail-Closed Guard, Memory Trace & Declarative Custom Challenges', () => {
