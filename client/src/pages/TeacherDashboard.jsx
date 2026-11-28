@@ -9,6 +9,8 @@ import {
   Loader2,
   Radio,
   RefreshCw,
+  RotateCcw,
+  Sparkles,
   Trophy,
   Users,
   X,
@@ -28,8 +30,44 @@ import PedagogyControl from '../components/dashboard/PedagogyControl';
 import StudentList from '../components/dashboard/StudentList';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
+import Modal from '../components/ui/Modal';
 
 hljs.registerLanguage('c', cLang);
+
+const JURY_TOUR_CARDS = [
+  {
+    step: '01',
+    title: 'Telemetría Cognitiva (🟢/🟡/🔴)',
+    description:
+      'Distingue reflexión real vs prueba y error a voleo sin vigilar pantallas.',
+    accent: 'border-emerald-500/30 bg-emerald-500/[0.06]',
+    badge: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30',
+  },
+  {
+    step: '02',
+    title: 'Radar de Errores de Clase',
+    description:
+      'Agrupa automáticamente qué conceptos de C fallan en toda el aula (= vs ==, off-by-one, memoria sin inicializar, punteros *).',
+    accent: 'border-amber-500/30 bg-amber-500/[0.06]',
+    badge: 'text-amber-300 bg-amber-500/15 border-amber-500/30',
+  },
+  {
+    step: '03',
+    title: 'Pedagogía Adaptativa en Vivo',
+    description:
+      'Cambia al instante cómo razona la IA (Socrático, Analogías, Memoria C) para toda la clase o un alumno concreto.',
+    accent: 'border-indigo-500/30 bg-indigo-500/[0.06]',
+    badge: 'text-indigo-300 bg-indigo-500/15 border-indigo-500/30',
+  },
+  {
+    step: '04',
+    title: 'Pistas Socráticas Directas',
+    description:
+      'Inspecciona el código C de cualquier alumno y envíale una pista dorada en tiempo real por WebSocket.',
+    accent: 'border-cyan-500/30 bg-cyan-500/[0.06]',
+    badge: 'text-cyan-300 bg-cyan-500/15 border-cyan-500/30',
+  },
+];
 
 export default function TeacherDashboard() {
   const { connected, subscribe } = useSocket();
@@ -44,6 +82,9 @@ export default function TeacherDashboard() {
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [savingPedagogy, setSavingPedagogy] = useState(false);
   const [sendingHint, setSendingHint] = useState(false);
+  const [showJuryTour, setShowJuryTour] = useState(false);
+  const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [resettingDemo, setResettingDemo] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
   const [liveTicker, setLiveTicker] = useState(null);
 
@@ -184,6 +225,23 @@ export default function TeacherDashboard() {
     }
   };
 
+  const handleResetDemo = async () => {
+    setResettingDemo(true);
+    setErrorMsg(null);
+    try {
+      await api.resetClassroomDemo();
+      setSelectedStudentId(null);
+      setStudentDetail(null);
+      setResetModalOpen(false);
+      await loadOverview(true);
+      pulseTicker('Demo del aula reiniciada al estado inicial');
+    } catch (err) {
+      setErrorMsg(err.message || 'No se pudo reiniciar la demo del aula.');
+    } finally {
+      setResettingDemo(false);
+    }
+  };
+
   const latestSubmission = studentDetail?.submissions?.[0] || null;
   const latestCCodeHtml = useMemo(() => {
     const code = latestSubmission?.generatedCCode || latestSubmission?.generated_c_code || '';
@@ -255,19 +313,76 @@ export default function TeacherDashboard() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           {liveTicker && (
             <div className="hidden items-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-1.5 text-xs text-cyan-200 xl:flex animate-fade-in">
               <Activity className="h-3.5 w-3.5 text-cyan-400" />
               <span>{liveTicker.text}</span>
             </div>
           )}
+          <Button
+            variant={showJuryTour ? 'primary' : 'secondary'}
+            size="sm"
+            onClick={() => setShowJuryTour((prev) => !prev)}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Guía Jurado
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setResetModalOpen(true)}
+            title="Reiniciar datos del aula al estado inicial de la demo"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Reiniciar Demo
+          </Button>
           <Button variant="secondary" size="sm" onClick={() => loadOverview(true)}>
             <RefreshCw className="h-3.5 w-3.5" />
             Actualizar
           </Button>
         </div>
       </div>
+
+      {/* Dismissible Guided Jury Tour */}
+      {showJuryTour && (
+        <section className="glass-panel relative overflow-hidden rounded-2xl border border-indigo-500/35 bg-gradient-to-br from-indigo-950/40 via-slate-900/80 to-cyan-950/30 p-4 animate-fade-in">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-indigo-300" />
+              <h2 className="text-sm font-bold text-white">
+                Guía Rápida para el Jurado — 4 claves de CodeMentor C
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowJuryTour(false)}
+              className="cursor-pointer rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-800 hover:text-white"
+              aria-label="Cerrar guía jurado"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {JURY_TOUR_CARDS.map((card) => (
+              <div
+                key={card.step}
+                className={`rounded-xl border p-3.5 transition-colors ${card.accent}`}
+              >
+                <div className="mb-2 flex items-center gap-2">
+                  <span
+                    className={`rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-bold ${card.badge}`}
+                  >
+                    {card.step}
+                  </span>
+                  <h3 className="text-xs font-bold text-white">{card.title}</h3>
+                </div>
+                <p className="text-[11px] leading-relaxed text-slate-300">{card.description}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {errorMsg && (
         <div className="flex items-center gap-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
@@ -452,6 +567,41 @@ export default function TeacherDashboard() {
           />
         </div>
       </div>
+
+      {/* 1-Click Classroom Demo Reset Modal */}
+      <Modal
+        open={resetModalOpen}
+        onClose={() => !resettingDemo && setResetModalOpen(false)}
+        title="Reiniciar datos de la demo"
+        subtitle="Restaura el aula al estado inicial preparado para la presentación."
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setResetModalOpen(false)}
+              disabled={resettingDemo}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={handleResetDemo}
+              loading={resettingDemo}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Sí, reiniciar aula
+            </Button>
+          </>
+        }
+      >
+        <p className="text-xs leading-relaxed text-slate-300">
+          Se restablecerán los envíos, la telemetría cognitiva, el radar de errores y el historial
+          de chat de los alumnos de demostración para que puedas repetir el flujo en vivo desde
+          cero.
+        </p>
+      </Modal>
     </main>
   );
 }

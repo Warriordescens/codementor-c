@@ -143,6 +143,20 @@ export const ERROR_TAG_META = {
     description: 'Inicializar el máximo a 0 falla cuando todos los valores del array son negativos.',
     color: 'violet',
   },
+  pointer_no_deref: {
+    label: 'Puntero sin desreferenciar (*)',
+    short: 'Puntero sin *',
+    description: 'Opera sobre la dirección del puntero en lugar de desreferenciar su valor con *.',
+    color: 'rose',
+    tone: 'rose',
+  },
+  swap_overwrite: {
+    label: 'Valor sobrescrito antes de usar temp',
+    short: 'Sobrescritura temp',
+    description: 'Sobrescribe una variable antes de resguardar su valor original en temp.',
+    color: 'amber',
+    tone: 'amber',
+  },
 };
 
 export const ROLE_META = {

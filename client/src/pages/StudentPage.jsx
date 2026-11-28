@@ -417,7 +417,7 @@ export default function StudentPage() {
         </div>
 
         {/* Right Sidebar: Socratic AI Chat */}
-        <div className="lg:col-span-4 lg:sticky lg:top-20 lg:self-start">
+        <div className="lg:col-span-4 lg:sticky lg:top-[76px] lg:self-start">
           <ChatPanel
             messages={chatMessages}
             pedagogyMode={effectivePedagogyMode}

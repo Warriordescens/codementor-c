@@ -8,6 +8,13 @@ import Button from '../ui/Button';
 
 hljs.registerLanguage('c', cLang);
 
+const CHALLENGE_FILENAMES = {
+  'detector-par-impar': 'detector_par_impar.c',
+  'suma-acumulada': 'suma_acumulada.c',
+  'maximo-en-array': 'maximo_en_array.c',
+  'intercambio-fallido': 'intercambio_punteros.c',
+};
+
 export default function CodeViewer({
   challenge,
   blocks = [],
@@ -56,7 +63,8 @@ export default function CodeViewer({
             <div className="flex items-center gap-2">
               <h3 className="text-sm font-bold text-white">Código C Equivalente</h3>
               <span className="hidden font-mono text-[11px] text-slate-400 sm:inline">
-                {challenge?.slug ? `${challenge.slug.replace(/-/g, '_')}.c` : 'solucion.c'}
+                {CHALLENGE_FILENAMES[challenge?.slug] ||
+                  (challenge?.slug ? `${challenge.slug.replace(/-/g, '_')}.c` : 'solucion.c')}
               </span>
             </div>
             <p className="text-[11px] text-slate-400">
