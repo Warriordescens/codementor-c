@@ -21,7 +21,7 @@ export default function TeacherArea({ segments, navigate }) {
   }, [section, navigate]);
 
   const tabs = [
-    ...(role === 'admin' ? [{ id: 'admin', label: 'Administración', href: '#/admin', icon: ShieldCheck }] : []),
+    ...(role === 'admin' ? [{ id: 'admin', label: 'Administración', href: '#/admin/cuentas', icon: ShieldCheck }] : []),
     { id: 'aula', label: 'Aula en vivo', href: '#/profesor/aula', icon: Radio },
     { id: 'alumnos', label: 'Alumnos', href: '#/profesor/alumnos', icon: Users },
     { id: 'tareas', label: 'Tareas', href: '#/profesor/tareas', icon: ClipboardList },

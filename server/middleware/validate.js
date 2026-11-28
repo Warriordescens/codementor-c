@@ -73,23 +73,6 @@ export const customChallengeSchema = z.object({
   ]),
 });
 
-export const createUserSchema = z.object({
-  username: z.string().trim().min(2).max(40),
-  email: z.string().trim().email(),
-  name: z.string().trim().min(2).max(120),
-  role: z.enum(['admin', 'teacher', 'student']).optional().default('student'),
-  classGroup: z.string().trim().min(1).max(80).optional().default('1º DAW'),
-  pedagogyMode: z.union([pedagogyModeEnum, z.literal(''), z.null()]).optional().default(null),
-});
-
-export const updateUserSchema = z.object({
-  name: z.string().trim().min(1).max(120).optional(),
-  role: z.enum(['admin', 'teacher', 'student']).optional(),
-  classGroup: z.string().trim().min(1).max(80).optional(),
-  pedagogyMode: z.union([pedagogyModeEnum, z.literal(''), z.null()]).optional(),
-  email: z.string().trim().email().optional(),
-});
-
 export function validateBody(schema) {
   return (req, res, next) => {
     const parsed = schema.safeParse(req.body ?? {});

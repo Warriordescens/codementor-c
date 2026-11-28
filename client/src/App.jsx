@@ -1,9 +1,8 @@
 import { useEffect } from 'react';
-import { Loader2, ShieldCheck, Terminal, Users } from 'lucide-react';
+import { Loader2, Terminal } from 'lucide-react';
 import { useAuth } from './context/AuthContext';
 import { useHashRoute } from './hooks/useHashRoute';
-import Navbar from './components/ui/Navbar';
-import AdminPage from './pages/AdminPage';
+import AdminArea from './pages/admin/AdminArea';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
@@ -16,13 +15,18 @@ const HOME_BY_ROLE = {
   admin: '/admin',
 };
 
+const AREAS_BY_ROLE = {
+  student: ['alumno'],
+  teacher: ['profesor'],
+  admin: ['admin', 'profesor'],
+};
+
 export default function App() {
   const { role, isAuthenticated, isLoading } = useAuth();
   const { route, segments, navigate } = useHashRoute();
 
   const area = segments[0];
-  const allowedAreas = role === 'admin' ? ['admin', 'profesor'] : role ? [HOME_BY_ROLE[role].slice(1)] : [];
-  const areaAllowed = allowedAreas.includes(area);
+  const areaAllowed = Boolean(role && AREAS_BY_ROLE[role]?.includes(area));
 
   // Con sesión: las rutas públicas y las de otros roles llevan al inicio del rol
   useEffect(() => {
@@ -48,28 +52,13 @@ export default function App() {
   }
 
   if (!isAuthenticated) {
-    if (segments[0] === 'login') return <LoginPage />;
-    if (segments[0] === 'registro') return <RegisterPage />;
+    if (area === 'login') return <LoginPage />;
+    if (area === 'registro') return <RegisterPage />;
     return <LandingPage />;
   }
 
   if (!areaAllowed) return null;
-
   if (area === 'alumno') return <StudentArea segments={segments} navigate={navigate} />;
   if (area === 'profesor') return <TeacherArea segments={segments} navigate={navigate} />;
-
-  const tabs =
-    role === 'admin'
-      ? [
-          { id: 'admin', label: 'Administración', href: '#/admin', icon: ShieldCheck },
-          { id: 'profesor', label: 'Vista profesor', href: '#/profesor', icon: Users },
-        ]
-      : [];
-
-  return (
-    <div className="bg-ide-grid min-h-screen pb-10">
-      <Navbar tabs={tabs} activeTab={area} />
-      {area === 'admin' && <AdminPage />}
-    </div>
-  );
+  return <AdminArea segments={segments} navigate={navigate} />;
 }

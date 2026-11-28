@@ -144,4 +144,8 @@ export const api = {
     apiFetch(`/api/admin/users/${id}`, { method: 'PATCH', body: payload }),
   deleteAdminUser: (id) => apiFetch(`/api/admin/users/${id}`, { method: 'DELETE' }),
   resetDemoData: () => apiFetch('/api/admin/reset-demo', { method: 'POST' }),
+  getMaintenance: () => apiFetch('/api/admin/maintenance'),
+  purgeData: (action) => apiFetch(`/api/admin/maintenance/purge/${action}`, { method: 'POST' }),
+  createClass: (payload) => apiFetch('/api/admin/classes', { method: 'POST', body: payload }),
+  deleteClass: (code) => apiFetch(`/api/admin/classes/${encodeURIComponent(code)}`, { method: 'DELETE' }),
 };
