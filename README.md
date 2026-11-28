@@ -32,7 +32,7 @@ No necesitas cuenta de Auth0 ni clave de OpenAI para ejecutar y demostrar la pla
 
 ### Requisitos previos
 
-- **Node.js** 20+ (recomendado Node 22/24/26) y **npm**
+- **Node.js** 22.5+ (recomendado Node 22/24/26, incluye `node:sqlite` integrado) y **npm**
 
 ### Instalación y arranque
 
@@ -137,6 +137,10 @@ exports.onExecutePostLogin = async (event, api) => {
   // Inyectar el rol tanto en el ID Token (cliente) como en el Access Token (API)
   api.idToken.setCustomClaim(namespace, role);
   api.accessToken.setCustomClaim(namespace, role);
+
+  // Inyectar email y nombre en el Access Token para vincular cuentas pre-cargadas en el backend
+  if (event.user.email) api.accessToken.setCustomClaim('https://codementor.local/email', event.user.email);
+  if (event.user.name) api.accessToken.setCustomClaim('https://codementor.local/name', event.user.name);
 };
 ```
 
@@ -203,6 +207,7 @@ Los tests del servidor (`server/test/`) verifican de forma determinista:
 
 - **`evaluator.test.js`**: evaluación de los 3 retos en C (soluciones correctas, estados iniciales con bug, asignación en `if`, errores *off-by-one*, bucles infinitos con guarda de seguridad, basura en memoria por variable sin inicializar, números negativos, desbordamiento de array y reordenamiento incorrecto de bloques).
 - **`analytics.test.js`**: clasificación conductual del semáforo (🟢 `reasoning`, 🟡 `stuck`, 🔴 `guessing`) y sus casos límite.
+- **`api.test.js`**: pruebas de integración HTTP y control de acceso por roles (RBAC) sobre los endpoints de la API.
 
 ---
 
@@ -214,10 +219,10 @@ codementor-c/
 ├── .gitignore              # Reglas de exclusión Git (node_modules, .env, *.db, dist)
 ├── package.json            # Scripts raíz con concurrently
 ├── README.md               # Esta documentación
-├── server/                 # Backend: Express + Socket.IO + SQLite + Auth0 + OpenAI
+├── server/                 # Backend: Express + Socket.IO + node:sqlite (DatabaseSync) + Auth0 + OpenAI
 │   ├── index.js            # Punto de entrada HTTP + Express + Socket.IO
 │   ├── websocket.js        # Autenticación y salas de Socket.IO en tiempo real
-│   ├── db/                 # Esquema SQL, datos iniciales (seed) y base SQLite local
+│   ├── db/                 # Esquema SQL, datos iniciales (seed) y SQLite en disco vía node:sqlite (DatabaseSync)
 │   ├── middleware/         # Validación JWT de Auth0 + fallback automático Modo Demo
 │   ├── routes/             # Endpoints REST (/api/challenges, /submissions, /chat, /dashboard, /admin)
 │   ├── services/           # Evaluador de retos C, analítica conductual, IA socrática y aula simulada
