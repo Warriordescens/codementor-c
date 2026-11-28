@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Code2,
   Loader2,
+  Plus,
   Radio,
   RefreshCw,
   RotateCcw,
@@ -24,6 +25,7 @@ import {
   getErrorTagMeta,
   getPedagogyMeta,
 } from '../utils/formatters';
+import ChallengeCreatorModal from '../components/dashboard/ChallengeCreatorModal';
 import ChatTracker from '../components/dashboard/ChatTracker';
 import ErrorRadar from '../components/dashboard/ErrorRadar';
 import PedagogyControl from '../components/dashboard/PedagogyControl';
@@ -83,6 +85,7 @@ export default function TeacherDashboard() {
   const [savingPedagogy, setSavingPedagogy] = useState(false);
   const [sendingHint, setSendingHint] = useState(false);
   const [showJuryTour, setShowJuryTour] = useState(false);
+  const [creatorModalOpen, setCreatorModalOpen] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [resettingDemo, setResettingDemo] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
@@ -137,12 +140,18 @@ export default function TeacherDashboard() {
     setLiveTicker({ text, time: Date.now() });
   }, []);
 
-  // Live Socket.IO updates
+  // Live Socket.IO updates (250ms debounce to coalesce simultaneous events)
   useEffect(() => {
+    let refreshTimer = null;
+
     const refreshAll = (label) => {
       if (label) pulseTicker(label);
-      loadOverview(true);
-      if (selectedStudentId) loadStudentDetail(selectedStudentId, true);
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        refreshTimer = null;
+        loadOverview(true);
+        if (selectedStudentId) loadStudentDetail(selectedStudentId, true);
+      }, 250);
     };
 
     const unsubs = [
@@ -176,7 +185,10 @@ export default function TeacherDashboard() {
       }),
     ];
 
-    return () => unsubs.forEach((fn) => fn());
+    return () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      unsubs.forEach((fn) => fn());
+    };
   }, [subscribe, loadOverview, loadStudentDetail, selectedStudentId, pulseTicker]);
 
   const students = overview?.students || [];
@@ -320,6 +332,15 @@ export default function TeacherDashboard() {
               <span>{liveTicker.text}</span>
             </div>
           )}
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => setCreatorModalOpen(true)}
+            title="Crear un nuevo reto de C personalizado para toda la clase"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            + Crear Reto
+          </Button>
           <Button
             variant={showJuryTour ? 'primary' : 'secondary'}
             size="sm"
@@ -567,6 +588,16 @@ export default function TeacherDashboard() {
           />
         </div>
       </div>
+
+      {/* No-Code Challenge Creator Modal */}
+      <ChallengeCreatorModal
+        open={creatorModalOpen}
+        onClose={() => setCreatorModalOpen(false)}
+        onCreated={(created) => {
+          pulseTicker(`Nuevo reto creado: ${created?.title || 'Reto personalizado'}`);
+          loadOverview(true);
+        }}
+      />
 
       {/* 1-Click Classroom Demo Reset Modal */}
       <Modal

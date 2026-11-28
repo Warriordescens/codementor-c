@@ -4,14 +4,26 @@ import {
   getGlobalPedagogyMode,
   setGlobalPedagogyMode,
   formatUserRow,
+  parseJsonCol,
   resetDemoData,
 } from '../db/database.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-import { ERROR_LABELS, ERROR_CONCEPTS } from '../services/evaluator.js';
+import {
+  validateBody,
+  pedagogySchema,
+  hintSchema,
+  customChallengeSchema,
+} from '../middleware/validate.js';
+import {
+  ERROR_LABELS,
+  ERROR_CONCEPTS,
+  buildCustomChallengeDefinition,
+} from '../services/evaluator.js';
 import { formatAnalyticsRow } from '../services/analytics.js';
 import { formatChatLogRow } from './chat.js';
 import { emitPedagogy, emitChat, emitAnalytics } from '../websocket.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { createCustomChallenge } from '../repositories/challengesRepo.js';
 
 const router = express.Router();
 const VALID_PEDAGOGY_MODES = new Set(['analogies', 'socratic', 'c_memory']);
@@ -225,14 +237,14 @@ router.get(
       challengeId: Number(s.challenge_id),
       challengeTitle: s.challenge_title,
       challengeSlug: s.challenge_slug,
-      blocks: JSON.parse(s.blocks_json),
+      blocks: parseJsonCol(s.blocks_json, []),
       generatedCCode: s.generated_c_code,
       passed: Boolean(s.passed),
       score: Number(s.score),
       errorTag: s.error_tag || null,
       errorLabel: s.error_tag ? ERROR_LABELS[s.error_tag] || s.error_tag : null,
       errorSummary: s.error_summary || null,
-      testResults: JSON.parse(s.test_results_json),
+      testResults: parseJsonCol(s.test_results_json, []),
       viewedCCode: Boolean(s.viewed_c_code),
       changedBlocksCount: Number(s.changed_blocks_count || 0),
       createdAt: s.created_at,
@@ -260,6 +272,7 @@ router.get(
 // POST /api/dashboard/pedagogy
 router.post(
   '/pedagogy',
+  validateBody(pedagogySchema),
   asyncHandler(async (req, res) => {
     const { target = 'global', pedagogyMode } = req.body || {};
 
@@ -316,6 +329,7 @@ router.post(
 // POST /api/dashboard/hint
 router.post(
   '/hint',
+  validateBody(hintSchema),
   asyncHandler(async (req, res) => {
     const { userId, challengeId, message } = req.body || {};
     const trimmedMsg = String(message || '').trim();
@@ -382,6 +396,21 @@ router.post(
       ok: true,
       hintMessage,
     });
+  })
+);
+
+// POST /api/dashboard/challenges (Declarative Custom Challenge Builder)
+router.post(
+  '/challenges',
+  validateBody(customChallengeSchema),
+  asyncHandler(async (req, res) => {
+    const db = getDb();
+    const def = buildCustomChallengeDefinition({
+      ...req.body,
+      createdBy: req.user.id,
+    });
+    const challenge = await createCustomChallenge(db, def);
+    res.status(201).json({ challenge });
   })
 );
 

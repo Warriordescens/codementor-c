@@ -1,6 +1,7 @@
 import express from 'express';
-import { getDb, formatChallengeRow } from '../db/database.js';
+import { getDb } from '../db/database.js';
 import { requireAuth } from '../middleware/auth.js';
+import { validateBody, submissionSchema, codeToggleSchema } from '../middleware/validate.js';
 import { evaluateSubmission } from '../services/evaluator.js';
 import {
   recordSubmissionAnalytics,
@@ -8,30 +9,48 @@ import {
 } from '../services/analytics.js';
 import { emitSubmission, emitAnalytics } from '../websocket.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { findByIdOrSlug } from '../repositories/challengesRepo.js';
+import { createSubmission } from '../repositories/submissionsRepo.js';
 
 const router = express.Router();
 
-async function resolveChallenge(db, challengeId) {
-  const numeric = Number(challengeId);
-  const row =
-    Number.isInteger(numeric) && String(numeric) === String(challengeId)
-      ? await db.get('SELECT * FROM challenges WHERE id = $1', [numeric])
-      : await db.get('SELECT * FROM challenges WHERE slug = $1', [String(challengeId)]);
-  return formatChallengeRow(row);
-}
+// POST /api/trace (pure dry-run memory trace without DB write)
+router.post(
+  '/trace',
+  requireAuth,
+  validateBody(submissionSchema),
+  asyncHandler(async (req, res) => {
+    const { challengeId, blocks } = req.body;
+    const db = getDb();
+    const challenge = await findByIdOrSlug(db, challengeId);
+    if (!challenge) {
+      return res.status(404).json({ error: 'Reto no encontrado.' });
+    }
+
+    const submittedBlocks =
+      Array.isArray(blocks) && blocks.length > 0 ? blocks : challenge.initialBlocks;
+    const evaluation = evaluateSubmission(challenge, submittedBlocks);
+
+    res.json({
+      memoryTrace: evaluation.memoryTrace,
+      cLines: evaluation.cLines,
+      generatedCCode: evaluation.generatedCCode,
+      previewPassed: evaluation.passed,
+      errorTag: evaluation.errorTag,
+    });
+  })
+);
 
 // POST /api/submissions
 router.post(
   '/submissions',
   requireAuth,
+  validateBody(submissionSchema),
   asyncHandler(async (req, res) => {
-    const { challengeId, blocks, viewedCCode = false, changedBlocksCount = 0 } = req.body || {};
-    if (!challengeId) {
-      return res.status(400).json({ error: 'Falta challengeId en la petición.' });
-    }
+    const { challengeId, blocks, viewedCCode = false, changedBlocksCount = 0 } = req.body;
 
     const db = getDb();
-    const challenge = await resolveChallenge(db, challengeId);
+    const challenge = await findByIdOrSlug(db, challengeId);
     if (!challenge) {
       return res.status(404).json({ error: 'Reto no encontrado.' });
     }
@@ -42,29 +61,21 @@ router.post(
     const evaluation = evaluateSubmission(challenge, submittedBlocks);
     const nowIso = new Date().toISOString();
 
-    const insertResult = await db.run(
-      `INSERT INTO submissions (
-         user_id, challenge_id, blocks_json, generated_c_code, passed, score,
-         error_tag, error_summary, test_results_json, viewed_c_code, changed_blocks_count, created_at
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-       RETURNING id`,
-      [
-        req.user.id,
-        challenge.id,
-        JSON.stringify(submittedBlocks),
-        evaluation.generatedCCode,
-        evaluation.passed ? 1 : 0,
-        evaluation.score,
-        evaluation.errorTag ?? null,
-        evaluation.errorSummary ?? null,
-        JSON.stringify(evaluation.testResults),
-        viewedCCode ? 1 : 0,
-        Number(changedBlocksCount) || 0,
-        nowIso,
-      ]
-    );
+    const submissionId = await createSubmission(db, {
+      userId: req.user.id,
+      challengeId: challenge.id,
+      blocks: submittedBlocks,
+      generatedCCode: evaluation.generatedCCode,
+      passed: evaluation.passed,
+      score: evaluation.score,
+      errorTag: evaluation.errorTag,
+      errorSummary: evaluation.errorSummary,
+      testResults: evaluation.testResults,
+      viewedCCode,
+      changedBlocksCount,
+      createdAt: nowIso,
+    });
 
-    const submissionId = Number(insertResult.lastInsertRowid);
     const analytics = await recordSubmissionAnalytics(db, {
       userId: req.user.id,
       challengeId: challenge.id,
@@ -113,14 +124,12 @@ router.post(
 router.post(
   '/analytics/code-toggle',
   requireAuth,
+  validateBody(codeToggleSchema),
   asyncHandler(async (req, res) => {
-    const { challengeId, open = true } = req.body || {};
-    if (!challengeId) {
-      return res.status(400).json({ error: 'Falta challengeId.' });
-    }
+    const { challengeId, open = true } = req.body;
 
     const db = getDb();
-    const challenge = await resolveChallenge(db, challengeId);
+    const challenge = await findByIdOrSlug(db, challengeId);
     if (!challenge) {
       return res.status(404).json({ error: 'Reto no encontrado.' });
     }

@@ -7,9 +7,11 @@ import {
   resetDemoData,
 } from '../db/database.js';
 import { requireAuth, requireRole, getAuthMode } from '../middleware/auth.js';
+import { validateBody, createUserSchema, updateUserSchema } from '../middleware/validate.js';
 import { getAiMode } from '../services/ai-coach.js';
 import { emitPedagogy } from '../websocket.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { listAll as listAllUsers, findById as findUserById } from '../repositories/usersRepo.js';
 
 const router = express.Router();
 const VALID_ROLES = new Set(['admin', 'teacher', 'student']);
@@ -24,13 +26,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const db = getDb();
     const globalPedagogyMode = await getGlobalPedagogyMode(db);
-    const rows = await db.all(
-      `SELECT * FROM users
-       ORDER BY
-         CASE role WHEN 'admin' THEN 0 WHEN 'teacher' THEN 1 ELSE 2 END,
-         is_simulated ASC,
-         id ASC`
-    );
+    const rows = await listAllUsers(db);
 
     const users = rows.map((r) => formatUserRow(r, globalPedagogyMode));
     const stats = {
@@ -67,6 +63,7 @@ router.get(
 // POST /api/admin/users
 router.post(
   '/users',
+  validateBody(createUserSchema),
   asyncHandler(async (req, res) => {
     const {
       username,
@@ -128,10 +125,11 @@ router.post(
 // PATCH /api/admin/users/:id
 router.patch(
   '/users/:id',
+  validateBody(updateUserSchema),
   asyncHandler(async (req, res) => {
     const db = getDb();
     const targetId = Number(req.params.id);
-    const existing = await db.get('SELECT * FROM users WHERE id = $1', [targetId]);
+    const existing = await findUserById(db, targetId);
     if (!existing) {
       return res.status(404).json({ error: 'Usuario no encontrado.' });
     }

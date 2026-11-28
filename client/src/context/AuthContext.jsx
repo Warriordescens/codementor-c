@@ -321,7 +321,13 @@ export function AuthProvider({ children }) {
           redirect_uri: window.location.origin,
           ...(AUTH0_AUDIENCE ? { audience: AUTH0_AUDIENCE } : {}),
         }}
-        cacheLocation="localstorage"
+        useRefreshTokens={true}
+        useRefreshTokensFallback={true}
+        cacheLocation={
+          import.meta.env.VITE_AUTH0_CACHE_LOCATION === 'localstorage'
+            ? 'localstorage'
+            : 'memory'
+        }
       >
         <Auth0Bridge>{children}</Auth0Bridge>
       </Auth0Provider>

@@ -7,10 +7,14 @@ import { seedSimulatedActivity } from '../services/simulated.js';
 
 const { Pool } = pg;
 
+// Parse PostgreSQL TIMESTAMPTZ (1184) and TIMESTAMP (1114) as clean ISO-8601 strings
+pg.types.setTypeParser(1184, (v) => new Date(v).toISOString());
+pg.types.setTypeParser(1114, (v) => new Date(`${v}Z`).toISOString());
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const SCHEMA_PATH = path.join(__dirname, 'schema.pg.sql');
+const MIGRATIONS_DIR = path.join(__dirname, 'migrations');
 const SEED_PATH = path.join(__dirname, 'seed.pg.sql');
 const LEGACY_SQLITE_FILES = [
   path.join(__dirname, 'codementor.db'),
@@ -29,6 +33,41 @@ let currentDbEngine = DB_ENGINE;
 
 export function getDbEngine() {
   return currentDbEngine;
+}
+
+export function parseJsonCol(val, fallback = null) {
+  if (val === null || val === undefined) return fallback;
+  if (typeof val === 'object') return val;
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (!trimmed) return fallback;
+    try {
+      return JSON.parse(trimmed);
+    } catch {
+      return fallback;
+    }
+  }
+  return fallback;
+}
+
+export function assertProductionSafety() {
+  if (process.env.NODE_ENV !== 'production') return;
+
+  if (!(process.env.DATABASE_URL || '').trim()) {
+    throw new Error(
+      'Fail-closed startup error: DATABASE_URL es obligatorio cuando NODE_ENV=production.'
+    );
+  }
+
+  const hasAuth0 = Boolean(
+    (process.env.AUTH0_DOMAIN || '').trim() && (process.env.AUTH0_AUDIENCE || '').trim()
+  );
+  const allowDemo = process.env.ALLOW_DEMO_AUTH === 'true';
+  if (!hasAuth0 && !allowDemo) {
+    throw new Error(
+      'Fail-closed startup error: Auth0 (AUTH0_DOMAIN y AUTH0_AUDIENCE) es obligatorio en producción salvo que ALLOW_DEMO_AUTH=true.'
+    );
+  }
 }
 
 function formatEngineLabel(connectionString) {
@@ -73,6 +112,40 @@ function createAdapter(pool) {
       return pool.query(sql);
     },
   };
+}
+
+async function runMigrations(pool) {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      version TEXT PRIMARY KEY,
+      applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+
+  const appliedRes = await pool.query('SELECT version FROM schema_migrations');
+  const applied = new Set(appliedRes.rows.map((r) => r.version));
+
+  const files = fs
+    .readdirSync(MIGRATIONS_DIR)
+    .filter((f) => f.endsWith('.sql'))
+    .sort();
+
+  for (const file of files) {
+    if (applied.has(file)) continue;
+    const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, file), 'utf8');
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(sql);
+      await client.query('INSERT INTO schema_migrations (version) VALUES ($1)', [file]);
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
 }
 
 async function seedChallenges(db) {
@@ -125,6 +198,8 @@ function cleanupLegacySqliteFiles() {
 }
 
 export async function initDatabase(connectionString) {
+  assertProductionSafety();
+
   const targetUrl = (
     connectionString ||
     process.env.DATABASE_URL ||
@@ -147,8 +222,7 @@ export async function initDatabase(connectionString) {
     dbAdapter = createAdapter(poolInstance);
   }
 
-  const schemaSql = fs.readFileSync(SCHEMA_PATH, 'utf8');
-  await dbAdapter.exec(schemaSql);
+  await runMigrations(poolInstance);
 
   const seedSql = fs.readFileSync(SEED_PATH, 'utf8');
   await dbAdapter.exec(seedSql);
@@ -215,8 +289,10 @@ export function formatChallengeRow(row) {
     goalSummary: row.goal_summary,
     cWrapperTop: row.c_wrapper_top,
     cWrapperBottom: row.c_wrapper_bottom,
-    initialBlocks: JSON.parse(row.initial_blocks_json),
-    testCases: JSON.parse(row.test_cases_json),
+    initialBlocks: parseJsonCol(row.initial_blocks_json, []),
+    testCases: parseJsonCol(row.test_cases_json, []),
+    evalSpec: parseJsonCol(row.eval_spec_json, null),
+    createdBy: row.created_by ? Number(row.created_by) : null,
   };
 }
 
@@ -225,6 +301,7 @@ export async function resetDemoData(db = getDb()) {
   try {
     await client.query('BEGIN');
     await client.query('TRUNCATE TABLE chat_logs, submissions, analytics, users RESTART IDENTITY CASCADE');
+    await client.query('DELETE FROM challenges WHERE eval_spec_json IS NOT NULL');
     await client.query("DELETE FROM settings WHERE key = 'global_pedagogy_mode'");
     await client.query('COMMIT');
   } catch (err) {

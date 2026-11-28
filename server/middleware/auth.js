@@ -20,6 +20,24 @@ export function getAuthMode() {
   return domain && audience ? 'auth0' : 'demo';
 }
 
+export function assertProductionSafety() {
+  if (process.env.NODE_ENV !== 'production') return;
+
+  if (!(process.env.DATABASE_URL || '').trim()) {
+    throw new Error(
+      'Fail-closed startup error: DATABASE_URL es obligatorio cuando NODE_ENV=production.'
+    );
+  }
+
+  const hasAuth0 = getAuthMode() === 'auth0';
+  const allowDemo = process.env.ALLOW_DEMO_AUTH === 'true';
+  if (!hasAuth0 && !allowDemo) {
+    throw new Error(
+      'Fail-closed startup error: Auth0 (AUTH0_DOMAIN y AUTH0_AUDIENCE) es obligatorio en producción salvo que ALLOW_DEMO_AUTH=true.'
+    );
+  }
+}
+
 function getAuth0RoleClaim() {
   return (process.env.AUTH0_ROLE_CLAIM || 'https://codementor.local/role').trim();
 }

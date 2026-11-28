@@ -1,20 +1,26 @@
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
 
 import {
   initDatabase,
+  closeDatabase,
   getDb,
   getGlobalPedagogyMode,
   getDbEngine,
+  assertProductionSafety,
 } from './db/database.js';
 import { requireAuth, getAuthMode } from './middleware/auth.js';
 import { getAiMode } from './services/ai-coach.js';
 import { initWebsocket } from './websocket.js';
 import { asyncHandler } from './utils/asyncHandler.js';
+import { logger, requestContextMiddleware } from './utils/logger.js';
 
 import challengesRouter from './routes/challenges.js';
 import submissionsRouter from './routes/submissions.js';
@@ -29,21 +35,62 @@ const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 dotenv.config({ path: path.resolve(__dirname, '.env') });
 
-export async function createApp({ databaseUrl } = {}) {
+export async function createApp(options = {}) {
+  const { databaseUrl, rateLimitMaxChat, rateLimitMaxSubmissions } = options;
+
+  assertProductionSafety();
   await initDatabase(databaseUrl);
 
   const app = express();
-  const clientUrl = process.env.CLIENT_URL || true;
+  const isProd = process.env.NODE_ENV === 'production';
+  const configuredClientUrl = (process.env.CLIENT_URL || '').trim();
+  const corsOrigin = isProd
+    ? configuredClientUrl || false
+    : configuredClientUrl || ['http://localhost:5173', 'http://127.0.0.1:5173'];
 
+  app.use(requestContextMiddleware);
+  app.use(helmet({ contentSecurityPolicy: false }));
   app.use(
     cors({
-      origin: clientUrl,
+      origin: corsOrigin,
       credentials: true,
     })
   );
   app.use(express.json({ limit: '1mb' }));
 
-  // Salud del servidor
+  const keyGenerator = (req) => (req.user?.id ? `u:${req.user.id}` : req.ip);
+
+  const chatLimiter = rateLimit({
+    windowMs: 60_000,
+    max: rateLimitMaxChat ?? (Number(process.env.RATE_LIMIT_CHAT_MAX) || 15),
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator,
+    validate: false,
+    handler: (req, res) => {
+      res.status(429).json({
+        error: 'Demasiadas peticiones al tutor IA. Espera unos segundos.',
+        requestId: req.id || null,
+      });
+    },
+  });
+
+  const submissionsLimiter = rateLimit({
+    windowMs: 60_000,
+    max: rateLimitMaxSubmissions ?? (Number(process.env.RATE_LIMIT_SUBMISSIONS_MAX) || 40),
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator,
+    validate: false,
+    handler: (req, res) => {
+      res.status(429).json({
+        error: 'Demasiados envíos en poco tiempo. Espera unos segundos.',
+        requestId: req.id || null,
+      });
+    },
+  });
+
+  // Salud del servidor (retrocompatible + liveness/readiness)
   app.get('/api/health', (req, res) => {
     res.json({
       status: 'ok',
@@ -52,6 +99,21 @@ export async function createApp({ databaseUrl } = {}) {
       dbEngine: getDbEngine(),
       timestamp: new Date().toISOString(),
     });
+  });
+
+  app.get('/api/health/live', (req, res) => {
+    res.status(200).json({ status: 'live' });
+  });
+
+  app.get('/api/health/ready', async (req, res) => {
+    try {
+      const db = getDb();
+      await db.get('SELECT 1 AS ok');
+      res.status(200).json({ status: 'ready', dbEngine: getDbEngine() });
+    } catch (err) {
+      logger.error('Readiness check failed', { requestId: req.id, error: err.message });
+      res.status(503).json({ status: 'unavailable' });
+    }
   });
 
   // Perfil autenticado actual + configuración activa
@@ -73,6 +135,10 @@ export async function createApp({ databaseUrl } = {}) {
     })
   );
 
+  // Rate limiting en endpoints sensibles (tras requireAuth para clave por usuario)
+  app.post('/api/chat', requireAuth, chatLimiter);
+  app.post('/api/submissions', requireAuth, submissionsLimiter);
+
   // Rutas principales
   app.use('/api/challenges', challengesRouter);
   app.use('/api', submissionsRouter);
@@ -82,14 +148,37 @@ export async function createApp({ databaseUrl } = {}) {
 
   // 404 para rutas /api inexistentes
   app.use('/api', (req, res) => {
-    res.status(404).json({ error: `Ruta no encontrada: ${req.method} ${req.originalUrl}` });
+    res.status(404).json({
+      error: `Ruta no encontrada: ${req.method} ${req.originalUrl}`,
+      requestId: req.id || null,
+    });
   });
+
+  // Static SPA serving en producción Docker
+  const clientDistDir = path.resolve(__dirname, '../client/dist');
+  const clientIndexHtml = path.join(clientDistDir, 'index.html');
+  const shouldServeStatic =
+    process.env.SERVE_STATIC === 'true' || (isProd && fs.existsSync(clientIndexHtml));
+
+  if (shouldServeStatic && fs.existsSync(clientIndexHtml)) {
+    app.use(express.static(clientDistDir));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api')) return next();
+      res.sendFile(clientIndexHtml);
+    });
+  }
 
   // Manejo centralizado de errores
   app.use((err, req, res, _next) => {
-    console.error('[Server Error]', err);
+    logger.error('Unhandled server error', {
+      requestId: req.id,
+      method: req.method,
+      path: req.originalUrl,
+      error: err.message,
+    });
     res.status(err.status || 500).json({
       error: err.message || 'Error interno del servidor.',
+      requestId: req.id || null,
     });
   });
 
@@ -104,10 +193,33 @@ const isDirectRun =
 
 if (isDirectRun) {
   const PORT = Number(process.env.PORT) || 3001;
-  const { server } = await createApp();
+  const { server, io } = await createApp();
   server.listen(PORT, () => {
-    console.log(
-      `[CodeMentor C API] Escuchando en http://localhost:${PORT} | Auth: ${getAuthMode()} | IA: ${getAiMode()} | DB: ${getDbEngine()}`
-    );
+    logger.info('CodeMentor C API listening', {
+      port: PORT,
+      authMode: getAuthMode(),
+      aiMode: getAiMode(),
+      dbEngine: getDbEngine(),
+    });
   });
+
+  let shuttingDown = false;
+  const shutdown = async (signal) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    logger.info('Graceful shutdown initiated', { signal });
+    try {
+      await new Promise((resolve) => io.close(() => resolve()));
+      await new Promise((resolve) => server.close(() => resolve()));
+      await closeDatabase();
+      logger.info('Graceful shutdown complete');
+      process.exit(0);
+    } catch (err) {
+      logger.error('Error during shutdown', { error: err.message });
+      process.exit(1);
+    }
+  };
+
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }

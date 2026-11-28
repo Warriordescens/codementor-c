@@ -2,40 +2,29 @@ import express from 'express';
 import {
   getDb,
   getGlobalPedagogyMode,
-  formatChallengeRow,
+  parseJsonCol,
 } from '../db/database.js';
 import { requireAuth } from '../middleware/auth.js';
+import { validateBody, chatSchema } from '../middleware/validate.js';
 import { askAiCoach } from '../services/ai-coach.js';
 import { recordChatActivity } from '../services/analytics.js';
 import { emitChat, emitAnalytics } from '../websocket.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { findByIdOrSlug } from '../repositories/challengesRepo.js';
 
 const router = express.Router();
-
-async function resolveChallenge(db, challengeId) {
-  const numeric = Number(challengeId);
-  const row =
-    Number.isInteger(numeric) && String(numeric) === String(challengeId)
-      ? await db.get('SELECT * FROM challenges WHERE id = $1', [numeric])
-      : await db.get('SELECT * FROM challenges WHERE slug = $1', [String(challengeId)]);
-  return formatChallengeRow(row);
-}
 
 export function formatChatLogRow(row) {
   let diagnosis = null;
   let suggestedQuestion = null;
-  if (row.diagnosis_json) {
-    try {
-      const parsed = JSON.parse(row.diagnosis_json);
-      suggestedQuestion = parsed.suggestedQuestion || null;
-      diagnosis = {
-        concept: parsed.concept || null,
-        misconception: parsed.misconception ?? null,
-        confidence: typeof parsed.confidence === 'number' ? parsed.confidence : null,
-      };
-    } catch {
-      diagnosis = null;
-    }
+  const parsed = parseJsonCol(row.diagnosis_json, null);
+  if (parsed && typeof parsed === 'object') {
+    suggestedQuestion = parsed.suggestedQuestion || null;
+    diagnosis = {
+      concept: parsed.concept || null,
+      misconception: parsed.misconception ?? null,
+      confidence: typeof parsed.confidence === 'number' ? parsed.confidence : null,
+    };
   }
   return {
     id: Number(row.id),
@@ -59,7 +48,7 @@ router.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const db = getDb();
-    const challenge = await resolveChallenge(db, req.params.challengeId);
+    const challenge = await findByIdOrSlug(db, req.params.challengeId);
     if (!challenge) {
       return res.status(404).json({ error: 'Reto no encontrado.' });
     }
@@ -84,15 +73,13 @@ router.get(
 router.post(
   '/',
   requireAuth,
+  validateBody(chatSchema),
   asyncHandler(async (req, res) => {
-    const { challengeId, message, blocks } = req.body || {};
-    const trimmedMsg = String(message || '').trim();
-    if (!challengeId || !trimmedMsg) {
-      return res.status(400).json({ error: 'Se requiere challengeId y un mensaje no vacío.' });
-    }
+    const { challengeId, message, blocks } = req.body;
+    const trimmedMsg = message;
 
     const db = getDb();
-    const challenge = await resolveChallenge(db, challengeId);
+    const challenge = await findByIdOrSlug(db, challengeId);
     if (!challenge) {
       return res.status(404).json({ error: 'Reto no encontrado.' });
     }

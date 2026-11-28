@@ -81,6 +81,7 @@ export const api = {
   getChallenge: (id) => apiFetch(`/api/challenges/${id}`),
 
   submitSolution: (payload) => apiFetch('/api/submissions', { method: 'POST', body: payload }),
+  previewTrace: (payload) => apiFetch('/api/trace', { method: 'POST', body: payload }),
   toggleCodeView: (payload) =>
     apiFetch('/api/analytics/code-toggle', { method: 'POST', body: payload }),
 
@@ -89,6 +90,8 @@ export const api = {
 
   getDashboardOverview: () => apiFetch('/api/dashboard/overview'),
   getDashboardStudent: (userId) => apiFetch(`/api/dashboard/student/${userId}`),
+  createCustomChallenge: (payload) =>
+    apiFetch('/api/dashboard/challenges', { method: 'POST', body: payload }),
   setPedagogy: (payload) =>
     apiFetch('/api/dashboard/pedagogy', { method: 'POST', body: payload }),
   sendTeacherHint: (payload) => apiFetch('/api/dashboard/hint', { method: 'POST', body: payload }),

@@ -425,15 +425,25 @@ export async function askAiCoach({
       .filter(Boolean)
       .join('\n\n');
 
-    const completion = await client.chat.completions.create({
-      model,
-      temperature: 0.5,
-      response_format: { type: 'json_object' },
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userPrompt },
-      ],
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
+    let completion;
+    try {
+      completion = await client.chat.completions.create(
+        {
+          model,
+          temperature: 0.5,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+        },
+        { signal: controller.signal }
+      );
+    } finally {
+      clearTimeout(timeoutId);
+    }
 
     const content = completion.choices?.[0]?.message?.content;
     const parsed = JSON.parse(content || '{}');

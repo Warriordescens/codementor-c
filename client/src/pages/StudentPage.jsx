@@ -10,6 +10,7 @@ import ChallengeSelector from '../components/challenge/ChallengeSelector';
 import TestResults from '../components/challenge/TestResults';
 import ChatPanel from '../components/chat/ChatPanel';
 import CodeViewer from '../components/code/CodeViewer';
+import MemoryVisualizer from '../components/code/MemoryVisualizer';
 
 function cloneBlocks(blocks) {
   return JSON.parse(JSON.stringify(blocks || []));
@@ -27,6 +28,9 @@ export default function StudentPage() {
 
   const [showCCode, setShowCCode] = useState(false);
   const [viewedCCodeSession, setViewedCCodeSession] = useState(false);
+  const [showMemory, setShowMemory] = useState(false);
+  const [memoryTrace, setMemoryTrace] = useState(null);
+  const [loadingTrace, setLoadingTrace] = useState(false);
 
   const [evaluation, setEvaluation] = useState(null);
   const [analytics, setAnalytics] = useState(null);
@@ -142,6 +146,31 @@ export default function StudentPage() {
     };
   }, [selectedId]);
 
+  // Live C memory & pointer trace preview (debounced 200ms when inspector is open)
+  useEffect(() => {
+    if (!showMemory || !selectedId || !blocks.length) return;
+    let cancelled = false;
+    setLoadingTrace(true);
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.previewTrace({ challengeId: selectedId, blocks });
+        if (!cancelled) {
+          setMemoryTrace(res?.memoryTrace || res?.trace || res || null);
+        }
+      } catch {
+        // Non-blocking preview
+      } finally {
+        if (!cancelled) setLoadingTrace(false);
+      }
+    }, 200);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [showMemory, selectedId, blocks]);
+
   // Real-time Socket.IO subscriptions (live teacher hints + pedagogy changes)
   useEffect(() => {
     const unsubChat = subscribe('chat:new', (msg) => {
@@ -236,6 +265,9 @@ export default function StudentPage() {
       });
 
       setEvaluation(data.evaluation || null);
+      if (data.evaluation?.memoryTrace) {
+        setMemoryTrace(data.evaluation.memoryTrace);
+      }
       setAnalytics(data.analytics || null);
       setChangedBlocksCount(0);
 
@@ -403,6 +435,15 @@ export default function StudentPage() {
                 isOpen={showCCode}
                 activeBlockId={activeBlockId}
                 onToggle={handleToggleCode}
+                onHoverBlock={setActiveBlockId}
+              />
+
+              <MemoryVisualizer
+                trace={memoryTrace}
+                isOpen={showMemory}
+                loading={loadingTrace}
+                activeBlockId={activeBlockId}
+                onToggle={setShowMemory}
                 onHoverBlock={setActiveBlockId}
               />
 

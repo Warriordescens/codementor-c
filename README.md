@@ -23,6 +23,8 @@ CodeMentor C es una plataforma educativa diseñada para enseñar los fundamentos
   - **Radar de errores del aula**: ranking en directo de los fallos conceptuales más frecuentes.
   - **Pistas directas del profesor**: el docente puede enviar una pista instantánea al chat de un alumno concreto (resaltada en dorado) o cambiarle el modo pedagógico al vuelo.
 - **Control de acceso por roles (RBAC) con Auth0 + Modo Demo automático**: funciona con **cero configuración** en Modo Demo y soporta autenticación real con **Auth0 Universal Login + JWT** rellenando `.env`.
+- **Visualizador interactivo de memoria (Stack & Pointers)**: muestra en tiempo real direcciones de memoria, valores de variables y flechas de punteros (`*` / `&`) para comprender visualmente cómo opera C en memoria.
+- **Constructor de retos sin código (No-Code Challenge Builder)**: permite a profesores y administradores crear y gestionar retos personalizados con bloques, opciones guiadas y casos de prueba sin editar código fuente.
 
 ---
 
@@ -199,8 +201,19 @@ Ejecuta cualquiera de estos comandos desde la raíz del proyecto:
 | `npm run dev:server` | Lanza solo el servidor backend en modo watch (`http://localhost:3001`) |
 | `npm run dev:client` | Lanza solo el cliente Vite (`http://localhost:5173`) |
 | `npm run build` | Compila el frontend de producción en `client/dist/` |
+| `npm run lint` | Ejecuta ESLint 9 sobre `server/`, `client/src/` y `scripts/` |
 | `npm test` | Ejecuta la batería de pruebas automatizadas del backend (`node --test`) |
 | `npm run check:env` | Verifica versión de Node, estado de `.env` (Auth0/OpenAI) sin imprimir secretos y URLs de Auth0 |
+
+### Despliegue en producción (Docker, Healthchecks y CI)
+
+- **Healthchecks**: el servidor expone `/api/health/live` (liveness) y `/api/health/ready` (readiness con verificación de PostgreSQL).
+- **Docker multi-stage (`Dockerfile`)**: construye `client/dist` en la etapa 1 y ejecuta el servidor de producción (`NODE_ENV=production`, `SERVE_STATIC=true`, puerto `3001`) con `HEALTHCHECK` automático en la etapa 2:
+  ```bash
+  docker build -t codementor-c .
+  docker run -p 3001:3001 --env-file .env codementor-c
+  ```
+- **GitHub Actions CI (`.github/workflows/ci.yml`)**: en cada `push` y `pull_request` a `main`, levanta PostgreSQL 16 y ejecuta `npm run install:all`, `npm run lint`, `npm test` y `npm run build`.
 
 > **¿Vas a presentar en un hackathon o demo en vivo?** Consulta la guía cronometrada de 3 minutos, setup de pantalla dividida, Plan B offline y Q&A del jurado en [`PITCH_DEMO_GUIDE.md`](PITCH_DEMO_GUIDE.md).
 

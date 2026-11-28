@@ -9,9 +9,9 @@ import Button from '../ui/Button';
 hljs.registerLanguage('c', cLang);
 
 const CHALLENGE_FILENAMES = {
-  'detector-par-impar': 'detector_par_impar.c',
-  'suma-acumulada': 'suma_acumulada.c',
-  'maximo-en-array': 'maximo_en_array.c',
+  'guardia-acceso': 'guardia_acceso.c',
+  'suma-incompleta': 'suma_incompleta.c',
+  'valor-fantasma': 'valor_fantasma.c',
   'intercambio-fallido': 'intercambio_punteros.c',
 };
 

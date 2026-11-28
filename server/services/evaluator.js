@@ -1247,6 +1247,741 @@ function evaluateIntercambioFallido(challenge, blocks) {
   };
 }
 
+function buildMemoryTraceGuardia(challenge, blocks) {
+  const b1 = findBlock(blocks, 'b1');
+  const op = getFieldValue(b1, 'op', '=');
+  const spec = challenge.evalSpec;
+  const varName = spec?.varName || 'codigo';
+  const threshold = spec?.threshold ?? 1234;
+  const sampleVal = threshold === 0 ? 1 : 0;
+  const isAssign = op === '=';
+
+  const cells = [
+    {
+      name: varName,
+      address: '0x7ffd00',
+      type: 'int',
+      initialValue: String(sampleVal),
+      currentValue: isAssign ? String(threshold) : String(sampleVal),
+      status: isAssign ? 'warning' : 'normal',
+      pointsTo: null,
+      note: isAssign
+        ? `Sobrescrito por "${varName} = ${threshold}" dentro del if`
+        : 'Valor intacto en memoria (solo lectura)',
+    },
+  ];
+
+  const steps = [
+    {
+      step: 1,
+      blockId: 'b1',
+      code: `if (${varName} ${op} ${threshold})`,
+      detail: isAssign
+        ? `Asigna ${threshold} a ${varName} en 0x7ffd00; la expresión devuelve ${threshold} (verdadero).`
+        : `Compara ${varName} (${sampleVal}) ${op} ${threshold} sin modificar 0x7ffd00.`,
+      status: isAssign ? 'warning' : 'ok',
+    },
+  ];
+
+  return {
+    sampleInputLabel: `${varName} = ${sampleVal}`,
+    hasMemoryHazard: isAssign,
+    hazardMessage: isAssign
+      ? `Escritura accidental en memoria: "=" sobrescribió ${varName} con ${threshold}.`
+      : null,
+    cells,
+    steps,
+  };
+}
+
+function buildMemoryTraceSuma(challenge, blocks) {
+  const b1 = findBlock(blocks, 'b1');
+  const b2 = findBlock(blocks, 'b2');
+  const b3 = findBlock(blocks, 'b3');
+  const initSuma = getFieldValue(b1, 'initSuma', '0');
+  const start = Number(getFieldValue(b2, 'start', '1'));
+  const cond = getFieldValue(b2, 'cond', '<');
+  const step = getFieldValue(b2, 'step', 'i++');
+  const accum = getFieldValue(b3, 'accum', '+=');
+
+  const n = 5;
+  const initialSumaVal = initSuma === 'n' ? n : Number(initSuma);
+  let suma = initialSumaVal;
+  let i = start;
+  let iterations = 0;
+  let infinite = false;
+  const steps = [
+    {
+      step: 1,
+      blockId: 'b1',
+      code: `int suma = ${initSuma};`,
+      detail: `Reserva suma en 0x7ffd04 con valor inicial ${suma}.`,
+      status: initSuma === '0' ? 'ok' : 'warning',
+    },
+  ];
+
+  const checkCond = (val) => {
+    if (cond === '<') return val < n;
+    if (cond === '<=') return val <= n;
+    if (cond === '>') return val > n;
+    if (cond === '!=') return val !== n;
+    return false;
+  };
+
+  while (checkCond(i)) {
+    iterations++;
+    if (iterations > 20) {
+      infinite = true;
+      steps.push({
+        step: steps.length + 1,
+        blockId: 'b2',
+        code: `for (i = ${i}; ...)`,
+        detail: 'Bucle infinito detectado: la condición nunca se vuelve falsa.',
+        status: 'error',
+      });
+      break;
+    }
+    if (accum === '+=') suma += i;
+    else if (accum === '-=') suma -= i;
+    else if (accum === '=') suma = i;
+
+    if (steps.length < 8) {
+      steps.push({
+        step: steps.length + 1,
+        blockId: 'b3',
+        code: `suma ${accum} i; // i=${i}`,
+        detail: `Iteración ${iterations}: suma pasa a ${suma}.`,
+        status: accum === '+=' ? 'ok' : 'warning',
+      });
+    }
+
+    if (step === 'i++') i += 1;
+    else if (step === 'i += 2') i += 2;
+    else if (step === 'i--') i -= 1;
+  }
+
+  const cells = [
+    {
+      name: 'n',
+      address: '0x7ffd00',
+      type: 'int',
+      initialValue: String(n),
+      currentValue: String(n),
+      status: 'normal',
+      pointsTo: null,
+      note: 'Parámetro de entrada',
+    },
+    {
+      name: 'suma',
+      address: '0x7ffd04',
+      type: 'int',
+      initialValue: String(initialSumaVal),
+      currentValue: String(suma),
+      status: suma !== initialSumaVal ? 'updated' : 'warning',
+      pointsTo: null,
+      note: `Acumulador tras ${iterations} iteración(es)`,
+    },
+    {
+      name: 'i',
+      address: '0x7ffd08',
+      type: 'int',
+      initialValue: String(start),
+      currentValue: String(i),
+      status: infinite ? 'warning' : 'updated',
+      pointsTo: null,
+      note: infinite ? 'No converge al límite' : `Valor final de salida del bucle`,
+    },
+  ];
+
+  return {
+    sampleInputLabel: 'n = 5',
+    hasMemoryHazard: infinite,
+    hazardMessage: infinite ? 'Bucle infinito: el contador i nunca alcanza la condición de parada.' : null,
+    cells,
+    steps,
+  };
+}
+
+function buildMemoryTraceValorFantasma(blocks) {
+  const b1 = findBlock(blocks, 'b1');
+  const b2 = findBlock(blocks, 'b2');
+  const b3 = findBlock(blocks, 'b3');
+
+  const maxInit = getFieldValue(b1, 'maxInit', 'int maximo;');
+  const start = Number(getFieldValue(b2, 'start', '0'));
+  const cond = getFieldValue(b2, 'cond', '<=');
+  const limit = Number(getFieldValue(b2, 'limit', '5'));
+  const cmp = getFieldValue(b3, 'cmp', '>');
+
+  const notas = [-5, -2, -9, -1, -4];
+  const isUninitialized = maxInit === 'int maximo;';
+  const isZeroInit = maxInit === 'int maximo = 0;';
+  const isHundredInit = maxInit === 'int maximo = 100;';
+
+  let maximo = isUninitialized ? 32767 : isZeroInit ? 0 : isHundredInit ? 100 : notas[0];
+  let oobIndex = null;
+  const steps = [
+    {
+      step: 1,
+      blockId: 'b1',
+      code: maxInit,
+      detail: isUninitialized
+        ? 'maximo reservado en 0x7ffd00 sin inicializar: contiene basura residual (32767).'
+        : `maximo inicializado en 0x7ffd00 con ${maximo}.`,
+      status: isUninitialized ? 'error' : isZeroInit || isHundredInit ? 'warning' : 'ok',
+    },
+  ];
+
+  for (let i = start; cond === '<' ? i < limit : i <= limit; i++) {
+    if (i >= notas.length || i < 0) {
+      oobIndex = i;
+      steps.push({
+        step: steps.length + 1,
+        blockId: 'b2',
+        code: `notas[${i}]`,
+        detail: `Acceso ilegal fuera de límites (0x7ffd24): notas[5] no pertenece al array.`,
+        status: 'error',
+      });
+      break;
+    }
+    const val = notas[i];
+    const condMatch = cmp === '>' ? val > maximo : cmp === '<' ? val < maximo : val === maximo;
+    if (condMatch) {
+      maximo = val;
+      steps.push({
+        step: steps.length + 1,
+        blockId: 'b4',
+        code: `maximo = notas[${i}];`,
+        detail: `Actualiza maximo a ${val}.`,
+        status: 'ok',
+      });
+    }
+  }
+
+  const cells = [
+    {
+      name: 'maximo',
+      address: '0x7ffd00',
+      type: 'int',
+      initialValue: isUninitialized ? '32767 (basura)' : String(isZeroInit ? 0 : isHundredInit ? 100 : notas[0]),
+      currentValue: isUninitialized ? '32767 (basura)' : String(maximo),
+      status: isUninitialized ? 'garbage' : isZeroInit || isHundredInit ? 'warning' : 'updated',
+      pointsTo: null,
+      note: isUninitialized ? 'Sin inicializar: basura del stack' : 'Candidato máximo',
+    },
+    ...notas.map((val, idx) => ({
+      name: `notas[${idx}]`,
+      address: `0x7ffd${(0x10 + idx * 4).toString(16)}`,
+      type: 'int',
+      initialValue: String(val),
+      currentValue: String(val),
+      status: 'normal',
+      pointsTo: null,
+      note: `Índice válido ${idx}`,
+    })),
+  ];
+
+  if (oobIndex !== null) {
+    cells.push({
+      name: `notas[${oobIndex}]`,
+      address: '0x7ffd24',
+      type: 'int (OOB)',
+      initialValue: '???',
+      currentValue: 'ILEGAL',
+      status: 'oob',
+      pointsTo: null,
+      note: 'Memoria fuera del array notas[5]',
+    });
+  }
+
+  const hasMemoryHazard = isUninitialized || oobIndex !== null;
+  let hazardMessage = null;
+  if (isUninitialized && oobIndex !== null) {
+    hazardMessage = 'Doble peligro: variable sin inicializar (basura en pila) y lectura fuera de límites en notas[5].';
+  } else if (isUninitialized) {
+    hazardMessage = 'Variable maximo sin inicializar: contiene basura de memoria (32767).';
+  } else if (oobIndex !== null) {
+    hazardMessage = `Desbordamiento de array: lectura ilegal en notas[${oobIndex}].`;
+  }
+
+  return {
+    sampleInputLabel: 'notas = {-5, -2, -9, -1, -4}',
+    hasMemoryHazard,
+    hazardMessage,
+    cells,
+    steps,
+  };
+}
+
+function buildMemoryTraceIntercambio(blocks) {
+  const b1 = findBlock(blocks, 'b1');
+  const b2 = findBlock(blocks, 'b2');
+  const b3 = findBlock(blocks, 'b3');
+
+  const tempSrc = getFieldValue(b1, 'tempSrc', 'a');
+  const lhsA = getFieldValue(b2, 'lhsA', 'a');
+  const rhsA = getFieldValue(b2, 'rhsA', 'b');
+  const lhsB = getFieldValue(b3, 'lhsB', 'b');
+  const rhsB = getFieldValue(b3, 'rhsB', 'temp');
+
+  const mem = { x: 10, y: 25 };
+  let ptrA = 'x';
+  let ptrB = 'y';
+  let temp = 0;
+
+  const hasPointerNoDeref = lhsA === 'a' || lhsB === 'b' || tempSrc === 'a' || rhsA === 'b';
+  const steps = [];
+
+  if (tempSrc === '*a') temp = mem[ptrA];
+  else if (tempSrc === '*b') temp = mem[ptrB];
+  else if (tempSrc === 'a') temp = '0x7ffd00 (dir)';
+  else temp = 0;
+
+  steps.push({
+    step: 1,
+    blockId: 'b1',
+    code: `int temp = ${tempSrc};`,
+    detail: `temp (0x7ffd08) = ${temp}.`,
+    status: tempSrc === '*a' || tempSrc === '*b' ? 'ok' : 'warning',
+  });
+
+  const ordered = [blocks[1], blocks[2]].filter(Boolean);
+  for (const stepBlock of ordered) {
+    if (stepBlock.id === 'b2') {
+      const val = rhsA === '*b' ? mem[ptrB] : rhsA === 'temp' ? temp : '0x7ffd04';
+      if (lhsA === '*a') {
+        mem[ptrA] = typeof val === 'number' ? val : 0;
+      } else if (lhsA === 'a' && rhsA === 'b') {
+        ptrA = ptrB;
+      }
+      steps.push({
+        step: steps.length + 1,
+        blockId: 'b2',
+        code: `${lhsA} = ${rhsA};`,
+        detail:
+          lhsA === '*a'
+            ? `Escribe ${val} en memoria apuntada por a (${ptrA}).`
+            : 'Modifica solo la copia local del puntero a; x e y no cambian.',
+        status: lhsA === '*a' && rhsA !== 'b' ? 'ok' : 'warning',
+      });
+    } else if (stepBlock.id === 'b3') {
+      const val = rhsB === 'temp' ? temp : rhsB === '*a' ? mem[ptrA] : 0;
+      if (lhsB === '*b') {
+        mem[ptrB] = typeof val === 'number' ? val : 0;
+      }
+      steps.push({
+        step: steps.length + 1,
+        blockId: 'b3',
+        code: `${lhsB} = ${rhsB};`,
+        detail:
+          lhsB === '*b'
+            ? `Escribe ${val} en memoria apuntada por b (${ptrB}).`
+            : 'Modifica solo la copia local del puntero b; x e y no cambian.',
+        status: lhsB === '*b' ? 'ok' : 'warning',
+      });
+    }
+  }
+
+  const cells = [
+    {
+      name: 'x',
+      address: '0x7ffd00',
+      type: 'int',
+      initialValue: '10',
+      currentValue: String(mem.x),
+      status: mem.x !== 10 ? 'updated' : 'normal',
+      pointsTo: null,
+      note: 'Variable original en main()',
+    },
+    {
+      name: 'y',
+      address: '0x7ffd04',
+      type: 'int',
+      initialValue: '25',
+      currentValue: String(mem.y),
+      status: mem.y !== 25 ? 'updated' : 'normal',
+      pointsTo: null,
+      note: 'Variable original en main()',
+    },
+    {
+      name: 'temp',
+      address: '0x7ffd08',
+      type: 'int',
+      initialValue: '0',
+      currentValue: String(temp),
+      status: typeof temp === 'string' ? 'warning' : 'updated',
+      pointsTo: null,
+      note: 'Copia temporal en stack',
+    },
+    {
+      name: 'a',
+      address: '0x7ffd10',
+      type: 'int*',
+      initialValue: '0x7ffd00',
+      currentValue: ptrA === 'x' ? '0x7ffd00' : '0x7ffd04',
+      status: ptrA !== 'x' ? 'warning' : 'normal',
+      pointsTo: ptrA === 'x' ? '0x7ffd00' : '0x7ffd04',
+      note: `Puntero local que apunta a ${ptrA}`,
+    },
+    {
+      name: 'b',
+      address: '0x7ffd18',
+      type: 'int*',
+      initialValue: '0x7ffd04',
+      currentValue: ptrB === 'y' ? '0x7ffd04' : '0x7ffd00',
+      status: 'normal',
+      pointsTo: ptrB === 'y' ? '0x7ffd04' : '0x7ffd00',
+      note: `Puntero local que apunta a ${ptrB}`,
+    },
+  ];
+
+  return {
+    sampleInputLabel: 'x = 10, y = 25',
+    hasMemoryHazard: hasPointerNoDeref,
+    hazardMessage: hasPointerNoDeref
+      ? 'Punteros sin desreferenciar (*): las variables originales x e y no se intercambian.'
+      : null,
+    cells,
+    steps,
+  };
+}
+
+export function buildMemoryTrace(challengeOrSlug, blocks) {
+  const challenge =
+    typeof challengeOrSlug === 'string'
+      ? getChallengeDefinitionBySlug(challengeOrSlug)
+      : challengeOrSlug;
+  if (!challenge) return null;
+  const safeBlocks = Array.isArray(blocks) && blocks.length > 0 ? blocks : challenge.initialBlocks;
+
+  if (challenge.slug === 'guardia-acceso' || challenge.evalSpec?.templateType === 'condition_guard') {
+    return buildMemoryTraceGuardia(challenge, safeBlocks);
+  }
+  if (challenge.slug === 'suma-incompleta' || challenge.evalSpec?.templateType === 'loop_accumulator') {
+    return buildMemoryTraceSuma(challenge, safeBlocks);
+  }
+  if (challenge.slug === 'valor-fantasma') {
+    return buildMemoryTraceValorFantasma(safeBlocks);
+  }
+  if (challenge.slug === 'intercambio-fallido') {
+    return buildMemoryTraceIntercambio(safeBlocks);
+  }
+  return null;
+}
+
+function evaluateCustomConditionGuard(challenge, blocks) {
+  const spec = challenge.evalSpec;
+  const order = getBlockOrderIds(blocks);
+  const validStructure =
+    order.length === 5 &&
+    order[0] === 'b1' &&
+    order[2] === 'b3' &&
+    order[4] === 'b5' &&
+    ((order[1] === 'b2' && order[3] === 'b4') || (order[1] === 'b4' && order[3] === 'b2'));
+
+  if (!validStructure) {
+    return buildOrderFailure(challenge, blocks, 'El orden de los bloques if / else no es válido.');
+  }
+
+  const b1 = findBlock(blocks, 'b1');
+  const op = getFieldValue(b1, 'op', spec.initialOp || '=');
+  const ifReturnVal =
+    blocks[1].id === 'b2'
+      ? getFieldValue(blocks[1], 'trueMsg', spec.trueReturn)
+      : getFieldValue(blocks[1], 'falseMsg', spec.falseReturn);
+  const elseReturnVal =
+    blocks[3].id === 'b4'
+      ? getFieldValue(blocks[3], 'falseMsg', spec.falseReturn)
+      : getFieldValue(blocks[3], 'trueMsg', spec.trueReturn);
+
+  const testResults = challenge.testCases.map((tc) => {
+    const val = tc.input;
+    let condTrue = false;
+    if (op === '=') condTrue = Boolean(spec.threshold);
+    else if (op === '==') condTrue = val === spec.threshold;
+    else if (op === '!=') condTrue = val !== spec.threshold;
+    else if (op === '>=') condTrue = val >= spec.threshold;
+    else if (op === '<=') condTrue = val <= spec.threshold;
+    else if (op === '>') condTrue = val > spec.threshold;
+    else if (op === '<') condTrue = val < spec.threshold;
+
+    const actual = condTrue ? ifReturnVal : elseReturnVal;
+    const passed = actual === tc.expected;
+    return {
+      id: tc.id,
+      name: tc.name,
+      inputLabel: tc.inputLabel,
+      expected: tc.expected,
+      actual,
+      passed,
+      isEdgeCase: Boolean(tc.isEdgeCase),
+      explanation: passed
+        ? 'Resultado correcto.'
+        : op === '='
+          ? `En C, "=" asigna ${spec.threshold} a ${spec.varName} en lugar de comparar.`
+          : `Se esperaba ${tc.expected} pero se devolvió ${actual}.`,
+    };
+  });
+
+  const passedCount = testResults.filter((t) => t.passed).length;
+  const allPassed = passedCount === testResults.length;
+  let errorTag = null;
+  let errorSummary = '¡Excelente! Todos los casos de prueba pasaron correctamente.';
+  if (!allPassed) {
+    if (op === '=') {
+      errorTag = 'assignment_in_if';
+      errorSummary = `Asignación (=) dentro del if: sobrescribe ${spec.varName} con ${spec.threshold}.`;
+    } else if (op === spec.correctOp) {
+      errorTag = 'inverted_branches';
+      errorSummary = 'La condición es correcta pero los valores devueltos están invertidos.';
+    } else {
+      errorTag = 'wrong_comparator';
+      errorSummary = `El operador "${op}" no coincide con la comparación requerida.`;
+    }
+  }
+
+  const { fullCode, lines } = generateCCode(challenge, blocks);
+  return {
+    passed: allPassed,
+    score: Math.round((passedCount / testResults.length) * 100),
+    passedCount,
+    totalCount: testResults.length,
+    errorTag,
+    errorLabel: errorTag ? ERROR_LABELS[errorTag] : null,
+    errorSummary,
+    generatedCCode: fullCode,
+    cLines: lines,
+    testResults,
+  };
+}
+
+export function buildCustomChallengeDefinition({
+  title,
+  subtitle = 'Reto personalizado de C',
+  concept = 'Lógica en C',
+  difficulty = 'Intermedio',
+  description,
+  goalSummary,
+  evalSpec,
+  createdBy = null,
+}) {
+  const baseSlug = String(title)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+  const slug = `${baseSlug || 'reto-custom'}-${Date.now().toString(36).slice(-4)}`;
+
+  if (evalSpec.templateType === 'condition_guard') {
+    const { varName, threshold, correctOp, initialOp, trueReturn, falseReturn } = evalSpec;
+    const evalExpected = (v) => {
+      let ok = false;
+      if (correctOp === '==') ok = v === threshold;
+      else if (correctOp === '!=') ok = v !== threshold;
+      else if (correctOp === '>=') ok = v >= threshold;
+      else if (correctOp === '<=') ok = v <= threshold;
+      else if (correctOp === '>') ok = v > threshold;
+      else if (correctOp === '<') ok = v < threshold;
+      return ok ? trueReturn : falseReturn;
+    };
+
+    const sampleInputs = [
+      { id: 't1', name: 'Valor igual al umbral', input: threshold, isEdgeCase: false },
+      { id: 't2', name: 'Caso límite: debajo del umbral', input: threshold - 1, isEdgeCase: true },
+      { id: 't3', name: 'Valor superior al umbral', input: threshold + 10, isEdgeCase: false },
+      { id: 't4', name: 'Caso límite: cero', input: 0, isEdgeCase: true },
+    ];
+
+    return {
+      slug,
+      title,
+      subtitle,
+      concept,
+      difficulty,
+      description,
+      goalSummary: goalSummary || `Corrige la condición para comparar ${varName} con ${threshold}.`,
+      cWrapperTop: `#include <stdio.h>\n\nconst char* evaluar_${varName}(int ${varName}) {`,
+      cWrapperBottom: '}',
+      initialBlocks: [
+        {
+          id: 'b1',
+          category: 'condition',
+          indent: 0,
+          editable: true,
+          label: `Si ${varName} {{op}} ${threshold} entonces {`,
+          cTemplate: `    if (${varName} {{op}} ${threshold}) {`,
+          fields: {
+            op: {
+              value: initialOp,
+              options: [
+                { value: '=', label: '= (asignar)' },
+                { value: '==', label: '== (igual a)' },
+                { value: '!=', label: '!= (distinto de)' },
+                { value: '>=', label: '>= (mayor o igual)' },
+                { value: '<=', label: '<= (menor o igual)' },
+                { value: '>', label: '> (mayor que)' },
+                { value: '<', label: '< (menor que)' },
+              ],
+            },
+          },
+        },
+        {
+          id: 'b2',
+          category: 'output',
+          indent: 1,
+          editable: true,
+          label: 'Devolver {{trueMsg}}',
+          cTemplate: '        return {{trueMsg}};',
+          fields: {
+            trueMsg: {
+              value: trueReturn,
+              options: [
+                { value: trueReturn, label: trueReturn },
+                { value: falseReturn, label: falseReturn },
+              ],
+            },
+          },
+        },
+        { id: 'b3', category: 'condition', indent: 0, editable: false, label: '} Si no {', cTemplate: '    } else {', fields: {} },
+        {
+          id: 'b4',
+          category: 'output',
+          indent: 1,
+          editable: true,
+          label: 'Devolver {{falseMsg}}',
+          cTemplate: '        return {{falseMsg}};',
+          fields: {
+            falseMsg: {
+              value: falseReturn,
+              options: [
+                { value: falseReturn, label: falseReturn },
+                { value: trueReturn, label: trueReturn },
+              ],
+            },
+          },
+        },
+        { id: 'b5', category: 'condition', indent: 0, editable: false, label: '}', cTemplate: '    }', fields: {} },
+      ],
+      testCases: sampleInputs.map((tc) => ({
+        ...tc,
+        inputLabel: `${varName} = ${tc.input}`,
+        expected: evalExpected(tc.input),
+      })),
+      evalSpec,
+      createdBy,
+    };
+  }
+
+  // loop_accumulator
+  const { startVal, correctCond, initialCond, accumOp } = evalSpec;
+  const computeExpected = (n) => {
+    let suma = 0;
+    for (let i = startVal; correctCond === '<=' ? i <= n : i < n; i++) {
+      if (accumOp === '+=') suma += i;
+      else if (accumOp === '-=') suma -= i;
+      else suma = i;
+    }
+    return String(suma);
+  };
+
+  return {
+    slug,
+    title,
+    subtitle,
+    concept,
+    difficulty,
+    description,
+    goalSummary: goalSummary || `Ajusta el bucle for para acumular desde ${startVal} hasta n.`,
+    cWrapperTop: '#include <stdio.h>\n\nint acumular_hasta(int n) {',
+    cWrapperBottom: '}',
+    initialBlocks: [
+      {
+        id: 'b1',
+        category: 'init',
+        indent: 0,
+        editable: true,
+        label: 'Inicializar suma = {{initSuma}}',
+        cTemplate: '    int suma = {{initSuma}};',
+        fields: {
+          initSuma: {
+            value: '0',
+            options: [
+              { value: '0', label: '0' },
+              { value: '1', label: '1' },
+              { value: 'n', label: 'n' },
+            ],
+          },
+        },
+      },
+      {
+        id: 'b2',
+        category: 'loop',
+        indent: 0,
+        editable: true,
+        label: 'Para i = {{start}}; mientras i {{cond}} n; paso {{step}} {',
+        cTemplate: '    for (int i = {{start}}; i {{cond}} n; {{step}}) {',
+        fields: {
+          start: {
+            value: String(startVal),
+            options: [
+              { value: '0', label: '0' },
+              { value: '1', label: '1' },
+              { value: '2', label: '2' },
+            ],
+          },
+          cond: {
+            value: initialCond,
+            options: [
+              { value: '<', label: '< (menor que)' },
+              { value: '<=', label: '<= (menor o igual)' },
+              { value: '>', label: '> (mayor que)' },
+              { value: '!=', label: '!= (distinto de)' },
+            ],
+          },
+          step: {
+            value: 'i++',
+            options: [
+              { value: 'i++', label: 'i++ (+1)' },
+              { value: 'i += 2', label: 'i += 2 (+2)' },
+              { value: 'i--', label: 'i-- (-1)' },
+            ],
+          },
+        },
+      },
+      {
+        id: 'b3',
+        category: 'action',
+        indent: 1,
+        editable: true,
+        label: 'Acumular: suma {{accum}} i',
+        cTemplate: '        suma {{accum}} i;',
+        fields: {
+          accum: {
+            value: accumOp,
+            options: [
+              { value: '+=', label: '+= (sumar y guardar)' },
+              { value: '-=', label: '-= (restar y guardar)' },
+              { value: '=', label: '= (sobrescribir)' },
+            ],
+          },
+        },
+      },
+      { id: 'b4', category: 'loop', indent: 0, editable: false, label: '}', cTemplate: '    }', fields: {} },
+      { id: 'b5', category: 'output', indent: 0, editable: false, label: 'Devolver suma', cTemplate: '    return suma;', fields: {} },
+    ],
+    testCases: [
+      { id: 't1', name: 'Acumular hasta 5', input: 5, inputLabel: 'n = 5', expected: computeExpected(5), isEdgeCase: false },
+      { id: 't2', name: 'Caso límite: n = 1', input: 1, inputLabel: 'n = 1', expected: computeExpected(1), isEdgeCase: true },
+      { id: 't3', name: 'Acumular hasta 8', input: 8, inputLabel: 'n = 8', expected: computeExpected(8), isEdgeCase: false },
+      { id: 't4', name: 'Caso límite: n = 0', input: 0, inputLabel: 'n = 0', expected: computeExpected(0), isEdgeCase: true },
+    ],
+    evalSpec,
+    createdBy,
+  };
+}
+
 export function evaluateSubmission(challengeOrSlug, blocks) {
   const challenge =
     typeof challengeOrSlug === 'string'
@@ -1258,19 +1993,26 @@ export function evaluateSubmission(challengeOrSlug, blocks) {
   }
 
   const safeBlocks = Array.isArray(blocks) && blocks.length > 0 ? blocks : challenge.initialBlocks;
+  let result;
 
   if (challenge.slug === 'guardia-acceso') {
-    return evaluateGuardiaAcceso(challenge, safeBlocks);
-  }
-  if (challenge.slug === 'suma-incompleta') {
-    return evaluateSumaIncompleta(challenge, safeBlocks);
-  }
-  if (challenge.slug === 'valor-fantasma') {
-    return evaluateValorFantasma(challenge, safeBlocks);
-  }
-  if (challenge.slug === 'intercambio-fallido') {
-    return evaluateIntercambioFallido(challenge, safeBlocks);
+    result = evaluateGuardiaAcceso(challenge, safeBlocks);
+  } else if (challenge.slug === 'suma-incompleta') {
+    result = evaluateSumaIncompleta(challenge, safeBlocks);
+  } else if (challenge.slug === 'valor-fantasma') {
+    result = evaluateValorFantasma(challenge, safeBlocks);
+  } else if (challenge.slug === 'intercambio-fallido') {
+    result = evaluateIntercambioFallido(challenge, safeBlocks);
+  } else if (challenge.evalSpec?.templateType === 'condition_guard') {
+    result = evaluateCustomConditionGuard(challenge, safeBlocks);
+  } else if (challenge.evalSpec?.templateType === 'loop_accumulator') {
+    result = evaluateSumaIncompleta(challenge, safeBlocks);
+  } else {
+    throw new Error(`Evaluador no definido para el reto: ${challenge.slug}`);
   }
 
-  throw new Error(`Evaluador no definido para el reto: ${challenge.slug}`);
+  return {
+    ...result,
+    memoryTrace: buildMemoryTrace(challenge, safeBlocks),
+  };
 }
