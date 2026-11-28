@@ -4,6 +4,20 @@
 
 CodeMentor C enseña los fundamentos críticos de **C** (asignación frente a comparación, bucles *off-by-one*, variables sin inicializar, desbordamiento de arrays y punteros `*` / `&`) con edición visual por bloques, traducción en vivo a código C, un tutor de IA que **nunca regala la solución** y un aula organizada como Classroom o Moodle.
 
+> ### 🔑 Acceso rápido
+>
+> **Crear cuenta (Create account)** — contraseña extra que pide el registro según el tipo de cuenta:
+>
+> | Tipo de cuenta | Contraseña de acceso |
+> | :--- | :--- |
+> | Profesor | `geiscode123` |
+> | Administrador | `geishack123` |
+> | Alumno | no necesita |
+>
+> **Entrar con las cuentas de demo (Log in)** — contraseña `demo1234` para `admin`, `profe`, `alumno1` y `alumno2`.
+>
+> Más detalle en [Usuarios y contraseñas](#usuarios-y-contraseñas).
+
 ---
 
 ## Qué incluye
