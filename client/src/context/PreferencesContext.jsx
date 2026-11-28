@@ -66,7 +66,7 @@ export function PreferencesProvider({ children }) {
   );
 
   const resetPrefs = useCallback(
-    () => updatePrefs({ accent: DEFAULT_PREFS.accent, tone: DEFAULT_PREFS.tone }),
+    () => updatePrefs({ accent: DEFAULT_PREFS.accent, tone: DEFAULT_PREFS.tone, colorblind: DEFAULT_PREFS.colorblind }),
     [updatePrefs]
   );
 

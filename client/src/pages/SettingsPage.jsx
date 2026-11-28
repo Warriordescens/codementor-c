@@ -1,8 +1,8 @@
-import { ArrowLeft, Check, Cloud, HardDrive, Loader2, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Check, Cloud, Eye, HardDrive, Loader2, RotateCcw } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
 import { t, UI_LANGUAGES } from '../i18n';
-import { ACCENTS, getTone, TONES } from '../theme';
+import { ACCENTS, COLORBLIND_MODES, getColorblindMode, getTone, TONES } from '../theme';
 import { BrandMark } from '../components/auth/AuthLayout';
 import Button from '../components/ui/Button';
 
@@ -44,6 +44,17 @@ function Preview() {
           <span className="text-rose-400">for</span> (<span className="text-cyan-400">int</span> i = 0; i{' '}
           <span className="rounded bg-indigo-500/20 px-1 text-indigo-300 ring-1 ring-indigo-400/40">&lt;=</span> n; i++)
         </div>
+        <div className="flex flex-wrap gap-1.5">
+          <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+            {t('Correcto')}
+          </span>
+          <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">
+            {t('Aviso')}
+          </span>
+          <span className="rounded-full border border-rose-500/40 bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-medium text-rose-300">
+            {t('Error')}
+          </span>
+        </div>
       </div>
     </div>
   );
@@ -77,7 +88,7 @@ export default function SettingsPage({ embedded = false }) {
       </div>
 
       <Section title={t('Idioma')} description={t('Cambiar el idioma recarga la página.')}>
-        <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label={t('Idioma')}>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4" role="radiogroup" aria-label={t('Idioma')}>
           {UI_LANGUAGES.map((lang) => {
             const active = prefs.language === lang.id;
             return (
@@ -160,6 +171,47 @@ export default function SettingsPage({ embedded = false }) {
                       </div>
                       <p className="mt-0.5 text-[11px] text-slate-400">{t(tone.description)}</p>
                     </div>
+                  </button>
+                );
+              })}
+            </div>
+          </Section>
+
+          <Section
+            title={
+              <span className="inline-flex items-center gap-2">
+                <Eye className="h-4 w-4 text-indigo-300" />
+                {t('Modo para daltónicos')}
+              </span>
+            }
+            description={t('Adapta los colores de éxito, error y advertencia para distinguirlos con claridad.')}
+          >
+            <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t('Modo para daltónicos')}>
+              {COLORBLIND_MODES.map((cb) => {
+                const active = getColorblindMode(prefs.colorblind).id === cb.id;
+                return (
+                  <button
+                    key={cb.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => updatePrefs({ colorblind: cb.id })}
+                    className={`flex cursor-pointer items-start justify-between gap-3 rounded-xl border px-4 py-3 text-left transition ${
+                      active ? 'border-indigo-500/60 bg-indigo-500/10 ring-1 ring-indigo-500/40' : 'border-slate-800 bg-slate-900/60 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 text-sm font-semibold text-white">
+                        <span>{t(cb.name)}</span>
+                        <span className="inline-flex items-center gap-1">
+                          {cb.preview.map((hex) => (
+                            <span key={hex} className="h-2.5 w-2.5 rounded-full border border-white/15" style={{ backgroundColor: hex }} />
+                          ))}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-slate-400">{t(cb.description)}</p>
+                    </div>
+                    {active && <Check className="mt-0.5 h-4 w-4 shrink-0 text-indigo-300" />}
                   </button>
                 );
               })}

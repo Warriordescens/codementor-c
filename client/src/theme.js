@@ -45,7 +45,58 @@ export const TONES = [
   },
 ];
 
-export const DEFAULT_PREFS = { accent: 'melocoton', tone: 'calido' };
+export const COLORBLIND_MODES = [
+  {
+    id: 'none',
+    name: 'Estándar',
+    description: 'Paleta normal sin adaptación',
+    preview: ['#8db37a', '#d2ad5c', '#d88d81'],
+    semantic: null,
+  },
+  {
+    id: 'deuteranopia',
+    name: 'Deuteranopia',
+    description: 'Rojo-verde (azul y naranja de alto contraste)',
+    preview: ['#3b82f6', '#f0c84b', '#e66100'],
+    semantic: {
+      emerald: '#3b82f6',
+      rose: '#e66100',
+      amber: '#f0c84b',
+      cyan: '#56b4e9',
+      sky: '#56b4e9',
+    },
+  },
+  {
+    id: 'protanopia',
+    name: 'Protanopia',
+    description: 'Rojo-verde (azul cielo y ámbar intenso)',
+    preview: ['#56b4e9', '#f5d061', '#d55e00'],
+    semantic: {
+      emerald: '#56b4e9',
+      rose: '#d55e00',
+      amber: '#f5d061',
+      cyan: '#0072b2',
+      sky: '#56b4e9',
+    },
+  },
+  {
+    id: 'tritanopia',
+    name: 'Tritanopia',
+    description: 'Azul-amarillo (turquesa y carmesí diferenciados)',
+    preview: ['#2cb5a0', '#e87d55', '#d9466b'],
+    semantic: {
+      emerald: '#2cb5a0',
+      rose: '#d9466b',
+      amber: '#e87d55',
+      cyan: '#38b2ac',
+      sky: '#2cb5a0',
+    },
+  },
+];
+
+const SEMANTIC_KEYS = ['emerald', 'rose', 'amber', 'cyan', 'sky'];
+
+export const DEFAULT_PREFS = { accent: 'melocoton', tone: 'calido', colorblind: 'none' };
 
 function hexToRgb(hex) {
   const h = hex.replace('#', '');
@@ -77,11 +128,16 @@ export function getTone(id) {
   return TONES.find((t) => t.id === id) || TONES[0];
 }
 
+export function getColorblindMode(id) {
+  return COLORBLIND_MODES.find((m) => m.id === id) || COLORBLIND_MODES[0];
+}
+
 /** Aplica el tema a la página (variables CSS en :root). */
 export function applyTheme(prefs = {}) {
   if (typeof document === 'undefined') return;
   const tone = getTone(prefs.tone);
   const accent = getAccent(prefs.accent);
+  const cb = getColorblindMode(prefs.colorblind);
   const root = document.documentElement.style;
 
   const scale = accentScale(accent.base, tone);
@@ -89,9 +145,19 @@ export function applyTheme(prefs = {}) {
     root.setProperty(`--color-indigo-${s}`, scale[s]);
     root.setProperty(`--color-orange-${s}`, scale[s]);
   }
+  for (const key of SEMANTIC_KEYS) {
+    const base = cb.semantic?.[key];
+    if (base) {
+      const semScale = accentScale(base, tone);
+      for (const s of STEPS) root.setProperty(`--color-${key}-${s}`, semScale[s]);
+    } else {
+      for (const s of STEPS) root.removeProperty(`--color-${key}-${s}`);
+    }
+  }
   tone.scale.forEach((value, i) => root.setProperty(`--color-slate-${STEPS[i]}`, value));
   root.setProperty('--color-white', tone.light);
   root.setProperty('--app-bg', tone.scale[10]);
   root.setProperty('--app-surface', tone.scale[9]);
   document.documentElement.dataset.tone = tone.id;
+  document.documentElement.dataset.colorblind = cb.id;
 }
