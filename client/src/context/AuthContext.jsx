@@ -95,6 +95,13 @@ export function AuthProvider({ children }) {
 
   const getAccessToken = useCallback(async () => getStoredToken(), []);
 
+  const updateUser = useCallback((nextUser) => {
+    setProfile((prev) => {
+      if (!nextUser) return null;
+      return prev ? { ...prev, ...nextUser } : nextUser;
+    });
+  }, []);
+
   const updateUserPedagogy = useCallback((pedagogyMode, nextGlobalMode) => {
     setProfile((prev) =>
       prev
@@ -122,6 +129,7 @@ export function AuthProvider({ children }) {
       logout,
       getAccessToken,
       refreshMe,
+      updateUser,
       setGlobalPedagogyMode,
       updateUserPedagogy,
     }),
@@ -137,6 +145,7 @@ export function AuthProvider({ children }) {
       logout,
       getAccessToken,
       refreshMe,
+      updateUser,
       updateUserPedagogy,
     ]
   );

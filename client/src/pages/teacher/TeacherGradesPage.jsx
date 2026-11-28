@@ -3,8 +3,8 @@ import { Check, Eye, EyeOff, Loader2, RotateCcw } from 'lucide-react';
 import { api } from '../../api/client';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
+import UserAvatar from '../../components/ui/UserAvatar';
 import { ACTIVITY_MODES } from '../../utils/activityModes';
-import { getInitials } from '../../utils/formatters';
 import { t as tr } from '../../i18n';
 
 const BUCKETS = [
@@ -86,9 +86,13 @@ function GradeRow({ row, assignmentId, onSaved }) {
     <tr className="align-top hover:bg-slate-800/30">
       <td className="px-4 py-2.5">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold text-white avatar-soft" style={{ backgroundColor: row.avatarColor }}>
-            {getInitials(row.name)}
-          </div>
+          <UserAvatar
+            name={row.name}
+            username={row.username}
+            avatarUrl={row.avatarUrl}
+            avatarColor={row.avatarColor}
+            size="lg"
+          />
           <div>
             <div className="font-semibold text-slate-100">{row.name}</div>
             <div className="text-[11px] text-slate-500">{row.attempts} intentos</div>

@@ -3,19 +3,9 @@ import { ArrowLeft, Loader2, MessagesSquare, Search, Send } from 'lucide-react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
-import { formatClockTime, formatRelativeTime, getInitials, ROLE_META } from '../../utils/formatters';
+import UserAvatar from '../../components/ui/UserAvatar';
+import { formatClockTime, formatRelativeTime, ROLE_META } from '../../utils/formatters';
 import { t as tr } from '../../i18n';
-
-function Avatar({ name, color, size = 'h-9 w-9' }) {
-  return (
-    <div
-      className={`avatar-soft flex ${size} shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white ring-1 ring-white/10`}
-      style={{ backgroundColor: color || '#6366f1' }}
-    >
-      {getInitials(name)}
-    </div>
-  );
-}
 
 /**
  * Mensajes directos: lista de contactos + conversación en tiempo real.
@@ -152,7 +142,13 @@ export default function MessagesPage({ selectedId, onSelect, emptyHint }) {
                 Number(selectedId) === c.id ? 'bg-indigo-500/15 ring-1 ring-indigo-500/30' : 'hover:bg-slate-800/60'
               }`}
             >
-              <Avatar name={c.name} color={c.avatarColor} />
+              <UserAvatar
+                name={c.name}
+                username={c.username}
+                avatarUrl={c.avatarUrl}
+                avatarColor={c.avatarColor}
+                size="lg"
+              />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-sm font-semibold text-slate-100">{c.name}</span>
@@ -204,7 +200,13 @@ export default function MessagesPage({ selectedId, onSelect, emptyHint }) {
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
-            <Avatar name={thread.contact.name} color={thread.contact.avatarColor} size="h-8 w-8" />
+            <UserAvatar
+              name={thread.contact.name}
+              username={thread.contact.username}
+              avatarUrl={thread.contact.avatarUrl}
+              avatarColor={thread.contact.avatarColor}
+              size="md"
+            />
             <div>
               <div className="text-sm font-semibold text-white">{thread.contact.name}</div>
               <div className="text-[11px] text-slate-400">{ROLE_META[thread.contact.role]?.shortLabel}</div>

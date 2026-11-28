@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Blocks,
   CalendarClock,
   Eye,
   Loader2,
@@ -13,10 +14,13 @@ import {
 import { api } from '../../api/client';
 import Badge from '../../components/ui/Badge';
 import { Field, ModeBadge, ModePicker, ExercisePreview, PublishModal } from '../../components/teacher/ExerciseModals';
+import FreeExerciseModal from '../../components/teacher/FreeExerciseModal';
 import { fieldClass } from '../../components/teacher/fieldStyles';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
+import { useClassroom } from '../../context/ClassroomContext';
 import { formatRelativeTime } from '../../utils/formatters';
+import { getLanguageMeta } from '../../utils/languages';
 import { getLocale, t as tr } from '../../i18n';
 
 const OPS = ['==', '!=', '>=', '<=', '>', '<'];
@@ -106,7 +110,7 @@ function ManualModal({ open, onClose, onCreated }) {
             <input className={fieldClass} value={form.title} onChange={set('title')} placeholder={tr('Ej.: Control de edad')} />
           </Field>
           <Field label={tr('Dificultad')}>
-            <select className={fieldClass} value={tr(form.difficulty)} onChange={set('difficulty')}>
+            <select className={fieldClass} value={form.difficulty} onChange={set('difficulty')}>
               <option value='Básico'>{tr('Básico')}</option>
               <option value='Intermedio'>{tr('Intermedio')}</option>
               <option value='Avanzado'>{tr('Avanzado')}</option>
@@ -229,9 +233,9 @@ function EditModal({ exercise, onClose, onSaved }) {
 }
 
 export default function TasksPage() {
+  const { activeClassroom, activeClassroomId, loadingClassrooms } = useClassroom();
   const [exercises, setExercises] = useState([]);
   const [assignments, setAssignments] = useState([]);
-  const [classes, setClasses] = useState([]);
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -239,29 +243,36 @@ export default function TasksPage() {
   const [filter, setFilter] = useState('all');
 
   const [manualOpen, setManualOpen] = useState(false);
+  const [freeEditor, setFreeEditor] = useState(null);
   const [preview, setPreview] = useState(null);
   const [editing, setEditing] = useState(null);
   const [publishing, setPublishing] = useState(null);
 
   const load = useCallback(async () => {
+    if (loadingClassrooms) return;
     try {
-      const [ex, as, cl, st] = await Promise.all([
-        api.getExercises(),
-        api.getAssignments(),
-        api.getTeacherClasses(),
-        api.getTeacherStudents(),
-      ]);
-      setExercises(ex.exercises || []);
-      setAssignments(as.assignments || []);
-      setClasses(cl.classes || []);
-      setStudents(st.students || []);
+      if (activeClassroomId) {
+        const [ex, as, st] = await Promise.all([
+          api.getExercises(),
+          api.getAssignments(),
+          api.getTeacherStudents(),
+        ]);
+        setExercises(ex.exercises || []);
+        setAssignments(as.assignments || []);
+        setStudents(st.students || []);
+      } else {
+        const ex = await api.getExercises();
+        setExercises(ex.exercises || []);
+        setAssignments([]);
+        setStudents([]);
+      }
       setError(null);
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [activeClassroomId, loadingClassrooms]);
 
   useEffect(() => {
     load();
@@ -272,15 +283,34 @@ export default function TasksPage() {
     setTimeout(() => setNotice(null), 4000);
   };
 
+  const openEdit = (ex) => {
+    if (ex?.evalSpec?.templateType === 'ai_blocks') {
+      setFreeEditor({ mode: 'edit', exercise: ex });
+    } else {
+      setEditing(ex);
+    }
+  };
+
   const onCreated = async (challenge, generatedBy) => {
     setManualOpen(false);
     await load();
     setPreview({ ...challenge, justCreated: true, generatedBy });
   };
 
+  const onFreeSaved = async (challenge) => {
+    const wasEdit = freeEditor?.mode === 'edit';
+    setFreeEditor(null);
+    await load();
+    if (wasEdit) {
+      flash(tr('Ejercicio actualizado.'));
+    } else {
+      setPreview({ ...challenge, justCreated: true, generatedBy: 'free' });
+    }
+  };
+
   const removeExercise = async (ex) => {
     const extra = ex.assignmentCount ? tr(' y retirar sus {0} tarea(s) publicada(s)', [ex.assignmentCount]) : '';
-    if (!window.confirm(`¿Borrar "${ex.title}"${extra}?`)) return;
+    if (!window.confirm(tr('¿Borrar "{0}"{1}?', [ex.title, extra]))) return;
     try {
       await api.deleteExercise(ex.id);
       flash(tr('Ejercicio borrado.'));
@@ -316,15 +346,20 @@ export default function TasksPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">{tr('Tareas')}</h1>
-          <p className="mt-0.5 text-xs text-slate-400">{tr('Crea ejercicios a mano o genéralos con IA a partir de los apuntes de un tema, y publícalos.')}</p>
+          <p className="mt-0.5 text-xs text-slate-400">
+            {tr('Crea ejercicios con el editor libre, plantillas rápidas o IA a partir de un tema, y publícalos en tu clase.')}
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => setFreeEditor({ mode: 'create' })}>
+            <Blocks className="h-3.5 w-3.5" /> {tr('Editor libre')}
+          </Button>
           <Button variant="secondary" size="sm" onClick={() => setManualOpen(true)}>
             <PenLine className="h-3.5 w-3.5" /> {tr('Crear a mano')}
           </Button>
           <a
             href="#/profesor/temas"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-400/30 px-3 py-1.5 text-xs font-medium text-slate-950 shadow-lg bg-indigo-500 hover:bg-indigo-400"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-400/35 bg-indigo-500/15 px-3 py-1.5 text-xs font-medium text-indigo-100 transition hover:bg-indigo-500/25"
           >
             <Sparkles className="h-3.5 w-3.5" /> {tr('Generar con IA desde un tema')}
           </a>
@@ -335,7 +370,10 @@ export default function TasksPage() {
       {error && <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">{error}</div>}
 
       <section>
-        <h2 className="mb-2 text-sm font-bold text-slate-200">{tr('Tareas publicadas (')}{assignments.length})</h2>
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <h2 className="text-sm font-bold text-slate-200">{tr('Tareas publicadas (')}{assignments.length})</h2>
+          {activeClassroom && <Badge tone="indigo">{activeClassroom.name}</Badge>}
+        </div>
         {assignments.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-slate-800 px-4 py-6 text-center text-xs text-slate-500">{tr('Aún no has publicado ninguna tarea.')}</p>
         ) : (
@@ -346,6 +384,9 @@ export default function TasksPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-semibold text-white">{a.title}</span>
                     <ModeBadge mode={a.mode} />
+                    <span className="rounded-md border border-slate-700 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                      {getLanguageMeta(a.language).name}
+                    </span>
                     {a.gradesPublished && <Badge tone="emerald">{tr('Notas publicadas')}</Badge>}
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
@@ -365,7 +406,7 @@ export default function TasksPage() {
                     <div className="text-sm font-bold text-white">
                       {a.done}/{a.targets}
                     </div>
-                    <div className="text-[10px] text-slate-500">entregadas</div>
+                    <div className="text-[10px] text-slate-500">{tr('entregadas')}</div>
                   </div>
                   <div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-800">
                     <div className="h-full rounded-full bg-indigo-400" style={{ width: `${a.targets ? (a.done / a.targets) * 100 : 0}%` }} />
@@ -411,11 +452,18 @@ export default function TasksPage() {
             <div key={ex.id} className="flex flex-col rounded-2xl border border-slate-800/90 bg-slate-900/60 p-4">
               <div className="flex flex-wrap items-center gap-1.5">
                 <ModeBadge mode={ex.mode} />
-                {ex.aiGenerated && (
+                <span className="rounded-md border border-slate-700 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                  {getLanguageMeta(ex.language).name}
+                </span>
+                {ex.aiGenerated ? (
                   <Badge tone="cyan">
                     <Sparkles className="h-3 w-3" /> IA
                   </Badge>
-                )}
+                ) : ex.evalSpec?.templateType === 'ai_blocks' ? (
+                  <Badge tone="indigo">
+                    <Blocks className="h-3 w-3" /> {tr('Libre')}
+                  </Badge>
+                ) : null}
                 {ex.assignmentCount === 0 ? <Badge tone="slate">{tr('Borrador')}</Badge> : <Badge tone="emerald">{tr('Publicado ×')}{ex.assignmentCount}</Badge>}
               </div>
               <div className="mt-2 text-sm font-semibold text-white">{ex.title}</div>
@@ -424,7 +472,7 @@ export default function TasksPage() {
                 {ex.concept} · {tr(ex.difficulty)} · {ex.authorName}
               </div>
               <div className="mt-auto flex items-center gap-1 pt-3">
-                <Button size="xs" onClick={() => setPublishing(ex)}>
+                <Button size="xs" onClick={() => setPublishing(ex)} disabled={!activeClassroom}>
                   <Send className="h-3 w-3" /> {tr('Publicar')}
                 </Button>
                 <Button size="xs" variant="ghost" onClick={() => setPreview(ex)}>
@@ -432,7 +480,7 @@ export default function TasksPage() {
                 </Button>
                 {ex.canEdit && (
                   <>
-                    <Button size="xs" variant="ghost" onClick={() => setEditing(ex)}>
+                    <Button size="xs" variant="ghost" onClick={() => openEdit(ex)}>
                       <Pencil className="h-3 w-3" /> {tr('Editar')}
                     </Button>
                     <button type="button" onClick={() => removeExercise(ex)} title={tr('Borrar')} className="ml-auto cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/15 hover:text-rose-300">
@@ -448,6 +496,13 @@ export default function TasksPage() {
 
       <ManualModal open={manualOpen} onClose={() => setManualOpen(false)} onCreated={onCreated} />
 
+      <FreeExerciseModal
+        open={Boolean(freeEditor)}
+        exercise={freeEditor?.mode === 'edit' ? freeEditor.exercise : null}
+        onClose={() => setFreeEditor(null)}
+        onSaved={onFreeSaved}
+      />
+
       <Modal
         open={Boolean(preview)}
         onClose={() => setPreview(null)}
@@ -455,7 +510,7 @@ export default function TasksPage() {
         title={preview?.justCreated ? tr('Borrador creado: revísalo') : preview?.title}
         subtitle={
           preview?.justCreated
-            ? `${preview.title}${preview.generatedBy === 'banco' ? tr(' · generado con el banco local') : preview.generatedBy === 'openai' ? tr(' · generado con OpenAI') : ''}`
+            ? `${preview.title}${preview.generatedBy === 'banco' ? tr(' · generado con el banco local') : preview.generatedBy === 'openai' ? tr(' · generado con OpenAI') : preview.generatedBy === 'free' ? tr(' · creado con el editor libre') : ''}`
             : undefined
         }
         footer={
@@ -465,11 +520,11 @@ export default function TasksPage() {
                 {tr('Cerrar')}
               </Button>
               {(preview.justCreated || preview.canEdit) && (
-                <Button variant="secondary" size="sm" onClick={() => { setEditing(preview); setPreview(null); }}>
+                <Button variant="secondary" size="sm" onClick={() => { openEdit(preview); setPreview(null); }}>
                   <Pencil className="h-3.5 w-3.5" /> {tr('Editar')}
                 </Button>
               )}
-              <Button size="sm" onClick={() => { setPublishing(preview); setPreview(null); }}>
+              <Button size="sm" disabled={!activeClassroom} onClick={() => { setPublishing(preview); setPreview(null); }}>
                 <Send className="h-3.5 w-3.5" /> {tr('Publicar')}
               </Button>
             </>
@@ -494,7 +549,7 @@ export default function TasksPage() {
       {publishing && (
         <PublishModal
           exercise={publishing}
-          classes={classes}
+          classroom={activeClassroom}
           students={students}
           onClose={() => setPublishing(null)}
           onPublished={() => {

@@ -362,7 +362,7 @@ function TopicDetail({ topicId, navigate }) {
   const [viewFile, setViewFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [publishing, setPublishing] = useState(null);
-  const [audience, setAudience] = useState({ classes: [], students: [] });
+  const [students, setStudents] = useState([]);
   const [notice, setNotice] = useState(null);
   const [highlight, setHighlight] = useState([]);
 
@@ -378,8 +378,9 @@ function TopicDetail({ topicId, navigate }) {
 
   useEffect(() => {
     load();
-    Promise.all([api.getTeacherClasses(), api.getTeacherStudents()])
-      .then(([c, s]) => setAudience({ classes: c.classes || [], students: s.students || [] }))
+    api
+      .getTeacherStudents()
+      .then((s) => setStudents(s.students || []))
       .catch(() => {});
   }, [load]);
 
@@ -606,8 +607,7 @@ function TopicDetail({ topicId, navigate }) {
       {publishing && (
         <PublishModal
           exercise={publishing}
-          classes={audience.classes}
-          students={audience.students}
+          students={students}
           onClose={() => setPublishing(null)}
           onPublished={() => {
             setPublishing(null);

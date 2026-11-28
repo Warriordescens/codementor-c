@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { AlertCircle, ArrowLeft, GraduationCap, KeyRound, ShieldCheck, UserPlus, Users } from 'lucide-react';
-import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import AuthLayout, { FormField } from '../components/auth/AuthLayout';
 import { inputClass } from '../components/auth/formStyles';
@@ -42,23 +41,11 @@ export default function RegisterPage() {
     password: '',
     confirm: '',
     roleCode: '',
-    classGroup: '',
+    joinCode: '',
   });
-  const [classrooms, setClassrooms] = useState([]);
   const [error, setError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    api
-      .getClassrooms()
-      .then((data) => {
-        const list = data?.classrooms || [];
-        setClassrooms(list);
-        if (list[0]) setForm((f) => ({ ...f, classGroup: f.classGroup || list[0].code }));
-      })
-      .catch(() => setClassrooms([]));
-  }, []);
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
@@ -74,13 +61,14 @@ export default function RegisterPage() {
 
     setLoading(true);
     try {
+      const cleanJoinCode = form.joinCode.trim().toUpperCase();
       await register({
         role: accountType.role,
         name: form.name.trim(),
         username: form.username.trim(),
         password: form.password,
         roleCode: accountType.needsCode ? form.roleCode : '',
-        classGroup: accountType.role === 'admin' ? undefined : form.classGroup || undefined,
+        ...(accountType.role === 'student' && cleanJoinCode ? { joinCode: cleanJoinCode } : {}),
       });
       window.location.hash = '#/';
     } catch (err) {
@@ -202,15 +190,20 @@ export default function RegisterPage() {
             />
           </FormField>
 
-          {accountType.role !== 'admin' && classrooms.length > 0 && (
-            <FormField label={tr('Clase')} error={fieldErrors.classGroup}>
-              <select className={inputClass} value={form.classGroup} onChange={set('classGroup')}>
-                {classrooms.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+          {accountType.role === 'student' && (
+            <FormField
+              label={tr('Código de clase (opcional)')}
+              hint={tr('Si tu profesor te dio un código de 6 letras, escríbelo aquí; si no, podrás unirte después.')}
+              error={fieldErrors.joinCode}
+            >
+              <input
+                className={`${inputClass} font-mono tracking-[0.18em] uppercase placeholder:tracking-normal`}
+                value={form.joinCode}
+                onChange={(e) => setForm((f) => ({ ...f, joinCode: e.target.value.toUpperCase() }))}
+                placeholder="DAW2026"
+                maxLength={16}
+                autoComplete="off"
+              />
             </FormField>
           )}
 

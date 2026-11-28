@@ -1,6 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, Database, Loader2, Plus, RotateCcw, School, Sparkles, Trash2 } from 'lucide-react';
+import {
+  Activity,
+  Check,
+  Copy,
+  Database,
+  Loader2,
+  Plus,
+  RotateCcw,
+  School,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import { api } from '../../api/client';
+import { useClassroom } from '../../context/ClassroomContext';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
@@ -51,13 +63,15 @@ const ACTIONS = [
 ];
 
 export default function MaintenancePage() {
+  const { refreshClassrooms } = useClassroom();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [newClass, setNewClass] = useState({ code: '', teacherId: '' });
+  const [newClass, setNewClass] = useState({ name: '', description: '', teacherId: '' });
   const [classError, setClassError] = useState(null);
+  const [copiedId, setCopiedId] = useState(null);
 
   const load = useCallback(() => {
     api.getMaintenance().then(setData).catch((err) => setError(err.message));
@@ -76,9 +90,10 @@ export default function MaintenancePage() {
     setBusy(true);
     try {
       const res = confirm.id === 'reset' ? await api.resetDemoData() : await api.purgeData(confirm.id);
-      flash(res.message || 'Hecho.');
+      flash(res.message || tr('Hecho.'));
       setConfirm(null);
       load();
+      refreshClassrooms().catch(() => {});
     } catch (err) {
       setError(err.message);
       setConfirm(null);
@@ -90,24 +105,44 @@ export default function MaintenancePage() {
   const addClass = async (e) => {
     e.preventDefault();
     setClassError(null);
-    const code = newClass.code.trim();
+    const name = newClass.name.trim();
+    if (name.length < 2) return;
     try {
-      await api.createClass({ code, name: code, teacherId: newClass.teacherId ? Number(newClass.teacherId) : null });
-      setNewClass({ code: '', teacherId: '' });
-      flash(tr('Clase {0} creada.', [code]));
+      await api.createClass({
+        code: name,
+        name,
+        description: newClass.description.trim() || undefined,
+        teacherId: newClass.teacherId ? Number(newClass.teacherId) : null,
+      });
+      setNewClass({ name: '', description: '', teacherId: '' });
+      flash(tr('Clase {0} creada.', [name]));
       load();
+      refreshClassrooms().catch(() => {});
     } catch (err) {
       setClassError(err.data?.details?.[0]?.message || err.message);
     }
   };
 
-  const removeClass = async (code) => {
+  const removeClass = async (cls) => {
+    const key = cls.id ?? cls.code;
     try {
-      await api.deleteClass(code);
-      flash(tr('Clase {0} eliminada.', [code]));
+      await api.deleteClass(key);
+      flash(tr('Clase {0} eliminada.', [cls.name || cls.code]));
       load();
+      refreshClassrooms().catch(() => {});
     } catch (err) {
       setError(err.message);
+    }
+  };
+
+  const copyCode = async (cls) => {
+    if (!cls.joinCode) return;
+    try {
+      await navigator.clipboard.writeText(cls.joinCode);
+      setCopiedId(cls.id ?? cls.code);
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch {
+      // Portapapeles no disponible
     }
   };
 
@@ -126,8 +161,16 @@ export default function MaintenancePage() {
         <p className="mt-0.5 text-xs text-slate-400">{tr('Estado del sistema, clases y limpieza de datos.')}</p>
       </div>
 
-      {notice && <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200">{notice}</div>}
-      {error && <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">{error}</div>}
+      {notice && (
+        <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200">
+          {notice}
+        </div>
+      )}
+      {error && (
+        <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
+          {error}
+        </div>
+      )}
 
       {data && (
         <>
@@ -160,9 +203,13 @@ export default function MaintenancePage() {
               <div className="flex items-center justify-between text-xs text-slate-400">
                 {tr('Inteligencia artificial')} <Sparkles className="h-4 w-4 text-cyan-400" />
               </div>
-              <div className="mt-1 text-lg font-bold text-white">{data.system.aiMode === 'openai' ? 'OpenAI' : tr('Modo demo')}</div>
+              <div className="mt-1 text-lg font-bold text-white">
+                {data.system.aiMode === 'openai' ? 'OpenAI' : tr('Modo demo')}
+              </div>
               <p className="mt-1 text-[11px] text-slate-400">
-                {data.system.aiMode === 'openai' ? tr('Tutor y generador con OpenAI') : tr('Añade OPENAI_API_KEY en .env para activarla')}
+                {data.system.aiMode === 'openai'
+                  ? tr('Tutor y generador con OpenAI')
+                  : tr('Añade OPENAI_API_KEY en .env para activarla')}
               </p>
             </div>
             <div className="glass-panel rounded-2xl p-4">
@@ -170,7 +217,9 @@ export default function MaintenancePage() {
                 {tr('Clases')} <School className="h-4 w-4 text-fuchsia-400" />
               </div>
               <div className="mt-1 text-lg font-bold text-white">{data.classes.length}</div>
-              <p className="mt-1 text-[11px] text-slate-400">{data.classes.reduce((s, c) => s + c.students, 0)} {tr('alumnos en total')}</p>
+              <p className="mt-1 text-[11px] text-slate-400">
+                {data.classes.reduce((s, c) => s + (c.students ?? 0), 0)} {tr('matrículas en total')}
+              </p>
             </div>
           </div>
 
@@ -188,36 +237,93 @@ export default function MaintenancePage() {
 
           <section className="glass-panel rounded-2xl p-4">
             <h2 className="text-sm font-bold text-white">{tr('Clases')}</h2>
-            <p className="text-xs text-slate-400">{tr('Las clases aparecen en el registro de alumnos y profesores.')}</p>
+            <p className="text-xs text-slate-400">
+              {tr('Cada clase dispone de un código de invitación para que los alumnos se unan.')}
+            </p>
             <div className="mt-3 space-y-2">
-              {data.classes.map((c) => (
-                <div key={c.code} className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2">
-                  <div>
-                    <div className="text-sm font-semibold text-white">{c.name}</div>
-                    <div className="text-[11px] text-slate-400">
-                      {c.students} alumnos · {c.teacherName ? `Tutor: ${c.teacherName}` : tr('Sin tutor')}
+              {data.classes.map((c) => {
+                const rowKey = c.id ?? c.code;
+                const isCopied = copiedId === rowKey;
+                return (
+                  <div
+                    key={rowKey}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/40 px-3.5 py-2.5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold text-white">{c.name}</span>
+                        {c.joinCode && (
+                          <span className="rounded-md border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wider text-indigo-200">
+                            {c.joinCode}
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-slate-400">
+                        {tr('{0} alumnos', [c.students ?? 0])} ·{' '}
+                        {c.teacherName ? tr('Tutor: {0}', [c.teacherName]) : tr('Sin tutor')}
+                        {c.description ? ` · ${c.description}` : ''}
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1">
+                      {c.joinCode && (
+                        <button
+                          type="button"
+                          onClick={() => copyCode(c)}
+                          title={isCopied ? tr('Copiado') : tr('Copiar código')}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-xs text-slate-300 transition hover:bg-slate-800 hover:text-white"
+                        >
+                          {isCopied ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-300" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                          <span className="hidden sm:inline">{isCopied ? tr('Copiado') : tr('Copiar')}</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => removeClass(c)}
+                        disabled={c.students > 0}
+                        title={c.students > 0 ? tr('Tiene alumnos: no se puede borrar') : tr('Borrar clase')}
+                        className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/15 hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-30"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => removeClass(c.code)}
-                    disabled={c.students > 0}
-                    title={c.students > 0 ? tr('Tiene alumnos: no se puede borrar') : tr('Borrar clase')}
-                    className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/15 hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-30"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              ))}
+                );
+              })}
             </div>
-            <form onSubmit={addClass} className="mt-3 flex flex-wrap items-end gap-2">
-              <label className="min-w-[160px] flex-1">
+
+            <form onSubmit={addClass} className="mt-4 grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
+              <label className="block">
                 <span className="mb-1 block text-xs font-semibold text-slate-300">{tr('Nueva clase')}</span>
-                <input className={fieldClass} value={newClass.code} onChange={(e) => setNewClass((f) => ({ ...f, code: e.target.value }))} placeholder={tr('Ej.: 2º DAW')} />
+                <input
+                  className={fieldClass}
+                  value={newClass.name}
+                  onChange={(e) => setNewClass((f) => ({ ...f, name: e.target.value }))}
+                  placeholder={tr('Ej.: 2º DAW')}
+                />
               </label>
-              <label className="min-w-[160px] flex-1">
+              <label className="block">
+                <span className="mb-1 block text-xs font-semibold text-slate-300">
+                  {tr('Descripción (opcional)')}
+                </span>
+                <input
+                  className={fieldClass}
+                  value={newClass.description}
+                  onChange={(e) => setNewClass((f) => ({ ...f, description: e.target.value }))}
+                  placeholder={tr('Ej.: Curso de mañana')}
+                />
+              </label>
+              <label className="block">
                 <span className="mb-1 block text-xs font-semibold text-slate-300">{tr('Tutor (opcional)')}</span>
-                <select className={fieldClass} value={newClass.teacherId} onChange={(e) => setNewClass((f) => ({ ...f, teacherId: e.target.value }))}>
+                <select
+                  className={fieldClass}
+                  value={newClass.teacherId}
+                  onChange={(e) => setNewClass((f) => ({ ...f, teacherId: e.target.value }))}
+                >
                   <option value="">{tr('Sin tutor')}</option>
                   {data.teachers.map((it) => (
                     <option key={it.id} value={it.id}>
@@ -226,7 +332,7 @@ export default function MaintenancePage() {
                   ))}
                 </select>
               </label>
-              <Button type="submit" size="md" disabled={newClass.code.trim().length < 2}>
+              <Button type="submit" size="md" disabled={newClass.name.trim().length < 2}>
                 <Plus className="h-4 w-4" /> {tr('Añadir')}
               </Button>
             </form>
@@ -235,17 +341,22 @@ export default function MaintenancePage() {
 
           <section className="rounded-2xl border border-rose-500/25 bg-rose-500/5 p-4">
             <h2 className="text-sm font-bold text-rose-200">{tr('Zona de limpieza')}</h2>
-            <p className="text-xs text-rose-200/70">{tr('Estas acciones afectan a todos los usuarios y no se pueden deshacer.')}</p>
+            <p className="text-xs text-rose-200/70">
+              {tr('Estas acciones afectan a todos los usuarios y no se pueden deshacer.')}
+            </p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {ACTIONS.map((a) => (
-                <div key={a.id} className="flex items-start justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/50 px-3 py-3">
+                <div
+                  key={a.id}
+                  className="flex items-start justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/50 px-3 py-3"
+                >
                   <div>
                     <div className="text-sm font-semibold text-white">{a.title}</div>
                     <p className="mt-0.5 text-[11px] text-slate-400">{a.text}</p>
                   </div>
                   <Button variant="danger" size="xs" onClick={() => setConfirm(a)}>
                     {a.id === 'reset' ? <RotateCcw className="h-3 w-3" /> : <Trash2 className="h-3 w-3" />}
-                    {a.id === 'reset' ? 'Reiniciar' : 'Borrar'}
+                    {a.id === 'reset' ? tr('Reiniciar') : tr('Borrar')}
                   </Button>
                 </div>
               ))}

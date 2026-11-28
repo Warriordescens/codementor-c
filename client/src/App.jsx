@@ -5,6 +5,7 @@ import { useHashRoute } from './hooks/useHashRoute';
 import AdminArea from './pages/admin/AdminArea';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
+import ProfilePage from './pages/ProfilePage';
 import RegisterPage from './pages/RegisterPage';
 import SettingsPage from './pages/SettingsPage';
 import Navbar from './components/ui/Navbar';
@@ -29,7 +30,10 @@ export default function App() {
   const { route, segments, navigate } = useHashRoute();
 
   const area = segments[0];
-  const areaAllowed = area === 'configuracion' || Boolean(role && AREAS_BY_ROLE[role]?.includes(area));
+  const areaAllowed =
+    area === 'configuracion' ||
+    area === 'perfil' ||
+    Boolean(role && AREAS_BY_ROLE[role]?.includes(area));
 
   // Con sesión: las rutas públicas y las de otros roles llevan al inicio del rol
   useEffect(() => {
@@ -68,9 +72,20 @@ export default function App() {
   }
 
   if (!isAuthenticated) {
-    if (area === 'login') return <LoginPage />;
+    if (area === 'login' || area === 'perfil') return <LoginPage />;
     if (area === 'registro') return <RegisterPage />;
     return <LandingPage />;
+  }
+
+  if (area === 'perfil') {
+    return (
+      <div className="bg-ide-grid min-h-screen pb-10">
+        <Navbar tabs={[]} />
+        <main className="mx-auto max-w-[1600px] px-4 py-5 sm:px-6">
+          <ProfilePage homeHref={`#${HOME_BY_ROLE[role] || '/'}`} />
+        </main>
+      </div>
+    );
   }
 
   if (!areaAllowed) return null;

@@ -5,17 +5,18 @@ import { useAuth } from '../../context/AuthContext';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
-import { getInitials, ROLE_META } from '../../utils/formatters';
+import UserAvatar from '../../components/ui/UserAvatar';
+import { ROLE_META } from '../../utils/formatters';
 import { t as tr } from '../../i18n';
 
 const fieldClass =
   'w-full rounded-xl border border-slate-700/80 bg-slate-950/70 px-3 py-2 text-sm text-white outline-none placeholder:text-slate-500 focus:border-indigo-400/70';
 const ROLE_TONE = { admin: 'fuchsia', teacher: 'cyan', student: 'indigo' };
 const ROLE_FILTERS = [
-  ['all', 'Todos'],
-  ['student', 'Alumnos'],
-  ['teacher', 'Profesores'],
-  ['admin', 'Admins'],
+  ['all', tr('Todos')],
+  ['student', tr('Alumnos')],
+  ['teacher', tr('Profesores')],
+  ['admin', tr('Admins')],
 ];
 
 function Field({ label, children, error, hint }) {
@@ -23,34 +24,68 @@ function Field({ label, children, error, hint }) {
     <label className="block">
       <span className="mb-1 block text-xs font-semibold text-slate-300">{label}</span>
       {children}
-      {error ? <span className="mt-1 block text-[11px] text-rose-300">{error}</span> : hint ? <span className="mt-1 block text-[11px] text-slate-500">{hint}</span> : null}
+      {error ? (
+        <span className="mt-1 block text-[11px] text-rose-300">{error}</span>
+      ) : hint ? (
+        <span className="mt-1 block text-[11px] text-slate-500">{hint}</span>
+      ) : null}
     </label>
   );
 }
 
 function AccountModal({ account, classes, isSelf, onClose, onSaved }) {
   const editing = Boolean(account);
+  const supportsMultiClass = classes.some((c) => c.id !== undefined && c.id !== null);
+
+  const initialClassroomIds = useMemo(() => {
+    if (!supportsMultiClass) return [];
+    if (Array.isArray(account?.classrooms)) {
+      return account.classrooms.map((c) => Number(c.id)).filter(Boolean);
+    }
+    if (!editing && classes[0]?.id) return [Number(classes[0].id)];
+    return [];
+  }, [account, classes, editing, supportsMultiClass]);
+
   const [form, setForm] = useState({
     role: account?.role || 'student',
     name: account?.name || '',
     username: account?.username || '',
     password: '',
-    classGroup: account?.classGroup && account.role !== 'admin' ? account.classGroup : classes[0]?.code || '1º DAW',
+    classGroup:
+      account?.classGroup && account.role !== 'admin' ? account.classGroup : classes[0]?.code || '1º DAW',
+    classroomIds: initialClassroomIds,
   });
   const [errors, setErrors] = useState({});
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
+
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  const toggleClassroomId = (id) => {
+    const numId = Number(id);
+    setForm((f) => ({
+      ...f,
+      classroomIds: f.classroomIds.includes(numId)
+        ? f.classroomIds.filter((x) => x !== numId)
+        : [...f.classroomIds, numId],
+    }));
+  };
 
   const save = async () => {
     setSaving(true);
     setErrors({});
     setError(null);
     try {
+      const classroomPayload =
+        form.role === 'student'
+          ? supportsMultiClass
+            ? { classroomIds: form.classroomIds }
+            : { classGroup: form.classGroup }
+          : {};
+
       if (editing) {
-        const payload = { name: form.name.trim() };
+        const payload = { name: form.name.trim(), ...classroomPayload };
         if (!isSelf) payload.role = form.role;
-        if (form.role !== 'admin') payload.classGroup = form.classGroup;
         if (form.password) payload.password = form.password;
         await api.updateAdminUser(account.id, payload);
       } else {
@@ -59,7 +94,7 @@ function AccountModal({ account, classes, isSelf, onClose, onSaved }) {
           name: form.name.trim(),
           username: form.username.trim(),
           password: form.password,
-          ...(form.role !== 'admin' ? { classGroup: form.classGroup } : {}),
+          ...classroomPayload,
         });
       }
       onSaved(editing ? tr('Cuenta actualizada.') : tr('Cuenta creada.'));
@@ -87,7 +122,7 @@ function AccountModal({ account, classes, isSelf, onClose, onSaved }) {
     <Modal
       open
       onClose={() => !saving && onClose()}
-      title={editing ? `Editar: ${account.name}` : tr('Nueva cuenta')}
+      title={editing ? tr('Editar: {0}', [account.name]) : tr('Nueva cuenta')}
       subtitle={editing ? `@${account.username}` : tr('El usuario podrá entrar con este usuario y contraseña.')}
       footer={
         <>
@@ -109,7 +144,9 @@ function AccountModal({ account, classes, isSelf, onClose, onSaved }) {
                 type="button"
                 onClick={() => setForm((f) => ({ ...f, role: r }))}
                 className={`cursor-pointer rounded-xl border px-2 py-2 text-xs font-semibold transition ${
-                  form.role === r ? 'border-indigo-500/60 bg-indigo-500/15 text-indigo-100' : 'border-slate-800 bg-slate-900/60 text-slate-300 hover:border-slate-700'
+                  form.role === r
+                    ? 'border-indigo-500/60 bg-indigo-500/15 text-indigo-100'
+                    : 'border-slate-800 bg-slate-900/60 text-slate-300 hover:border-slate-700'
                 }`}
               >
                 {ROLE_META[r]?.shortLabel || r}
@@ -117,31 +154,80 @@ function AccountModal({ account, classes, isSelf, onClose, onSaved }) {
             ))}
           </div>
         </Field>
+
         <Field label={tr('Nombre completo')} error={errors.name}>
           <input className={fieldClass} value={form.name} onChange={set('name')} />
         </Field>
+
         {!editing && (
           <Field label={tr('Usuario')} error={errors.username} hint={tr('Letras, números, punto, guion o guion bajo.')}>
             <input className={fieldClass} value={form.username} onChange={set('username')} autoComplete="off" />
           </Field>
         )}
-        {form.role !== 'admin' && (
-          <Field label={tr('Clase')} error={errors.classGroup}>
-            <select className={fieldClass} value={form.classGroup} onChange={set('classGroup')}>
-              {classes.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </Field>
+
+        {form.role === 'student' && classes.length > 0 && (
+          supportsMultiClass ? (
+            <div>
+              <span className="mb-1.5 block text-xs font-semibold text-slate-300">
+                {tr('Clases matriculadas')}
+              </span>
+              <div className="max-h-36 space-y-1 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/60 p-2">
+                {classes.map((c) => {
+                  const checked = form.classroomIds.includes(Number(c.id));
+                  return (
+                    <label
+                      key={c.id}
+                      className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs text-slate-200 hover:bg-slate-800/60"
+                    >
+                      <span className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleClassroomId(c.id)}
+                          className="accent-indigo-500"
+                        />
+                        <span>{c.name}</span>
+                      </span>
+                      {c.joinCode && <span className="font-mono text-[10px] text-slate-500">{c.joinCode}</span>}
+                    </label>
+                  );
+                })}
+              </div>
+              {errors.classroomIds && (
+                <span className="mt-1 block text-[11px] text-rose-300">{errors.classroomIds}</span>
+              )}
+            </div>
+          ) : (
+            <Field label={tr('Clase')} error={errors.classGroup}>
+              <select className={fieldClass} value={form.classGroup} onChange={set('classGroup')}>
+                {classes.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )
         )}
+
+        {form.role === 'teacher' && (
+          <p className="text-[11px] text-slate-400">
+            {tr('Las clases impartidas por este profesor se gestionan desde Mantenimiento o Mis clases.')}
+          </p>
+        )}
+
         <Field
-          label={editing ? tr('Nueva contraseña (opcional)') : 'Contraseña'}
+          label={editing ? tr('Nueva contraseña (opcional)') : tr('Contraseña')}
           error={errors.password}
           hint={editing ? tr('Déjala vacía para no cambiarla.') : tr('Mínimo 6 caracteres.')}
         >
-          <input type="password" className={fieldClass} value={form.password} onChange={set('password')} autoComplete="new-password" />
+          <input
+            type="password"
+            className={fieldClass}
+            value={form.password}
+            onChange={set('password')}
+            autoComplete="new-password"
+          />
         </Field>
         {error && <p className="text-xs text-rose-300">{error}</p>}
       </div>
@@ -183,9 +269,12 @@ export default function AccountsPage() {
 
   const users = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (data?.users || []).filter(
-      (u) => (filter === 'all' || u.role === filter) && (!q || `${u.name} ${u.username} ${u.classGroup}`.toLowerCase().includes(q))
-    );
+    return (data?.users || []).filter((u) => {
+      if (filter !== 'all' && u.role !== filter) return false;
+      if (!q) return true;
+      const clsNames = (u.classrooms || []).map((c) => c.name).join(' ');
+      return `${u.name} ${u.username} ${u.classGroup || ''} ${clsNames}`.toLowerCase().includes(q);
+    });
   }, [data, filter, query]);
 
   const confirmDelete = async () => {
@@ -233,8 +322,16 @@ export default function AccountsPage() {
         </div>
       )}
 
-      {notice && <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200">{notice}</div>}
-      {error && <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">{error}</div>}
+      {notice && (
+        <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200">
+          {notice}
+        </div>
+      )}
+      {error && (
+        <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
+          {error}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1">
@@ -244,7 +341,9 @@ export default function AccountsPage() {
               type="button"
               onClick={() => setFilter(id)}
               className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium ${
-                filter === id ? 'bg-indigo-500/20 text-indigo-100 ring-1 ring-indigo-500/40' : 'text-slate-400 hover:bg-slate-800'
+                filter === id
+                  ? 'bg-indigo-500/20 text-indigo-100 ring-1 ring-indigo-500/40'
+                  : 'text-slate-400 hover:bg-slate-800'
               }`}
             >
               {label}
@@ -268,12 +367,12 @@ export default function AccountsPage() {
         </div>
       ) : (
         <div className="glass-panel overflow-x-auto rounded-2xl">
-          <table className="w-full min-w-[600px] text-left text-sm">
+          <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="border-b border-slate-800/80 text-[11px] tracking-wide text-slate-400 uppercase">
               <tr>
                 <th className="px-4 py-3 font-semibold">{tr('Cuenta')}</th>
                 <th className="px-4 py-3 font-semibold">{tr('Rol')}</th>
-                <th className="px-4 py-3 font-semibold">{tr('Clase')}</th>
+                <th className="px-4 py-3 font-semibold">{tr('Clases')}</th>
                 <th className="px-4 py-3 font-semibold">{tr('Acceso')}</th>
                 <th className="px-4 py-3" />
               </tr>
@@ -281,16 +380,22 @@ export default function AccountsPage() {
             <tbody className="divide-y divide-slate-800/70">
               {users.map((u) => {
                 const isSelf = u.id === me?.id;
+                const userClassrooms = Array.isArray(u.classrooms) ? u.classrooms : [];
                 return (
                   <tr key={u.id} className="hover:bg-slate-800/30">
                     <td className="px-4 py-2.5">
                       <div className="flex items-center gap-2.5">
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold text-white avatar-soft" style={{ backgroundColor: u.avatarColor }}>
-                          {getInitials(u.name)}
-                        </div>
+                        <UserAvatar
+                          name={u.name}
+                          username={u.username}
+                          avatarUrl={u.avatarUrl}
+                          avatarColor={u.avatarColor}
+                          size="lg"
+                        />
                         <div>
                           <div className="font-semibold text-slate-100">
-                            {u.name} {isSelf && <span className="text-xs font-normal text-indigo-300">{tr('(tú)')}</span>}
+                            {u.name}{' '}
+                            {isSelf && <span className="text-xs font-normal text-indigo-300">{tr('(tú)')}</span>}
                           </div>
                           <div className="text-[11px] text-slate-500">@{u.username}</div>
                         </div>
@@ -299,7 +404,23 @@ export default function AccountsPage() {
                     <td className="px-4 py-2.5">
                       <Badge tone={ROLE_TONE[u.role]}>{ROLE_META[u.role]?.shortLabel || u.role}</Badge>
                     </td>
-                    <td className="px-4 py-2.5 text-xs text-slate-300">{u.role === 'admin' ? '—' : u.classGroup}</td>
+                    <td className="px-4 py-2.5 text-xs text-slate-300">
+                      {u.role === 'admin' ? (
+                        '—'
+                      ) : userClassrooms.length > 0 ? (
+                        <div className="flex flex-wrap gap-1">
+                          {userClassrooms.map((c) => (
+                            <Badge key={c.id} tone="slate">
+                              {c.name}
+                            </Badge>
+                          ))}
+                        </div>
+                      ) : u.classGroup ? (
+                        <span>{u.classGroup}</span>
+                      ) : (
+                        <span className="text-slate-500">{tr('Sin clase')}</span>
+                      )}
+                    </td>
                     <td className="px-4 py-2.5 text-xs">
                       {u.isSimulated ? (
                         <span className="text-slate-500">{tr('Simulado (sin acceso)')}</span>
@@ -313,17 +434,30 @@ export default function AccountsPage() {
                       <div className="flex justify-end gap-1">
                         {u.editable ? (
                           <>
-                            <button type="button" onClick={() => setEditing(u)} title={tr('Editar')} className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white">
+                            <button
+                              type="button"
+                              onClick={() => setEditing(u)}
+                              title={tr('Editar')}
+                              className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+                            >
                               <Pencil className="h-4 w-4" />
                             </button>
                             {!isSelf && (
-                              <button type="button" onClick={() => setDeleting(u)} title={tr('Eliminar')} className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/15 hover:text-rose-300">
+                              <button
+                                type="button"
+                                onClick={() => setDeleting(u)}
+                                title={tr('Eliminar')}
+                                className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/15 hover:text-rose-300"
+                              >
                                 <Trash2 className="h-4 w-4" />
                               </button>
                             )}
                           </>
                         ) : (
-                          <span title={tr('Las cuentas de otros administradores no se pueden modificar')} className="p-1.5 text-slate-600">
+                          <span
+                            title={tr('Las cuentas de otros administradores no se pueden modificar')}
+                            className="p-1.5 text-slate-600"
+                          >
                             <Lock className="h-4 w-4" />
                           </span>
                         )}
@@ -370,7 +504,8 @@ export default function AccountsPage() {
       >
         {deleting && (
           <p className="text-sm text-slate-300">
-            {tr('¿Seguro que quieres eliminar a')} <strong className="text-white">{deleting.name}</strong> (@{deleting.username})?
+            {tr('¿Seguro que quieres eliminar a')} <strong className="text-white">{deleting.name}</strong> (@
+            {deleting.username})?
           </p>
         )}
       </Modal>

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AuthProvider } from './context/AuthContext';
+import { ClassroomProvider } from './context/ClassroomContext';
 import { PreferencesProvider } from './context/PreferencesContext';
 import { SocketProvider } from './context/SocketContext';
 import ErrorBoundary from './components/ui/ErrorBoundary';
@@ -18,7 +19,9 @@ createRoot(document.getElementById('root')).render(
       <AuthProvider>
         <PreferencesProvider>
           <SocketProvider>
-            <App />
+            <ClassroomProvider>
+              <App />
+            </ClassroomProvider>
           </SocketProvider>
         </PreferencesProvider>
       </AuthProvider>

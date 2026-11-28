@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Send, Sparkles } from 'lucide-react';
+import { School, Send, Sparkles } from 'lucide-react';
 import { api } from '../../api/client';
+import { useClassroom } from '../../context/ClassroomContext';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import Modal from '../ui/Modal';
+import UserAvatar from '../ui/UserAvatar';
 import { ACTIVITY_MODES } from '../../utils/activityModes';
 import { substituteTemplate } from '../../utils/formatters';
 import { fieldClass } from './fieldStyles';
@@ -123,9 +125,18 @@ function AiSolution({ exercise }) {
   );
 }
 
-export function PublishModal({ exercise, classes, students, onClose, onPublished }) {
-  const [audienceType, setAudienceType] = useState('all');
-  const [audienceClass, setAudienceClass] = useState(classes[0]?.code || '');
+export function PublishModal({
+  exercise,
+  students = [],
+  classroom,
+  activeClassroom: activeClassroomProp,
+  onClose,
+  onPublished,
+}) {
+  const { activeClassroom: ctxClassroom } = useClassroom();
+  const currentClassroom = classroom || activeClassroomProp || ctxClassroom;
+
+  const [audienceType, setAudienceType] = useState('class');
   const [selected, setSelected] = useState([]);
   const [dueAt, setDueAt] = useState('');
   const [query, setQuery] = useState('');
@@ -146,7 +157,6 @@ export function PublishModal({ exercise, classes, students, onClose, onPublished
       await api.publishAssignment({
         challengeId: exercise.id,
         audienceType,
-        ...(audienceType === 'class' ? { audienceClass } : {}),
         ...(audienceType === 'students' ? { studentIds: selected } : {}),
         dueAt: dueAt ? new Date(dueAt).toISOString() : null,
       });
@@ -159,9 +169,18 @@ export function PublishModal({ exercise, classes, students, onClose, onPublished
   };
 
   const options = [
-    { id: 'all', label: tr('Todos los alumnos') },
-    { id: 'class', label: tr('Una clase') },
-    { id: 'students', label: tr('Alumnos concretos') },
+    {
+      id: 'class',
+      label: tr('Toda la clase activa'),
+      hint: currentClassroom
+        ? tr('{0} ({1} alumnos)', [currentClassroom.name, students.length])
+        : tr('{0} alumnos', [students.length]),
+    },
+    {
+      id: 'students',
+      label: tr('Alumnos concretos de esta clase'),
+      hint: tr('Elige destinatarios individuales'),
+    },
   ];
 
   return (
@@ -184,57 +203,79 @@ export function PublishModal({ exercise, classes, students, onClose, onPublished
       }
     >
       <div className="space-y-4">
+        {currentClassroom && (
+          <div className="flex items-center gap-2 rounded-xl border border-indigo-500/25 bg-indigo-500/10 px-3 py-2 text-xs text-indigo-200">
+            <School className="h-4 w-4 shrink-0 text-indigo-300" />
+            <span>
+              {tr('Se publicará en la clase activa:')}{' '}
+              <strong className="text-white">{currentClassroom.name}</strong>
+            </span>
+          </div>
+        )}
+
         <div>
           <span className="mb-1.5 block text-xs font-semibold text-slate-300">{tr('¿Para quién?')}</span>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid gap-2 sm:grid-cols-2">
             {options.map((o) => (
               <button
                 key={o.id}
                 type="button"
                 onClick={() => setAudienceType(o.id)}
-                className={`cursor-pointer rounded-xl border px-2 py-2.5 text-xs font-semibold transition ${
+                className={`cursor-pointer rounded-xl border p-3 text-left transition ${
                   audienceType === o.id
                     ? 'border-indigo-500/60 bg-indigo-500/15 text-indigo-100'
                     : 'border-slate-800 bg-slate-900/60 text-slate-300 hover:border-slate-700'
                 }`}
               >
-                {o.label}
+                <div className="text-xs font-semibold text-white">{o.label}</div>
+                <div className="mt-0.5 text-[11px] text-slate-400">{o.hint}</div>
               </button>
             ))}
           </div>
         </div>
 
-        {audienceType === 'class' && (
-          <Field label={tr('Clase')}>
-            <select className={fieldClass} value={audienceClass} onChange={(e) => setAudienceClass(e.target.value)}>
-              {classes.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.name} ({c.students} alumnos)
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-
         {audienceType === 'students' && (
           <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-300">{tr('Alumnos (')}{selected.length} elegidos)</span>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-300">
+                {tr('Alumnos ({0} elegidos)', [selected.length])}
+              </span>
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={tr('Buscar...')}
-                className="w-36 rounded-lg border border-slate-800 bg-slate-950/60 px-2 py-1 text-xs text-white outline-none"
+                className="w-40 rounded-lg border border-slate-800 bg-slate-950/60 px-2 py-1 text-xs text-white outline-none"
               />
             </div>
             <div className="max-h-48 space-y-1 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/50 p-2">
-              {visibleStudents.map((s) => (
-                <label key={s.id} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-xs text-slate-200 hover:bg-slate-800/60">
-                  <input type="checkbox" checked={selected.includes(s.id)} onChange={() => toggle(s.id)} className="accent-indigo-500" />
-                  <span className="flex-1">{s.name}</span>
-                  <span className="text-[10px] text-slate-500">{s.classGroup}</span>
-                </label>
-              ))}
+              {visibleStudents.length === 0 ? (
+                <p className="py-4 text-center text-xs text-slate-500">
+                  {tr('No hay alumnos disponibles en esta clase.')}
+                </p>
+              ) : (
+                visibleStudents.map((s) => (
+                  <label
+                    key={s.id}
+                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-xs text-slate-200 hover:bg-slate-800/60"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(s.id)}
+                      onChange={() => toggle(s.id)}
+                      className="accent-indigo-500"
+                    />
+                    <UserAvatar
+                      name={s.name}
+                      username={s.username}
+                      avatarUrl={s.avatarUrl}
+                      avatarColor={s.avatarColor}
+                      size="sm"
+                    />
+                    <span className="min-w-0 flex-1 truncate">{s.name}</span>
+                    <span className="text-[10px] text-slate-500">@{s.username}</span>
+                  </label>
+                ))
+              )}
             </div>
           </div>
         )}

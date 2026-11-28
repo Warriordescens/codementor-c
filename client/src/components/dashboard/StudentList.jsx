@@ -4,10 +4,10 @@ import {
   formatRelativeTime,
   getBehaviorMeta,
   getErrorTagMeta,
-  getInitials,
   getPedagogyMeta,
 } from '../../utils/formatters';
 import Badge from '../ui/Badge';
+import UserAvatar from '../ui/UserAvatar';
 import { t as tr } from '../../i18n';
 
 const FILTERS = [
@@ -126,14 +126,13 @@ export default function StudentList({
               >
                 {/* Left: Identity & Status */}
                 <div className="flex items-start gap-3 min-w-0">
-                  <div
-                    className="avatar-soft flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white shadow-inner ring-1 ring-white/10"
-                    style={{
-                      backgroundColor: student.avatarColor || '#4f46e5',
-                    }}
-                  >
-                    {getInitials(student.name || student.username)}
-                  </div>
+                  <UserAvatar
+                    name={student.name}
+                    username={student.username}
+                    avatarUrl={student.avatarUrl}
+                    avatarColor={student.avatarColor || '#4f46e5'}
+                    size="lg"
+                  />
 
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">

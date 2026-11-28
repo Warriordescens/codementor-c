@@ -30,14 +30,28 @@ export class ApiError extends Error {
 }
 
 let unauthorizedHandler = null;
+let activeClassroomIdProvider = null;
 
 /** Se llama cuando el servidor rechaza la sesión (401) para cerrar sesión en el cliente. */
 export function setUnauthorizedHandler(fn) {
   unauthorizedHandler = fn;
 }
 
+/** Devuelve el ID de la clase activa para adjuntar X-Classroom-Id automáticamente. */
+export function setActiveClassroomIdProvider(fn) {
+  activeClassroomIdProvider = fn;
+}
+
 export async function apiFetch(path, options = {}) {
-  const { method = 'GET', body, headers = {}, tokenOverride, skipAuth = false } = options;
+  const {
+    method = 'GET',
+    body,
+    headers = {},
+    tokenOverride,
+    skipAuth = false,
+    skipClassroom = false,
+    classroomId,
+  } = options;
 
   const finalHeaders = {
     Accept: 'application/json',
@@ -48,6 +62,18 @@ export async function apiFetch(path, options = {}) {
     const token = tokenOverride ?? getStoredToken();
     if (token) {
       finalHeaders.Authorization = `Bearer ${token}`;
+    }
+  }
+
+  if (!skipAuth && !skipClassroom && !finalHeaders['X-Classroom-Id']) {
+    const activeId =
+      classroomId !== undefined
+        ? classroomId
+        : typeof activeClassroomIdProvider === 'function'
+          ? activeClassroomIdProvider()
+          : null;
+    if (activeId !== null && activeId !== undefined && activeId !== '') {
+      finalHeaders['X-Classroom-Id'] = String(activeId);
     }
   }
 
@@ -86,11 +112,39 @@ export async function apiFetch(path, options = {}) {
 
 export const api = {
   health: () => apiFetch('/api/health', { skipAuth: true }),
-  me: (tokenOverride) => apiFetch('/api/me', { tokenOverride }),
+  me: (tokenOverride) => apiFetch('/api/me', { tokenOverride, skipClassroom: true }),
   login: (payload) => apiFetch('/api/auth/login', { method: 'POST', body: payload, skipAuth: true }),
   register: (payload) =>
     apiFetch('/api/auth/register', { method: 'POST', body: payload, skipAuth: true }),
   getClassrooms: () => apiFetch('/api/auth/classrooms', { skipAuth: true }),
+
+  // Perfil y avatar
+  updateProfile: (payload) =>
+    apiFetch('/api/me/profile', { method: 'PATCH', body: payload, skipClassroom: true }),
+  uploadAvatar: (dataUrl) =>
+    apiFetch('/api/me/avatar', { method: 'PUT', body: { dataUrl }, skipClassroom: true }),
+  deleteAvatar: () => apiFetch('/api/me/avatar', { method: 'DELETE', skipClassroom: true }),
+  changePassword: (payload) =>
+    apiFetch('/api/me/password', { method: 'POST', body: payload, skipClassroom: true }),
+
+  // Clases (multi-clase)
+  getMyClassrooms: () => apiFetch('/api/classrooms/mine', { skipClassroom: true }),
+  createClassroom: (payload) =>
+    apiFetch('/api/classrooms', { method: 'POST', body: payload, skipClassroom: true }),
+  joinClassroom: (code) =>
+    apiFetch('/api/classrooms/join', { method: 'POST', body: { code }, skipClassroom: true }),
+  getClassroom: (id) => apiFetch(`/api/classrooms/${id}`, { skipClassroom: true }),
+  updateClassroom: (id, payload) =>
+    apiFetch(`/api/classrooms/${id}`, { method: 'PATCH', body: payload, skipClassroom: true }),
+  deleteClassroom: (id) =>
+    apiFetch(`/api/classrooms/${id}`, { method: 'DELETE', skipClassroom: true }),
+  leaveClassroom: (id) =>
+    apiFetch(`/api/classrooms/${id}/leave`, { method: 'POST', skipClassroom: true }),
+  getClassroomMembers: (id) => apiFetch(`/api/classrooms/${id}/members`, { skipClassroom: true }),
+  addClassroomMember: (id, username) =>
+    apiFetch(`/api/classrooms/${id}/members`, { method: 'POST', body: { username }, skipClassroom: true }),
+  removeClassroomMember: (id, userId) =>
+    apiFetch(`/api/classrooms/${id}/members/${userId}`, { method: 'DELETE', skipClassroom: true }),
 
   getChallenges: () => apiFetch('/api/challenges'),
   getChallenge: (id) => apiFetch(`/api/challenges/${id}`),

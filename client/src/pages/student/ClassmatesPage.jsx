@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Loader2, MessageSquare } from 'lucide-react';
 import { api } from '../../api/client';
-import { getInitials } from '../../utils/formatters';
+import UserAvatar from '../../components/ui/UserAvatar';
 import { t as tr } from '../../i18n';
 
 function Person({ person, action }) {
   return (
     <div className="flex items-center gap-3 rounded-xl border border-slate-800/90 bg-slate-900/60 px-3 py-2.5">
-      <div
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white ring-1 ring-white/10 avatar-soft"
-        style={{ backgroundColor: person.avatarColor || '#6366f1' }}
-      >
-        {getInitials(person.name)}
-      </div>
+      <UserAvatar
+        name={person.name}
+        username={person.username}
+        avatarUrl={person.avatarUrl}
+        avatarColor={person.avatarColor}
+        size="lg"
+      />
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-semibold text-slate-100">
           {person.name} {person.isMe && <span className="text-xs font-normal text-indigo-300">{tr('(tú)')}</span>}

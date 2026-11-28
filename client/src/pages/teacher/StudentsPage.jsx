@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Loader2, MessageSquare, Search } from 'lucide-react';
 import { api } from '../../api/client';
+import { useClassroom } from '../../context/ClassroomContext';
 import Badge from '../../components/ui/Badge';
-import { formatRelativeTime, getBehaviorMeta, getInitials } from '../../utils/formatters';
+import UserAvatar from '../../components/ui/UserAvatar';
+import { formatRelativeTime, getBehaviorMeta } from '../../utils/formatters';
 import { t as tr } from '../../i18n';
 
 const BEHAVIOR_TONE = { reasoning: 'emerald', stuck: 'amber', guessing: 'rose' };
 
 export default function StudentsPage() {
+  const { activeClassroom } = useClassroom();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [query, setQuery] = useState('');
@@ -69,12 +72,13 @@ export default function StudentsPage() {
                   <tr key={s.id} className="hover:bg-slate-800/30">
                     <td className="px-4 py-2.5">
                       <div className="flex items-center gap-2.5">
-                        <div
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold text-white avatar-soft"
-                          style={{ backgroundColor: s.avatarColor }}
-                        >
-                          {getInitials(s.name)}
-                        </div>
+                        <UserAvatar
+                          name={s.name}
+                          username={s.username}
+                          avatarUrl={s.avatarUrl}
+                          avatarColor={s.avatarColor}
+                          size="lg"
+                        />
                         <div className="min-w-0">
                           <div className="truncate font-semibold text-slate-100">
                             {s.name} {s.isSimulated && <span className="text-[10px] font-normal text-slate-500">(simulado)</span>}
@@ -83,7 +87,7 @@ export default function StudentsPage() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-2.5 text-xs text-slate-300">{s.classGroup}</td>
+                    <td className="px-4 py-2.5 text-xs text-slate-300">{activeClassroom?.name || s.classGroup || '—'}</td>
                     <td className="px-4 py-2.5 text-xs text-slate-200">
                       {s.solved} / {data.totalAssignments}
                     </td>

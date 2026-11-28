@@ -32,6 +32,7 @@ import StudentList from '../components/dashboard/StudentList';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
+import UserAvatar from '../components/ui/UserAvatar';
 import { t as tr } from '../i18n';
 
 hljs.registerLanguage('c', cLang);
@@ -453,6 +454,13 @@ export default function TeacherDashboard() {
             <div className="glass-panel overflow-hidden rounded-2xl border border-indigo-500/35 animate-fade-in">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/90 bg-indigo-500/10 px-4 py-3">
                 <div className="flex items-center gap-2.5">
+                  <UserAvatar
+                    name={selectedStudent.name}
+                    username={selectedStudent.username}
+                    avatarUrl={selectedStudent.avatarUrl}
+                    avatarColor={selectedStudent.avatarColor}
+                    size="md"
+                  />
                   <h3 className="text-sm font-bold text-white">
                     {tr('Inspector:')} {selectedStudent.name}
                   </h3>
