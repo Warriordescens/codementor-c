@@ -2,7 +2,7 @@
 
 > **Aprende lógica en C sin miedo a la sintaxis — Bloques visuales sincronizados con código C real, tutor de IA socrática y panel de aula en tiempo real.**
 
-CodeMentor C es una plataforma educativa diseñada para enseñar los fundamentos críticos de programación en **C** (asignación frente a comparación, bucles *off-by-one*, variables sin inicializar y desbordamiento de arrays) combinando edición visual por bloques, correspondencia bidireccional con código C real, tutoría con IA socrática que **nunca regala la solución**, y un panel de aula en tiempo real para el profesorado.
+CodeMentor C es una plataforma educativa diseñada para enseñar los fundamentos críticos de programación en **C** (asignación frente a comparación, bucles *off-by-one*, variables sin inicializar, desbordamiento de arrays y punteros `*` / `&`) combinando edición visual por bloques, correspondencia bidireccional con código C real, tutoría con IA socrática que **nunca regala la solución**, y un panel de aula en tiempo real para el profesorado.
 
 ---
 
@@ -144,7 +144,7 @@ exports.onExecutePostLogin = async (event, api) => {
 };
 ```
 
-5. Pulsa **Deploy**.
+5. Pulsa **Deploy** (también tienes este código listo para copiar en [`scripts/auth0-post-login-action.js`](scripts/auth0-post-login-action.js)).
 6. Vuelve a **Actions** → **Triggers** → **post-login**, arrastra `Inject CodeMentor Role` desde el panel derecho al centro del flujo (`Start` → `Inject CodeMentor Role` → `Complete`) y pulsa **Apply**.
 
 ### 6. Configurar `.env` en la raíz del proyecto
@@ -200,6 +200,9 @@ Ejecuta cualquiera de estos comandos desde la raíz del proyecto:
 | `npm run dev:client` | Lanza solo el cliente Vite (`http://localhost:5173`) |
 | `npm run build` | Compila el frontend de producción en `client/dist/` |
 | `npm test` | Ejecuta la batería de pruebas automatizadas del backend (`node --test`) |
+| `npm run check:env` | Verifica versión de Node, estado de `.env` (Auth0/OpenAI) sin imprimir secretos y URLs de Auth0 |
+
+> **¿Vas a presentar en un hackathon o demo en vivo?** Consulta la guía cronometrada de 3 minutos, setup de pantalla dividida, Plan B offline y Q&A del jurado en [`PITCH_DEMO_GUIDE.md`](PITCH_DEMO_GUIDE.md).
 
 ### Pruebas automatizadas (`npm test`)
 
@@ -218,7 +221,9 @@ codementor-c/
 ├── .env.example            # Plantilla única de variables de entorno (Auth0 + OpenAI)
 ├── .gitignore              # Reglas de exclusión Git (node_modules, .env, *.db, dist)
 ├── package.json            # Scripts raíz con concurrently
+├── PITCH_DEMO_GUIDE.md     # Guion de pitch (3 min), pantalla dividida, Plan B offline y Q&A
 ├── README.md               # Esta documentación
+├── scripts/                # Utilidades CLI (check-env.js y auth0-post-login-action.js)
 ├── server/                 # Backend: Express + Socket.IO + node:sqlite (DatabaseSync) + Auth0 + OpenAI
 │   ├── index.js            # Punto de entrada HTTP + Express + Socket.IO
 │   ├── websocket.js        # Autenticación y salas de Socket.IO en tiempo real
@@ -236,8 +241,9 @@ codementor-c/
         └── components/     # BlockEditor (@dnd-kit), CodeViewer (highlight.js), ChatPanel, Dashboard
 ```
 
-### Los 3 retos progresivos de C incluidos
+### Los 4 retos progresivos de C incluidos
 
 1. **El Guardia del Acceso (`guardia-acceso`)**: distingue asignación (`=`) frente a comparación (`==`) dentro de un `if` en C y comprende por qué una asignación distinta de cero evalúa siempre como verdadera.
 2. **La Suma Incompleta (`suma-incompleta`)**: corrige errores *off-by-one* (`<` vs `<=`), inicialización de acumuladores y condiciones de parada en bucles `for`.
 3. **El Valor Fantasma (`valor-fantasma`)**: identifica valores basura en variables locales sin inicializar (`int maximo;`), el fallo de inicializar en `0` con números negativos y la lectura fuera de límites de un array (`notas[5]`).
+4. **El Intercambio Fallido (`intercambio-fallido`)**: domina los punteros en C (`*` y `&`), comprendiendo por qué el paso por valor no modifica las variables originales y cómo desreferenciar direcciones de memoria correctamente para intercambiar dos valores.
