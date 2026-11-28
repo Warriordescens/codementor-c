@@ -10,7 +10,10 @@
     "dev:client": "npm --prefix client run dev",
     "build": "npm --prefix client run build",
     "test": "npm --prefix server test",
-    "check:env": "node scripts/check-env.js"
+    "check:env": "node scripts/check-env.js",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:logs": "docker compose logs -f postgres"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"

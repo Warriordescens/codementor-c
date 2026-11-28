@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Backend Express.js + Socket.IO + SQLite (node:sqlite) + Auth0 + OpenAI para CodeMentor C",
+  "description": "Backend Express.js + Socket.IO + PostgreSQL 16 (Docker) + Auth0 + OpenAI para CodeMentor C",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
@@ -16,6 +16,7 @@
     "express": "^4.21.2",
     "express-oauth2-jwt-bearer": "^1.6.0",
     "openai": "^4.86.1",
+    "pg": "^8.23.1",
     "socket.io": "^4.8.1"
   }
 }

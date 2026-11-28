@@ -14,6 +14,7 @@ import {
 import { requireAuth, getAuthMode } from './middleware/auth.js';
 import { getAiMode } from './services/ai-coach.js';
 import { initWebsocket } from './websocket.js';
+import { asyncHandler } from './utils/asyncHandler.js';
 
 import challengesRouter from './routes/challenges.js';
 import submissionsRouter from './routes/submissions.js';
@@ -28,8 +29,8 @@ const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 dotenv.config({ path: path.resolve(__dirname, '.env') });
 
-export function createApp({ dbPath } = {}) {
-  initDatabase(dbPath);
+export async function createApp({ databaseUrl } = {}) {
+  await initDatabase(databaseUrl);
 
   const app = express();
   const clientUrl = process.env.CLIENT_URL || true;
@@ -54,19 +55,23 @@ export function createApp({ dbPath } = {}) {
   });
 
   // Perfil autenticado actual + configuración activa
-  app.get('/api/me', requireAuth, (req, res) => {
-    const db = getDb();
-    const globalPedagogyMode = getGlobalPedagogyMode(db);
-    res.json({
-      user: {
-        ...req.user,
-        effectivePedagogyMode: req.user.pedagogyMode || globalPedagogyMode,
-      },
-      globalPedagogyMode,
-      authMode: getAuthMode(),
-      aiMode: getAiMode(),
-    });
-  });
+  app.get(
+    '/api/me',
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      const db = getDb();
+      const globalPedagogyMode = await getGlobalPedagogyMode(db);
+      res.json({
+        user: {
+          ...req.user,
+          effectivePedagogyMode: req.user.pedagogyMode || globalPedagogyMode,
+        },
+        globalPedagogyMode,
+        authMode: getAuthMode(),
+        aiMode: getAiMode(),
+      });
+    })
+  );
 
   // Rutas principales
   app.use('/api/challenges', challengesRouter);
@@ -99,7 +104,7 @@ const isDirectRun =
 
 if (isDirectRun) {
   const PORT = Number(process.env.PORT) || 3001;
-  const { server } = createApp();
+  const { server } = await createApp();
   server.listen(PORT, () => {
     console.log(
       `[CodeMentor C API] Escuchando en http://localhost:${PORT} | Auth: ${getAuthMode()} | IA: ${getAiMode()} | DB: ${getDbEngine()}`

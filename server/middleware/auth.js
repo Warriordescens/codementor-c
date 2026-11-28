@@ -86,7 +86,7 @@ export function extractRoleFromPayload(payload = {}) {
   return 'student';
 }
 
-function upsertAuth0User(payload) {
+async function upsertAuth0User(payload) {
   const db = getDb();
   const sub = String(payload.sub || '').trim();
   if (!sub) {
@@ -108,52 +108,48 @@ function upsertAuth0User(payload) {
     payload.nickname ||
     email.split('@')[0];
 
-  // 1. Buscar por auth0_id
-  let existing = db.prepare('SELECT * FROM users WHERE auth0_id = ?').get(sub);
+  let existing = await db.get('SELECT * FROM users WHERE auth0_id = $1', [sub]);
 
-  // 2. Si no existe por auth0_id, enlazar si coincide el email (por ejemplo, usuarios semilla)
   if (!existing && email) {
-    existing = db.prepare('SELECT * FROM users WHERE lower(email) = lower(?)').get(email);
+    existing = await db.get('SELECT * FROM users WHERE lower(email) = lower($1)', [email]);
     if (existing) {
-      db.prepare('UPDATE users SET auth0_id = ?, role = ?, name = ? WHERE id = ?').run(
+      await db.run('UPDATE users SET auth0_id = $1, role = $2, name = $3 WHERE id = $4', [
         sub,
         role,
         existing.name || name,
-        existing.id
-      );
-      existing = db.prepare('SELECT * FROM users WHERE id = ?').get(existing.id);
+        existing.id,
+      ]);
+      existing = await db.get('SELECT * FROM users WHERE id = $1', [existing.id]);
     }
   }
 
-  // 3. Crear si es un usuario completamente nuevo
   if (!existing) {
     const baseUsername = (payload.nickname || email.split('@')[0] || 'user')
       .toLowerCase()
       .replace(/[^a-z0-9_]/g, '_')
       .slice(0, 24);
     let username = baseUsername || `user_${Date.now()}`;
-    const conflict = db.prepare('SELECT id FROM users WHERE username = ?').get(username);
+    const conflict = await db.get('SELECT id FROM users WHERE username = $1', [username]);
     if (conflict) {
       username = `${baseUsername}_${Math.floor(Math.random() * 9000 + 1000)}`;
     }
     const color = AVATAR_PALETTE[Math.floor(Math.random() * AVATAR_PALETTE.length)];
-    const res = db
-      .prepare(
-        `INSERT INTO users (username, auth0_id, email, name, role, class_group, is_simulated, avatar_color)
-         VALUES (?, ?, ?, ?, ?, '1º DAW', 0, ?)`
-      )
-      .run(username, sub, email, name, role, color);
-    existing = db.prepare('SELECT * FROM users WHERE id = ?').get(Number(res.lastInsertRowid));
+    const res = await db.run(
+      `INSERT INTO users (username, auth0_id, email, name, role, class_group, is_simulated, avatar_color)
+       VALUES ($1, $2, $3, $4, $5, '1º DAW', 0, $6)
+       RETURNING id`,
+      [username, sub, email, name, role, color]
+    );
+    existing = await db.get('SELECT * FROM users WHERE id = $1', [res.lastInsertRowid]);
   } else if (existing.role !== role) {
-    // Mantener sincronizado el rol desde el JWT de Auth0
-    db.prepare('UPDATE users SET role = ? WHERE id = ?').run(role, existing.id);
-    existing = db.prepare('SELECT * FROM users WHERE id = ?').get(existing.id);
+    await db.run('UPDATE users SET role = $1 WHERE id = $2', [role, existing.id]);
+    existing = await db.get('SELECT * FROM users WHERE id = $1', [existing.id]);
   }
 
-  return formatUserRow(existing, getGlobalPedagogyMode(db));
+  return formatUserRow(existing, await getGlobalPedagogyMode(db));
 }
 
-function resolveDemoUser(rawIdentifier) {
+async function resolveDemoUser(rawIdentifier) {
   if (!rawIdentifier) return null;
   let cleaned = String(rawIdentifier).trim();
   cleaned = cleaned.replace(/^Bearer\s+/i, '').trim();
@@ -163,12 +159,13 @@ function resolveDemoUser(rawIdentifier) {
   if (!cleaned) return null;
 
   const db = getDb();
-  const row = db
-    .prepare('SELECT * FROM users WHERE lower(username) = lower(?) OR lower(email) = lower(?)')
-    .get(cleaned, cleaned);
+  const row = await db.get(
+    'SELECT * FROM users WHERE lower(username) = lower($1) OR lower(email) = lower($2)',
+    [cleaned, cleaned]
+  );
 
   if (!row) return null;
-  return formatUserRow(row, getGlobalPedagogyMode(db));
+  return formatUserRow(row, await getGlobalPedagogyMode(db));
 }
 
 function verifyAuth0BearerToken(rawToken) {
@@ -212,18 +209,20 @@ export function requireAuth(req, res, next) {
     const demoHeader = req.headers['x-demo-user'] || '';
     const identifier = demoHeader || authHeader;
 
-    const user = resolveDemoUser(identifier);
-    if (!user) {
-      return res.status(401).json({
-        error: 'No autenticado en Modo Demo. Envía "Authorization: Bearer demo:<usuario>" o "x-demo-user".',
-        authMode: 'demo',
-      });
-    }
-    req.user = user;
-    return next();
+    return Promise.resolve(resolveDemoUser(identifier))
+      .then((user) => {
+        if (!user) {
+          return res.status(401).json({
+            error: 'No autenticado en Modo Demo. Envía "Authorization: Bearer demo:<usuario>" o "x-demo-user".',
+            authMode: 'demo',
+          });
+        }
+        req.user = user;
+        return next();
+      })
+      .catch(next);
   }
 
-  // Modo Auth0 con RS256 JWKS verification
   const jwtCheck = getJwtMiddleware();
   return jwtCheck(req, res, (err) => {
     if (err) {
@@ -233,19 +232,23 @@ export function requireAuth(req, res, next) {
         authMode: 'auth0',
       });
     }
-    try {
-      const payload = req.auth?.payload;
-      if (!payload) {
-        return res.status(401).json({ error: 'Token Auth0 sin carga útil válida.', authMode: 'auth0' });
-      }
-      req.user = upsertAuth0User(payload);
-      return next();
-    } catch (upsertErr) {
-      return res.status(500).json({
-        error: 'Error al sincronizar el perfil Auth0 en la base de datos.',
-        details: upsertErr.message,
-      });
+
+    const payload = req.auth?.payload;
+    if (!payload) {
+      return res.status(401).json({ error: 'Token Auth0 sin carga útil válida.', authMode: 'auth0' });
     }
+
+    return Promise.resolve(upsertAuth0User(payload))
+      .then((user) => {
+        req.user = user;
+        return next();
+      })
+      .catch((upsertErr) =>
+        res.status(500).json({
+          error: 'Error al sincronizar el perfil Auth0 en la base de datos.',
+          details: upsertErr.message,
+        })
+      );
   });
 }
 

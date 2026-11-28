@@ -8,18 +8,6 @@
 
 export const RAPID_SUBMISSION_THRESHOLD_MS = 10000;
 
-/**
- * Función pura y testeable de clasificación conductual.
- * @param {object} params
- * @param {number|null} params.timeSinceLastMs - Milisegundos desde el último envío (null si es el primero)
- * @param {number} params.rapidBurstCount - Envíos consecutivos rápidos (< 10s sin consultar código C ni chat)
- * @param {number} params.repeatedErrorCount - Envíos consecutivos con el mismo errorTag
- * @param {boolean} params.viewedCCode - Si el alumno ha consultado el código C
- * @param {number} params.chatCount - Número de preguntas realizadas al tutor IA
- * @param {boolean} params.passed - Si el último envío superó todos los tests
- * @param {number} params.totalSubmissions - Total de intentos en este reto
- * @returns {'reasoning' | 'stuck' | 'guessing'}
- */
 export function classifyBehavior({
   timeSinceLastMs = null,
   rapidBurstCount = 0,
@@ -29,12 +17,10 @@ export function classifyBehavior({
   passed = false,
   totalSubmissions = 1,
 }) {
-  // 1. Si acaba de aprobar sin venir de una ráfaga de prueba a voleo -> Razonando
   if (passed && rapidBurstCount < 2) {
     return 'reasoning';
   }
 
-  // 2. Ráfaga rápida de intentos (<10s) sin reflexionar (sin código C ni chat) -> A voleo
   const isRapidNow =
     typeof timeSinceLastMs === 'number' &&
     timeSinceLastMs >= 0 &&
@@ -48,12 +34,10 @@ export function classifyBehavior({
     return 'guessing';
   }
 
-  // 3. No ha aprobado y repite el mismo error conceptual >= 2 veces -> Atascado
   if (!passed && repeatedErrorCount >= 2) {
     return 'stuck';
   }
 
-  // 4. Muchos intentos fallidos acumulados sin aprobar (ej. >= 5) sin ráfaga -> Atascado
   if (!passed && totalSubmissions >= 5 && !isRapidNow) {
     return 'stuck';
   }
@@ -61,9 +45,6 @@ export function classifyBehavior({
   return 'reasoning';
 }
 
-/**
- * Calcula los nuevos contadores de ráfaga y error repetido a partir del estado anterior.
- */
 export function computeUpdatedAnalyticsState({
   previous = null,
   nowMs = Date.now(),
@@ -84,7 +65,6 @@ export function computeUpdatedAnalyticsState({
   const hasViewedCode = Boolean(viewedCCode || previous?.viewed_c_code);
   const totalChats = Math.max(chatCount, previous?.chat_count || 0);
 
-  // Ráfaga rápida: envíos separados por < 10s sin haber consultado código C ni chat nuevo
   let rapidBurstCount = previous?.rapid_burst_count || 0;
   const consultedHelp = Boolean(viewedCCode) || totalChats > (previous?.chat_count || 0);
 
@@ -99,7 +79,6 @@ export function computeUpdatedAnalyticsState({
     rapidBurstCount = 0;
   }
 
-  // Error repetido consecutivo
   let repeatedErrorCount = 0;
   if (!passed && errorTag) {
     if (previous?.last_error_tag && previous.last_error_tag === errorTag) {
@@ -132,19 +111,16 @@ export function computeUpdatedAnalyticsState({
   };
 }
 
-/**
- * Persiste/actualiza la fila de analytics tras una entrega.
- */
-export function recordSubmissionAnalytics(db, { userId, challengeId, evaluation, viewedCCode }) {
-  const previous = db
-    .prepare('SELECT * FROM analytics WHERE user_id = ? AND challenge_id = ?')
-    .get(userId, challengeId);
+export async function recordSubmissionAnalytics(db, { userId, challengeId, evaluation, viewedCCode }) {
+  const previous = await db.get(
+    'SELECT * FROM analytics WHERE user_id = $1 AND challenge_id = $2',
+    [userId, challengeId]
+  );
 
-  const chatRow = db
-    .prepare(
-      "SELECT COUNT(*) as cnt FROM chat_logs WHERE user_id = ? AND challenge_id = ? AND sender = 'student'"
-    )
-    .get(userId, challengeId);
+  const chatRow = await db.get(
+    "SELECT COUNT(*) AS cnt FROM chat_logs WHERE user_id = $1 AND challenge_id = $2 AND sender = 'student'",
+    [userId, challengeId]
+  );
   const chatCount = Number(chatRow?.cnt || 0);
 
   const nowIso = new Date().toISOString();
@@ -158,151 +134,154 @@ export function recordSubmissionAnalytics(db, { userId, challengeId, evaluation,
   });
 
   if (previous) {
-    db.prepare(
+    await db.run(
       `UPDATE analytics
-       SET attempts = ?,
-           passed = ?,
-           behavior_status = ?,
-           last_error_tag = ?,
-           repeated_error_count = ?,
-           rapid_burst_count = ?,
-           viewed_c_code = ?,
-           chat_count = ?,
-           last_submission_at = ?,
-           updated_at = ?
-       WHERE user_id = ? AND challenge_id = ?`
-    ).run(
-      next.attempts,
-      next.passed ? 1 : 0,
-      next.behaviorStatus,
-      next.lastErrorTag,
-      next.repeatedErrorCount,
-      next.rapidBurstCount,
-      next.viewedCCode ? 1 : 0,
-      next.chatCount,
-      nowIso,
-      nowIso,
-      userId,
-      challengeId
+       SET attempts = $1,
+           passed = $2,
+           behavior_status = $3,
+           last_error_tag = $4,
+           repeated_error_count = $5,
+           rapid_burst_count = $6,
+           viewed_c_code = $7,
+           chat_count = $8,
+           last_submission_at = $9,
+           updated_at = $10
+       WHERE user_id = $11 AND challenge_id = $12`,
+      [
+        next.attempts,
+        next.passed ? 1 : 0,
+        next.behaviorStatus,
+        next.lastErrorTag,
+        next.repeatedErrorCount,
+        next.rapidBurstCount,
+        next.viewedCCode ? 1 : 0,
+        next.chatCount,
+        nowIso,
+        nowIso,
+        userId,
+        challengeId,
+      ]
     );
   } else {
-    db.prepare(
+    await db.run(
       `INSERT INTO analytics (
          user_id, challenge_id, attempts, passed, behavior_status,
          last_error_tag, repeated_error_count, rapid_burst_count,
          c_code_toggles, viewed_c_code, chat_count, last_submission_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(
-      userId,
-      challengeId,
-      next.attempts,
-      next.passed ? 1 : 0,
-      next.behaviorStatus,
-      next.lastErrorTag,
-      next.repeatedErrorCount,
-      next.rapidBurstCount,
-      viewedCCode ? 1 : 0,
-      next.viewedCCode ? 1 : 0,
-      next.chatCount,
-      nowIso,
-      nowIso
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+      [
+        userId,
+        challengeId,
+        next.attempts,
+        next.passed ? 1 : 0,
+        next.behaviorStatus,
+        next.lastErrorTag,
+        next.repeatedErrorCount,
+        next.rapidBurstCount,
+        viewedCCode ? 1 : 0,
+        next.viewedCCode ? 1 : 0,
+        next.chatCount,
+        nowIso,
+        nowIso,
+      ]
     );
   }
 
-  const saved = db
-    .prepare('SELECT * FROM analytics WHERE user_id = ? AND challenge_id = ?')
-    .get(userId, challengeId);
+  const saved = await db.get(
+    'SELECT * FROM analytics WHERE user_id = $1 AND challenge_id = $2',
+    [userId, challengeId]
+  );
 
   return formatAnalyticsRow(saved);
 }
 
-/**
- * Registra apertura/cierre del visor de código C en analytics.
- */
-export function recordCodeToggle(db, { userId, challengeId, open }) {
-  const previous = db
-    .prepare('SELECT * FROM analytics WHERE user_id = ? AND challenge_id = ?')
-    .get(userId, challengeId);
+export async function recordCodeToggle(db, { userId, challengeId, open }) {
+  const previous = await db.get(
+    'SELECT * FROM analytics WHERE user_id = $1 AND challenge_id = $2',
+    [userId, challengeId]
+  );
 
   const nowIso = new Date().toISOString();
   const increment = open ? 1 : 0;
 
   if (previous) {
-    const newToggles = (previous.c_code_toggles || 0) + increment;
+    const newToggles = Number(previous.c_code_toggles || 0) + increment;
     const viewed = previous.viewed_c_code || open ? 1 : 0;
-    // Al consultar el código C, reducimos la ráfaga "a voleo" porque está reflexionando
-    const newRapid = open ? 0 : previous.rapid_burst_count || 0;
+    const newRapid = open ? 0 : Number(previous.rapid_burst_count || 0);
     const newStatus =
       open && previous.behavior_status === 'guessing' ? 'reasoning' : previous.behavior_status;
 
-    db.prepare(
+    await db.run(
       `UPDATE analytics
-       SET c_code_toggles = ?,
-           viewed_c_code = ?,
-           rapid_burst_count = ?,
-           behavior_status = ?,
-           updated_at = ?
-       WHERE user_id = ? AND challenge_id = ?`
-    ).run(newToggles, viewed, newRapid, newStatus, nowIso, userId, challengeId);
+       SET c_code_toggles = $1,
+           viewed_c_code = $2,
+           rapid_burst_count = $3,
+           behavior_status = $4,
+           updated_at = $5
+       WHERE user_id = $6 AND challenge_id = $7`,
+      [newToggles, viewed, newRapid, newStatus, nowIso, userId, challengeId]
+    );
   } else {
-    db.prepare(
+    await db.run(
       `INSERT INTO analytics (
          user_id, challenge_id, attempts, passed, behavior_status,
          c_code_toggles, viewed_c_code, chat_count, updated_at
-       ) VALUES (?, ?, 0, 0, 'reasoning', ?, ?, 0, ?)`
-    ).run(userId, challengeId, increment, open ? 1 : 0, nowIso);
+       ) VALUES ($1, $2, 0, 0, 'reasoning', $3, $4, 0, $5)`,
+      [userId, challengeId, increment, open ? 1 : 0, nowIso]
+    );
   }
 
-  const saved = db
-    .prepare('SELECT * FROM analytics WHERE user_id = ? AND challenge_id = ?')
-    .get(userId, challengeId);
+  const saved = await db.get(
+    'SELECT * FROM analytics WHERE user_id = $1 AND challenge_id = $2',
+    [userId, challengeId]
+  );
 
   return formatAnalyticsRow(saved);
 }
 
-/**
- * Incrementa chat_count en analytics cuando el estudiante envía una pregunta al tutor IA.
- */
-export function recordChatActivity(db, { userId, challengeId }) {
-  const previous = db
-    .prepare('SELECT * FROM analytics WHERE user_id = ? AND challenge_id = ?')
-    .get(userId, challengeId);
+export async function recordChatActivity(db, { userId, challengeId }) {
+  const previous = await db.get(
+    'SELECT * FROM analytics WHERE user_id = $1 AND challenge_id = $2',
+    [userId, challengeId]
+  );
   const nowIso = new Date().toISOString();
 
   if (previous) {
-    const newChatCount = (previous.chat_count || 0) + 1;
-    // Pedir ayuda al tutor IA rompe el patrón "a voleo"
+    const newChatCount = Number(previous.chat_count || 0) + 1;
     const newStatus =
       previous.behavior_status === 'guessing' ? 'reasoning' : previous.behavior_status;
-    db.prepare(
+    await db.run(
       `UPDATE analytics
-       SET chat_count = ?,
+       SET chat_count = $1,
            rapid_burst_count = 0,
-           behavior_status = ?,
-           updated_at = ?
-       WHERE user_id = ? AND challenge_id = ?`
-    ).run(newChatCount, newStatus, nowIso, userId, challengeId);
+           behavior_status = $2,
+           updated_at = $3
+       WHERE user_id = $4 AND challenge_id = $5`,
+      [newChatCount, newStatus, nowIso, userId, challengeId]
+    );
   } else {
-    db.prepare(
+    await db.run(
       `INSERT INTO analytics (
          user_id, challenge_id, attempts, passed, behavior_status,
          c_code_toggles, viewed_c_code, chat_count, updated_at
-       ) VALUES (?, ?, 0, 0, 'reasoning', 0, 0, 1, ?)`
-    ).run(userId, challengeId, nowIso);
+       ) VALUES ($1, $2, 0, 0, 'reasoning', 0, 0, 1, $3)`,
+      [userId, challengeId, nowIso]
+    );
   }
 
-  const saved = db
-    .prepare('SELECT * FROM analytics WHERE user_id = ? AND challenge_id = ?')
-    .get(userId, challengeId);
+  const saved = await db.get(
+    'SELECT * FROM analytics WHERE user_id = $1 AND challenge_id = $2',
+    [userId, challengeId]
+  );
   return formatAnalyticsRow(saved);
 }
 
 export function formatAnalyticsRow(row) {
   if (!row) return null;
   return {
-    id: row.id,
-    userId: row.user_id,
-    challengeId: row.challenge_id,
+    id: Number(row.id),
+    userId: Number(row.user_id),
+    challengeId: Number(row.challenge_id),
     attempts: Number(row.attempts || 0),
     passed: Boolean(row.passed),
     behaviorStatus: row.behavior_status || 'reasoning',

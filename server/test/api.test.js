@@ -1,9 +1,13 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../index.js';
-import { closeDatabase } from '../db/database.js';
+import { closeDatabase, resetDemoData } from '../db/database.js';
 
-describe('API HTTP & RBAC Integration (SQLite en memoria, Modo Demo)', () => {
+const TEST_DATABASE_URL =
+  process.env.TEST_DATABASE_URL ||
+  'postgresql://codementor:codementor_hack_2026@localhost:5433/codementor_c_test';
+
+describe('API HTTP & RBAC Integration (PostgreSQL 16 Docker, Modo Demo)', () => {
   let server;
   let baseUrl;
 
@@ -13,7 +17,8 @@ describe('API HTTP & RBAC Integration (SQLite en memoria, Modo Demo)', () => {
     delete process.env.AUTH0_AUDIENCE;
     delete process.env.OPENAI_API_KEY;
 
-    const appBundle = createApp({ dbPath: ':memory:' });
+    const appBundle = await createApp({ databaseUrl: TEST_DATABASE_URL });
+    await resetDemoData();
     server = appBundle.server;
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const { port } = server.address();
@@ -24,7 +29,7 @@ describe('API HTTP & RBAC Integration (SQLite en memoria, Modo Demo)', () => {
     if (server) {
       await new Promise((resolve) => server.close(resolve));
     }
-    closeDatabase();
+    await closeDatabase();
   });
 
   async function api(path, { method = 'GET', user = null, body = null } = {}) {
@@ -153,7 +158,7 @@ describe('API HTTP & RBAC Integration (SQLite en memoria, Modo Demo)', () => {
     const list = await api('/api/admin/users', { user: 'admin' });
     assert.equal(list.status, 200);
     assert.equal(list.data.stats.total, 10);
-    assert.ok(list.data.system.dbEngine.includes('sqlite'));
+    assert.ok(list.data.system.dbEngine.toLowerCase().includes('postgres'));
 
     const created = await api('/api/admin/users', {
       method: 'POST',

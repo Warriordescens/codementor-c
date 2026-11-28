@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * CodeMentor C — Diagnóstico de entorno y Auth0/OpenAI
+ * CodeMentor C — Diagnóstico de entorno, PostgreSQL (Docker) y Auth0/OpenAI
  * Cero dependencias externas. Compatible con Node.js 22.5+.
  *
  * SEGURIDAD: Este script NUNCA imprime valores de claves ni secretos de .env.
@@ -9,11 +9,14 @@
 'use strict';
 
 const fs = require('node:fs');
+const net = require('node:net');
 const path = require('node:path');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const ENV_PATH = path.join(ROOT_DIR, '.env');
 const APP_URL = 'http://localhost:5173';
+const PG_HOST = '127.0.0.1';
+const PG_PORT = Number(process.env.POSTGRES_PORT || 5433);
 
 function parseNodeVersion(versionStr) {
   const [major = 0, minor = 0, patch = 0] = versionStr.split('.').map(Number);
@@ -57,7 +60,21 @@ function hasKey(envMap, key) {
   return Boolean(envMap.get(key) || (process.env[key] && process.env[key].trim().length > 0));
 }
 
-function main() {
+function checkTcpPort(host, port, timeoutMs = 1500) {
+  return new Promise((resolve) => {
+    const socket = net.createConnection({ host, port });
+    const done = (ok) => {
+      socket.destroy();
+      resolve(ok);
+    };
+    socket.setTimeout(timeoutMs);
+    socket.once('connect', () => done(true));
+    socket.once('timeout', () => done(false));
+    socket.once('error', () => done(false));
+  });
+}
+
+async function main() {
   console.log('==============================================================');
   console.log('  CodeMentor C — Diagnóstico de Entorno (check:env)');
   console.log('==============================================================\n');
@@ -66,16 +83,26 @@ function main() {
   const nodeVersion = process.versions.node;
   const nodeOk = isNodeSupported(nodeVersion);
   console.log(
-    `1. Node.js: v${nodeVersion}  ${nodeOk ? '[LISTO] (>= 22.5, node:sqlite disponible)' : '[ERROR] Requiere Node.js >= 22.5'}`
+    `1. Node.js: v${nodeVersion}  ${nodeOk ? '[LISTO] (>= 22.5)' : '[ERROR] Requiere Node.js >= 22.5'}`
   );
 
   // 2. .env file presence
   const { exists, present } = parseEnvKeysPresence(ENV_PATH);
   console.log(
-    `2. Archivo .env: ${exists ? '[ENCONTRADO] (.env en la raíz)' : '[NO ENCONTRADO] (se usará Modo Demo automático)'}\n`
+    `2. Archivo .env: ${exists ? '[ENCONTRADO] (.env en la raíz)' : '[NO ENCONTRADO] (se usará configuración por defecto)'}\n`
   );
 
-  // 3. Auth0 check (without ever printing values)
+  // 3. PostgreSQL (Docker Desktop) check
+  const dbUrlSet = hasKey(present, 'DATABASE_URL');
+  const pgReachable = await checkTcpPort(PG_HOST, PG_PORT);
+  console.log(
+    `3. Base de Datos PostgreSQL 16 (Docker · puerto ${PG_PORT}): ${pgReachable ? '[ACCESIBLE]' : '[NO RESPONDE — ejecuta npm run db:up]'}`
+  );
+  console.log(
+    `   - ${'DATABASE_URL'.padEnd(24)} ${dbUrlSet ? '[CONFIGURADA]' : '[POR DEFECTO localhost:5433]'}`
+  );
+
+  // 4. Auth0 check (without ever printing values)
   const auth0Keys = [
     'AUTH0_DOMAIN',
     'AUTH0_AUDIENCE',
@@ -84,23 +111,23 @@ function main() {
   ];
   const auth0AllSet = auth0Keys.every((k) => hasKey(present, k));
   console.log(
-    `3. Auth0 (Universal Login + JWT RS256): ${auth0AllSet ? '[LISTO]' : '[MODO DEMO]'}`
+    `\n4. Auth0 (Universal Login + JWT RS256): ${auth0AllSet ? '[LISTO]' : '[MODO DEMO]'}`
   );
   for (const key of auth0Keys) {
     const ok = hasKey(present, key);
     console.log(`   - ${key.padEnd(24)} ${ok ? '[CONFIGURADA]' : '[VACÍA]'}`);
   }
 
-  // 4. OpenAI check (without ever printing the key)
+  // 5. OpenAI check (without ever printing the key)
   const openAiReady = hasKey(present, 'OPENAI_API_KEY');
   console.log(
-    `\n4. OpenAI (Tutor de IA Socrática): ${openAiReady ? '[LISTO]' : '[MODO DEMO]'}`
+    `\n5. OpenAI (Tutor de IA Socrática): ${openAiReady ? '[LISTO]' : '[MODO DEMO]'}`
   );
   console.log(
     `   - ${'OPENAI_API_KEY'.padEnd(24)} ${openAiReady ? '[CONFIGURADA]' : '[VACÍA]'}`
   );
 
-  // 5. Auth0 URLs reference
+  // 6. Auth0 URLs reference
   console.log('\n--------------------------------------------------------------');
   console.log('  URLs exactas para Auth0 Dashboard (SPA Settings)');
   console.log('--------------------------------------------------------------');

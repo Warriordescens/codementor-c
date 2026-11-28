@@ -194,6 +194,13 @@ export default function AdminPage() {
     { key: 'VITE_AUTH0_DOMAIN', desc: 'Dominio Auth0 expuesto a Vite SPA', ok: Boolean(import.meta.env.VITE_AUTH0_DOMAIN) },
     { key: 'VITE_AUTH0_CLIENT_ID', desc: 'Client ID de la SPA en Auth0', ok: Boolean(import.meta.env.VITE_AUTH0_CLIENT_ID) },
     { key: 'OPENAI_API_KEY', desc: 'Clave API de OpenAI para tutor socrático real', ok: Boolean(system.openaiConfigured) },
+    {
+      key: 'DATABASE_URL',
+      desc: 'Conexión PostgreSQL en Docker Desktop (puerto 5433)',
+      ok: Boolean(
+        system.postgresConfigured ?? String(system.dbEngine || '').toLowerCase().includes('postgres')
+      ),
+    },
   ];
 
   if (loading && !data) {
@@ -282,11 +289,14 @@ export default function AdminPage() {
             <span className="text-xs font-medium text-slate-400">Motor Base de Datos</span>
             <Database className="h-4 w-4 text-indigo-400" />
           </div>
-          <div className="mt-2 font-mono text-lg font-bold text-white">
-            {system.dbEngine || 'SQLite'}
+          <div className="mt-2 font-mono text-sm font-bold text-white">
+            {system.dbEngine || 'PostgreSQL 16 (Docker)'}
           </div>
           <p className="mt-1 text-[11px] text-slate-400">
-            Node {system.nodeVersion || 'v20+'} · Persistencia local
+            Node {system.nodeVersion || 'v22+'} ·{' '}
+            {String(system.dbEngine || '').toLowerCase().includes('postgres')
+              ? 'Docker Desktop · Persistencia PostgreSQL'
+              : 'Persistencia local'}
           </p>
         </div>
 

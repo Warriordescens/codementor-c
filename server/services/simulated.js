@@ -30,71 +30,68 @@ function secondsAgoIso(seconds) {
  * - 2 🟡 Atascados (sim_carlos, sim_lucia)
  * - 2 🔴 A voleo (sim_pedro, sim_jorge)
  */
-export function seedSimulatedActivity(db) {
-  // Evita duplicar si ya existen envíos simulados
-  const existing = db
-    .prepare(
-      `SELECT COUNT(*) as cnt
-       FROM submissions s
-       JOIN users u ON u.id = s.user_id
-       WHERE u.is_simulated = 1`
-    )
-    .get();
+export async function seedSimulatedActivity(db) {
+  const existing = await db.get(
+    `SELECT COUNT(*) AS cnt
+     FROM submissions s
+     JOIN users u ON u.id = s.user_id
+     WHERE u.is_simulated = 1`
+  );
 
   if (Number(existing?.cnt || 0) > 0) {
     return;
   }
 
   const usersByUsername = {};
-  for (const row of db.prepare('SELECT id, username, name FROM users').all()) {
+  for (const row of await db.all('SELECT id, username, name FROM users')) {
     usersByUsername[row.username] = row;
   }
 
   const challengesBySlug = {};
-  for (const row of db.prepare('SELECT id, slug FROM challenges').all()) {
+  for (const row of await db.all('SELECT id, slug FROM challenges')) {
     challengesBySlug[row.slug] = row;
   }
 
-  const insertSubmission = db.prepare(
-    `INSERT INTO submissions (
-       user_id, challenge_id, blocks_json, generated_c_code, passed, score,
-       error_tag, error_summary, test_results_json, viewed_c_code, changed_blocks_count, created_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  );
+  const insertSubmissionSql = `
+    INSERT INTO submissions (
+      user_id, challenge_id, blocks_json, generated_c_code, passed, score,
+      error_tag, error_summary, test_results_json, viewed_c_code, changed_blocks_count, created_at
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+  `;
 
-  const upsertAnalytics = db.prepare(
-    `INSERT INTO analytics (
-       user_id, challenge_id, attempts, passed, behavior_status,
-       last_error_tag, repeated_error_count, rapid_burst_count,
-       c_code_toggles, viewed_c_code, chat_count, last_submission_at, updated_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(user_id, challenge_id) DO UPDATE SET
-       attempts = excluded.attempts,
-       passed = excluded.passed,
-       behavior_status = excluded.behavior_status,
-       last_error_tag = excluded.last_error_tag,
-       repeated_error_count = excluded.repeated_error_count,
-       rapid_burst_count = excluded.rapid_burst_count,
-       c_code_toggles = excluded.c_code_toggles,
-       viewed_c_code = excluded.viewed_c_code,
-       chat_count = excluded.chat_count,
-       last_submission_at = excluded.last_submission_at,
-       updated_at = excluded.updated_at`
-  );
+  const upsertAnalyticsSql = `
+    INSERT INTO analytics (
+      user_id, challenge_id, attempts, passed, behavior_status,
+      last_error_tag, repeated_error_count, rapid_burst_count,
+      c_code_toggles, viewed_c_code, chat_count, last_submission_at, updated_at
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+    ON CONFLICT (user_id, challenge_id) DO UPDATE SET
+      attempts = EXCLUDED.attempts,
+      passed = EXCLUDED.passed,
+      behavior_status = EXCLUDED.behavior_status,
+      last_error_tag = EXCLUDED.last_error_tag,
+      repeated_error_count = EXCLUDED.repeated_error_count,
+      rapid_burst_count = EXCLUDED.rapid_burst_count,
+      c_code_toggles = EXCLUDED.c_code_toggles,
+      viewed_c_code = EXCLUDED.viewed_c_code,
+      chat_count = EXCLUDED.chat_count,
+      last_submission_at = EXCLUDED.last_submission_at,
+      updated_at = EXCLUDED.updated_at
+  `;
 
-  const insertChat = db.prepare(
-    `INSERT INTO chat_logs (
-       user_id, challenge_id, sender, sender_name, message, pedagogy_mode, diagnosis_json, created_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-  );
+  const insertChatSql = `
+    INSERT INTO chat_logs (
+      user_id, challenge_id, sender, sender_name, message, pedagogy_mode, diagnosis_json, created_at
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+  `;
 
-  const addSub = (username, slug, overrides, { viewedCCode, changedBlocksCount, createdAt }) => {
+  const addSub = async (username, slug, overrides, { viewedCCode, changedBlocksCount, createdAt }) => {
     const user = usersByUsername[username];
     const challenge = challengesBySlug[slug];
     if (!user || !challenge) return null;
     const blocks = cloneBlocksWithOverrides(slug, overrides);
     const evaluation = evaluateSubmission(slug, blocks);
-    insertSubmission.run(
+    await db.run(insertSubmissionSql, [
       user.id,
       challenge.id,
       JSON.stringify(blocks),
@@ -106,50 +103,47 @@ export function seedSimulatedActivity(db) {
       JSON.stringify(evaluation.testResults),
       viewedCCode ? 1 : 0,
       changedBlocksCount,
-      createdAt
-    );
+      createdAt,
+    ]);
     return evaluation;
   };
 
-  // =========================================================================
   // 1. María López (sim_maria) — 🟢 RAZONANDO
-  //    Reto 1 y Reto 2 aprobados; trabajando reflexivamente en Reto 3 (zero_init_negatives)
-  // =========================================================================
-  addSub('sim_maria', 'guardia-acceso', { b1: { op: '==' } }, {
+  await addSub('sim_maria', 'guardia-acceso', { b1: { op: '==' } }, {
     viewedCCode: true,
     changedBlocksCount: 1,
     createdAt: minutesAgoIso(42),
   });
-  upsertAnalytics.run(
+  await db.run(upsertAnalyticsSql, [
     usersByUsername.sim_maria.id,
     challengesBySlug['guardia-acceso'].id,
-    1, 1, 'reasoning', null, 0, 0, 2, 1, 1, minutesAgoIso(42), minutesAgoIso(42)
-  );
+    1, 1, 'reasoning', null, 0, 0, 2, 1, 1, minutesAgoIso(42), minutesAgoIso(42),
+  ]);
 
-  addSub('sim_maria', 'suma-incompleta', { b2: { cond: '<=' } }, {
+  await addSub('sim_maria', 'suma-incompleta', { b2: { cond: '<=' } }, {
     viewedCCode: true,
     changedBlocksCount: 1,
     createdAt: minutesAgoIso(25),
   });
-  upsertAnalytics.run(
+  await db.run(upsertAnalyticsSql, [
     usersByUsername.sim_maria.id,
     challengesBySlug['suma-incompleta'].id,
-    2, 1, 'reasoning', null, 0, 0, 3, 1, 1, minutesAgoIso(25), minutesAgoIso(25)
-  );
+    2, 1, 'reasoning', null, 0, 0, 3, 1, 1, minutesAgoIso(25), minutesAgoIso(25),
+  ]);
 
-  addSub(
+  await addSub(
     'sim_maria',
     'valor-fantasma',
     { b1: { maxInit: 'int maximo = 0;' }, b2: { cond: '<', limit: '5' } },
     { viewedCCode: true, changedBlocksCount: 2, createdAt: minutesAgoIso(6) }
   );
-  upsertAnalytics.run(
+  await db.run(upsertAnalyticsSql, [
     usersByUsername.sim_maria.id,
     challengesBySlug['valor-fantasma'].id,
-    1, 0, 'reasoning', 'zero_init_negatives', 1, 0, 4, 1, 2, minutesAgoIso(6), minutesAgoIso(6)
-  );
+    1, 0, 'reasoning', 'zero_init_negatives', 1, 0, 4, 1, 2, minutesAgoIso(6), minutesAgoIso(6),
+  ]);
 
-  insertChat.run(
+  await db.run(insertChatSql, [
     usersByUsername.sim_maria.id,
     challengesBySlug['valor-fantasma'].id,
     'student',
@@ -157,9 +151,9 @@ export function seedSimulatedActivity(db) {
     'Ya corregí el límite del bucle y puse maximo = 0, pero falla el test con notas negativas. ¿Por qué devuelve 0?',
     'socratic',
     null,
-    minutesAgoIso(5)
-  );
-  insertChat.run(
+    minutesAgoIso(5),
+  ]);
+  await db.run(insertChatSql, [
     usersByUsername.sim_maria.id,
     challengesBySlug['valor-fantasma'].id,
     'ai',
@@ -172,36 +166,33 @@ export function seedSimulatedActivity(db) {
       confidence: 0.94,
       suggestedQuestion: '¿Qué valor inicial garantiza que siempre comparamos con una nota real del array?',
     }),
-    minutesAgoIso(4.8)
-  );
+    minutesAgoIso(4.8),
+  ]);
 
-  // =========================================================================
   // 2. Ana Torres (sim_ana) — 🟢 RAZONANDO
-  //    Reto 1 aprobado; trabajando con calma en Reto 2 (1 intento, consulta C)
-  // =========================================================================
-  addSub('sim_ana', 'guardia-acceso', { b1: { op: '==' } }, {
+  await addSub('sim_ana', 'guardia-acceso', { b1: { op: '==' } }, {
     viewedCCode: true,
     changedBlocksCount: 1,
     createdAt: minutesAgoIso(30),
   });
-  upsertAnalytics.run(
+  await db.run(upsertAnalyticsSql, [
     usersByUsername.sim_ana.id,
     challengesBySlug['guardia-acceso'].id,
-    2, 1, 'reasoning', null, 0, 0, 2, 1, 1, minutesAgoIso(30), minutesAgoIso(30)
-  );
+    2, 1, 'reasoning', null, 0, 0, 2, 1, 1, minutesAgoIso(30), minutesAgoIso(30),
+  ]);
 
-  addSub('sim_ana', 'suma-incompleta', { b2: { start: '1', cond: '<', step: 'i++' } }, {
+  await addSub('sim_ana', 'suma-incompleta', { b2: { start: '1', cond: '<', step: 'i++' } }, {
     viewedCCode: true,
     changedBlocksCount: 0,
     createdAt: minutesAgoIso(8),
   });
-  upsertAnalytics.run(
+  await db.run(upsertAnalyticsSql, [
     usersByUsername.sim_ana.id,
     challengesBySlug['suma-incompleta'].id,
-    1, 0, 'reasoning', 'off_by_one', 1, 0, 2, 1, 1, minutesAgoIso(8), minutesAgoIso(8)
-  );
+    1, 0, 'reasoning', 'off_by_one', 1, 0, 2, 1, 1, minutesAgoIso(8), minutesAgoIso(8),
+  ]);
 
-  insertChat.run(
+  await db.run(insertChatSql, [
     usersByUsername.sim_ana.id,
     challengesBySlug['suma-incompleta'].id,
     'student',
@@ -209,9 +200,9 @@ export function seedSimulatedActivity(db) {
     'Para n = 5 me da 10 en lugar de 15. He visto el código C pero no veo dónde se pierde el 5.',
     'socratic',
     null,
-    minutesAgoIso(7)
-  );
-  insertChat.run(
+    minutesAgoIso(7),
+  ]);
+  await db.run(insertChatSql, [
     usersByUsername.sim_ana.id,
     challengesBySlug['suma-incompleta'].id,
     'ai',
@@ -224,37 +215,34 @@ export function seedSimulatedActivity(db) {
       confidence: 0.92,
       suggestedQuestion: '¿Qué condición permite que el bucle también se ejecute cuando i es exactamente igual a n?',
     }),
-    minutesAgoIso(6.8)
-  );
+    minutesAgoIso(6.8),
+  ]);
 
-  // =========================================================================
   // 3. Carlos Méndez (sim_carlos) — 🟡 ATASCADO
-  //    Reto 1: 3 envíos repitiendo `assignment_in_if` (misma confusión = vs ==)
-  // =========================================================================
-  addSub('sim_carlos', 'guardia-acceso', { b1: { op: '=' } }, {
+  await addSub('sim_carlos', 'guardia-acceso', { b1: { op: '=' } }, {
     viewedCCode: false,
     changedBlocksCount: 0,
     createdAt: minutesAgoIso(18),
   });
-  addSub(
+  await addSub(
     'sim_carlos',
     'guardia-acceso',
     { b1: { op: '=' }, b2: { grantedMsg: '"ACCESO CONCEDIDO"' } },
     { viewedCCode: true, changedBlocksCount: 1, createdAt: minutesAgoIso(12) }
   );
-  addSub(
+  await addSub(
     'sim_carlos',
     'guardia-acceso',
     { b1: { op: '=' }, b4: { deniedMsg: '"ACCESO DENEGADO"' } },
     { viewedCCode: true, changedBlocksCount: 1, createdAt: minutesAgoIso(4) }
   );
-  upsertAnalytics.run(
+  await db.run(upsertAnalyticsSql, [
     usersByUsername.sim_carlos.id,
     challengesBySlug['guardia-acceso'].id,
-    3, 0, 'stuck', 'assignment_in_if', 3, 0, 2, 1, 2, minutesAgoIso(4), minutesAgoIso(4)
-  );
+    3, 0, 'stuck', 'assignment_in_if', 3, 0, 2, 1, 2, minutesAgoIso(4), minutesAgoIso(4),
+  ]);
 
-  insertChat.run(
+  await db.run(insertChatSql, [
     usersByUsername.sim_carlos.id,
     challengesBySlug['guardia-acceso'].id,
     'student',
@@ -262,9 +250,9 @@ export function seedSimulatedActivity(db) {
     'No entiendo por qué si pongo codigo = 1234 y pruebo con 0 me dice ACCESO CONCEDIDO. ¿No está comprobando si es 1234?',
     'socratic',
     null,
-    minutesAgoIso(3.5)
-  );
-  insertChat.run(
+    minutesAgoIso(3.5),
+  ]);
+  await db.run(insertChatSql, [
     usersByUsername.sim_carlos.id,
     challengesBySlug['guardia-acceso'].id,
     'ai',
@@ -277,46 +265,43 @@ export function seedSimulatedActivity(db) {
       confidence: 0.96,
       suggestedQuestion: '¿Qué operador de dos símbolos usa C cuando queremos preguntar sin modificar la variable?',
     }),
-    minutesAgoIso(3.2)
-  );
+    minutesAgoIso(3.2),
+  ]);
 
-  // =========================================================================
   // 4. Lucía Gómez (sim_lucia) — 🟡 ATASCADO
-  //    Reto 1 aprobado; Reto 2 atascada 3 intentos repitiendo `off_by_one`
-  // =========================================================================
-  addSub('sim_lucia', 'guardia-acceso', { b1: { op: '==' } }, {
+  await addSub('sim_lucia', 'guardia-acceso', { b1: { op: '==' } }, {
     viewedCCode: true,
     changedBlocksCount: 1,
     createdAt: minutesAgoIso(35),
   });
-  upsertAnalytics.run(
+  await db.run(upsertAnalyticsSql, [
     usersByUsername.sim_lucia.id,
     challengesBySlug['guardia-acceso'].id,
-    1, 1, 'reasoning', null, 0, 0, 1, 1, 0, minutesAgoIso(35), minutesAgoIso(35)
-  );
+    1, 1, 'reasoning', null, 0, 0, 1, 1, 0, minutesAgoIso(35), minutesAgoIso(35),
+  ]);
 
-  addSub('sim_lucia', 'suma-incompleta', { b2: { start: '1', cond: '<', step: 'i++' } }, {
+  await addSub('sim_lucia', 'suma-incompleta', { b2: { start: '1', cond: '<', step: 'i++' } }, {
     viewedCCode: true,
     changedBlocksCount: 0,
     createdAt: minutesAgoIso(15),
   });
-  addSub('sim_lucia', 'suma-incompleta', { b2: { start: '0', cond: '<', step: 'i++' } }, {
+  await addSub('sim_lucia', 'suma-incompleta', { b2: { start: '0', cond: '<', step: 'i++' } }, {
     viewedCCode: true,
     changedBlocksCount: 1,
     createdAt: minutesAgoIso(10),
   });
-  addSub('sim_lucia', 'suma-incompleta', { b2: { start: '1', cond: '!=', step: 'i++' } }, {
+  await addSub('sim_lucia', 'suma-incompleta', { b2: { start: '1', cond: '!=', step: 'i++' } }, {
     viewedCCode: true,
     changedBlocksCount: 1,
     createdAt: minutesAgoIso(3),
   });
-  upsertAnalytics.run(
+  await db.run(upsertAnalyticsSql, [
     usersByUsername.sim_lucia.id,
     challengesBySlug['suma-incompleta'].id,
-    3, 0, 'stuck', 'off_by_one', 3, 0, 3, 1, 1, minutesAgoIso(3), minutesAgoIso(3)
-  );
+    3, 0, 'stuck', 'off_by_one', 3, 0, 3, 1, 1, minutesAgoIso(3), minutesAgoIso(3),
+  ]);
 
-  insertChat.run(
+  await db.run(insertChatSql, [
     usersByUsername.sim_lucia.id,
     challengesBySlug['suma-incompleta'].id,
     'student',
@@ -324,9 +309,9 @@ export function seedSimulatedActivity(db) {
     'Probé empezando en 0 y con != pero sigue faltándome sumar n. ¿Por qué no entra en la última vuelta?',
     'socratic',
     null,
-    minutesAgoIso(2.5)
-  );
-  insertChat.run(
+    minutesAgoIso(2.5),
+  ]);
+  await db.run(insertChatSql, [
     usersByUsername.sim_lucia.id,
     challengesBySlug['suma-incompleta'].id,
     'ai',
@@ -339,73 +324,67 @@ export function seedSimulatedActivity(db) {
       confidence: 0.93,
       suggestedQuestion: 'Compara "<" con "<=" cuando i = 5 y n = 5: ¿en cuál de las dos entra el 5?',
     }),
-    minutesAgoIso(2.2)
-  );
+    minutesAgoIso(2.2),
+  ]);
 
-  // =========================================================================
   // 5. Pedro Navarro (sim_pedro) — 🔴 A VOLEO (GUESSING)
-  //    Reto 1: 4 envíos rápidos (< 5s entre ellos) sin abrir código C ni chat
-  // =========================================================================
-  addSub('sim_pedro', 'guardia-acceso', { b1: { op: '=' } }, {
+  await addSub('sim_pedro', 'guardia-acceso', { b1: { op: '=' } }, {
     viewedCCode: false,
     changedBlocksCount: 1,
     createdAt: secondsAgoIso(95),
   });
-  addSub('sim_pedro', 'guardia-acceso', { b1: { op: '>=' } }, {
+  await addSub('sim_pedro', 'guardia-acceso', { b1: { op: '>=' } }, {
     viewedCCode: false,
     changedBlocksCount: 1,
     createdAt: secondsAgoIso(90),
   });
-  addSub('sim_pedro', 'guardia-acceso', { b1: { op: '!=' } }, {
+  await addSub('sim_pedro', 'guardia-acceso', { b1: { op: '!=' } }, {
     viewedCCode: false,
     changedBlocksCount: 1,
     createdAt: secondsAgoIso(86),
   });
-  addSub(
+  await addSub(
     'sim_pedro',
     'guardia-acceso',
     { b1: { op: '>=' }, b2: { grantedMsg: '"ACCESO DENEGADO"' } },
     { viewedCCode: false, changedBlocksCount: 2, createdAt: secondsAgoIso(82) }
   );
-  upsertAnalytics.run(
+  await db.run(upsertAnalyticsSql, [
     usersByUsername.sim_pedro.id,
     challengesBySlug['guardia-acceso'].id,
-    4, 0, 'guessing', 'wrong_comparator', 2, 3, 0, 0, 0, secondsAgoIso(82), secondsAgoIso(82)
-  );
+    4, 0, 'guessing', 'wrong_comparator', 2, 3, 0, 0, 0, secondsAgoIso(82), secondsAgoIso(82),
+  ]);
 
-  // =========================================================================
   // 6. Jorge Ruiz (sim_jorge) — 🔴 A VOLEO (GUESSING)
-  //    Reto 1 aprobado; Reto 3 en ráfaga rápida sin abrir C (uninitialized_var / array_bounds)
-  // =========================================================================
-  addSub('sim_jorge', 'guardia-acceso', { b1: { op: '==' } }, {
+  await addSub('sim_jorge', 'guardia-acceso', { b1: { op: '==' } }, {
     viewedCCode: true,
     changedBlocksCount: 1,
     createdAt: minutesAgoIso(28),
   });
-  upsertAnalytics.run(
+  await db.run(upsertAnalyticsSql, [
     usersByUsername.sim_jorge.id,
     challengesBySlug['guardia-acceso'].id,
-    1, 1, 'reasoning', null, 0, 0, 1, 1, 0, minutesAgoIso(28), minutesAgoIso(28)
-  );
+    1, 1, 'reasoning', null, 0, 0, 1, 1, 0, minutesAgoIso(28), minutesAgoIso(28),
+  ]);
 
-  addSub('sim_jorge', 'valor-fantasma', { b1: { maxInit: 'int maximo;' }, b2: { cond: '<=', limit: '5' } }, {
+  await addSub('sim_jorge', 'valor-fantasma', { b1: { maxInit: 'int maximo;' }, b2: { cond: '<=', limit: '5' } }, {
     viewedCCode: false,
     changedBlocksCount: 1,
     createdAt: secondsAgoIso(72),
   });
-  addSub('sim_jorge', 'valor-fantasma', { b1: { maxInit: 'int maximo = 100;' }, b2: { cond: '<=', limit: '5' } }, {
+  await addSub('sim_jorge', 'valor-fantasma', { b1: { maxInit: 'int maximo = 100;' }, b2: { cond: '<=', limit: '5' } }, {
     viewedCCode: false,
     changedBlocksCount: 1,
     createdAt: secondsAgoIso(67),
   });
-  addSub('sim_jorge', 'valor-fantasma', { b1: { maxInit: 'int maximo = notas[0];' }, b2: { cond: '<=', limit: '6' } }, {
+  await addSub('sim_jorge', 'valor-fantasma', { b1: { maxInit: 'int maximo = notas[0];' }, b2: { cond: '<=', limit: '6' } }, {
     viewedCCode: false,
     changedBlocksCount: 2,
     createdAt: secondsAgoIso(63),
   });
-  upsertAnalytics.run(
+  await db.run(upsertAnalyticsSql, [
     usersByUsername.sim_jorge.id,
     challengesBySlug['valor-fantasma'].id,
-    3, 0, 'guessing', 'array_bounds', 2, 3, 0, 0, 0, secondsAgoIso(63), secondsAgoIso(63)
-  );
+    3, 0, 'guessing', 'array_bounds', 2, 3, 0, 0, 0, secondsAgoIso(63), secondsAgoIso(63),
+  ]);
 }
