@@ -1,5 +1,6 @@
 import OpenAI from 'openai';
 import { getLanguage } from './languages.js';
+import { uiLanguageName } from './uiLanguages.js';
 import {
   evaluateSubmission,
   ERROR_CONCEPTS,
@@ -378,6 +379,7 @@ export async function askAiCoach({
   pedagogyMode = 'socratic',
   chatHistory = [],
   userName = 'Estudiante',
+  uiLanguage = 'es',
 }) {
   const effectiveMode = PEDAGOGY_GUIDELINES[pedagogyMode] ? pedagogyMode : 'socratic';
   const evaluation = evaluateSubmission(challenge, blocks);
@@ -400,7 +402,7 @@ export async function askAiCoach({
       `Eres CodeMentor IA, un tutor pedagógico experto en programación en ${langName} para principiantes.`,
       'REGLAS INQUEBRANTABLES:',
       '1. NUNCA reveles la solución directa, ni el código corregido, ni digas exactamente qué opción del desplegable debe seleccionar el alumno.',
-      '2. Responde siempre en español claro, cercano, motivador y conciso (máximo 4-5 frases).',
+      `2. Responde siempre en ${uiLanguageName(uiLanguage)}, de forma clara, cercana, motivadora y concisa (máximo 4-5 frases).`,
       '3. Adapta tu explicación al estilo pedagógico activo:',
       PEDAGOGY_GUIDELINES[effectiveMode],
       '4. Responde SIEMPRE en formato JSON válido con exactamente esta estructura:',

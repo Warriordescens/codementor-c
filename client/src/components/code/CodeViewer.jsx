@@ -4,6 +4,7 @@ import { buildCLines } from '../../utils/formatters';
 import { getLanguageMeta, highlightCode } from '../../utils/languages';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
+import { t as tr } from '../../i18n';
 
 const CHALLENGE_FILENAMES = {
   'guardia-acceso': 'guardia_acceso.c',
@@ -57,7 +58,7 @@ export default function CodeViewer({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold text-white">Código {lang.name} equivalente</h3>
+              <h3 className="text-sm font-bold text-white">{tr('Código')} {lang.name} equivalente</h3>
               <span className="hidden font-mono text-[11px] text-slate-400 sm:inline">
                 {CHALLENGE_FILENAMES[challenge?.slug] ||
                   (challenge?.slug ? `${challenge.slug.replace(/-/g, '_')}.${lang.ext}` : `solucion.${lang.ext}`)}
@@ -65,24 +66,24 @@ export default function CodeViewer({
             </div>
             <p className="text-[11px] text-slate-400">
               {isOpen
-                ? 'Pasa el cursor sobre cualquier línea o bloque para ver su correspondencia'
-                : `Despliega el código ${lang.name} real generado por tus bloques cuando quieras inspeccionarlo`}
+                ? tr('Pasa el cursor sobre cualquier línea o bloque para ver su correspondencia')
+                : tr('Despliega el código {0} real generado por tus bloques cuando quieras inspeccionarlo', [lang.name])}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
           {isOpen && (
-            <Button variant="ghost" size="xs" onClick={handleCopy} title={`Copiar código ${lang.name}`}>
+            <Button variant="ghost" size="xs" onClick={handleCopy} title={tr('Copiar código {0}', [lang.name])}>
               {copied ? (
                 <>
                   <Check className="h-3.5 w-3.5 text-emerald-400" />
-                  <span className="text-emerald-300">Copiado</span>
+                  <span className="text-emerald-300">{tr('Copiado')}</span>
                 </>
               ) : (
                 <>
                   <Copy className="h-3.5 w-3.5" />
-                  <span>Copiar</span>
+                  <span>{tr('Copiar')}</span>
                 </>
               )}
             </Button>
@@ -95,12 +96,12 @@ export default function CodeViewer({
             {isOpen ? (
               <>
                 <EyeOff className="h-3.5 w-3.5" />
-                Ocultar código {lang.name}
+                {tr('Ocultar código')} {lang.name}
               </>
             ) : (
               <>
                 <Eye className="h-3.5 w-3.5" />
-                Mostrar código {lang.name}
+                {tr('Mostrar código')} {lang.name}
               </>
             )}
           </Button>
@@ -109,13 +110,13 @@ export default function CodeViewer({
 
       {/* Body */}
       {isOpen ? (
-        <div className="bg-[#080c14] py-3 animate-fade-in">
+        <div className="bg-slate-950 py-3 animate-fade-in">
           <div className="mb-2 flex items-center justify-between px-4">
             <Badge tone="cyan">
               <Link2 className="h-3 w-3" />
-              Sincronización bidireccional activa
+              {tr('Sincronización bidireccional activa')}
             </Badge>
-            <span className="font-mono text-[10px] text-slate-500">{lang.label} · {lines.length} líneas</span>
+            <span className="font-mono text-[10px] text-slate-500">{lang.label} · {lines.length} {tr('líneas')}</span>
           </div>
 
           <div className="overflow-x-auto font-mono text-xs leading-6 sm:text-[13px]">
@@ -162,7 +163,7 @@ export default function CodeViewer({
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-950/40 px-4 py-3.5 text-xs text-slate-400">
           <span>
-            El código {lang.name} se traduce en tiempo real mientras editas tus bloques. Consultar el código
+            {tr('El código')} {lang.name} se traduce en tiempo real mientras editas tus bloques. Consultar el código
             te ayuda a conectar la lógica visual con la sintaxis real de {lang.name}.
           </span>
           <button
@@ -170,7 +171,7 @@ export default function CodeViewer({
             onClick={() => onToggle?.(true)}
             className="cursor-pointer font-semibold text-cyan-300 underline-offset-4 hover:text-cyan-200 hover:underline"
           >
-            Ver código {lang.name} ahora →
+            {tr('Ver código')} {lang.name} ahora →
           </button>
         </div>
       )}

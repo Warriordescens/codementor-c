@@ -32,39 +32,36 @@ import StudentList from '../components/dashboard/StudentList';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
+import { t as tr } from '../i18n';
 
 hljs.registerLanguage('c', cLang);
 
 const JURY_TOUR_CARDS = [
   {
     step: '01',
-    title: 'Telemetría Cognitiva (🟢/🟡/🔴)',
-    description:
-      'Distingue reflexión real vs prueba y error a voleo sin vigilar pantallas.',
+    title: tr('Telemetría Cognitiva (🟢/🟡/🔴)'),
+    description: tr('Distingue reflexión real vs prueba y error a voleo sin vigilar pantallas.'),
     accent: 'border-emerald-500/30 bg-emerald-500/[0.06]',
     badge: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30',
   },
   {
     step: '02',
-    title: 'Radar de Errores de Clase',
-    description:
-      'Agrupa automáticamente qué conceptos de C fallan en toda el aula (= vs ==, off-by-one, memoria sin inicializar, punteros *).',
+    title: tr('Radar de Errores de Clase'),
+    description: tr('Agrupa automáticamente qué conceptos de C fallan en toda el aula (= vs ==, off-by-one, memoria sin inicializar, punteros *).'),
     accent: 'border-amber-500/30 bg-amber-500/[0.06]',
     badge: 'text-amber-300 bg-amber-500/15 border-amber-500/30',
   },
   {
     step: '03',
-    title: 'Pedagogía Adaptativa en Vivo',
-    description:
-      'Cambia al instante cómo razona la IA (Socrático, Analogías, Memoria C) para toda la clase o un alumno concreto.',
+    title: tr('Pedagogía Adaptativa en Vivo'),
+    description: tr('Cambia al instante cómo razona la IA (Socrático, Analogías, Memoria C) para toda la clase o un alumno concreto.'),
     accent: 'border-indigo-500/30 bg-indigo-500/[0.06]',
     badge: 'text-indigo-300 bg-indigo-500/15 border-indigo-500/30',
   },
   {
     step: '04',
-    title: 'Pistas Socráticas Directas',
-    description:
-      'Inspecciona el código C de cualquier alumno y envíale una pista dorada en tiempo real por WebSocket.',
+    title: tr('Pistas Socráticas Directas'),
+    description: tr('Inspecciona el código C de cualquier alumno y envíale una pista dorada en tiempo real por WebSocket.'),
     accent: 'border-cyan-500/30 bg-cyan-500/[0.06]',
     badge: 'text-cyan-300 bg-cyan-500/15 border-cyan-500/30',
   },
@@ -100,7 +97,7 @@ export default function TeacherDashboard() {
       setOverview(ov);
       if (chRes?.challenges?.length) setChallenges(chRes.challenges);
     } catch (err) {
-      setErrorMsg(err.message || 'No se pudo cargar el panel del profesor.');
+      setErrorMsg(err.message || tr('No se pudo cargar el panel del profesor.'));
     } finally {
       if (!silent) setLoading(false);
     }
@@ -154,32 +151,32 @@ export default function TeacherDashboard() {
 
     const unsubs = [
       subscribe('submission:new', (payload) => {
-        const who = payload?.userName || payload?.studentName || 'Un alumno';
+        const who = payload?.userName || payload?.studentName || tr('Un alumno');
         const passed = payload?.passed ?? payload?.evaluation?.passed;
         refreshAll(
-          `${who} envió una solución (${passed ? '✅ Superado' : '⚠️ Con errores'})`
+          tr('{0} envió una solución ({1})', [who, passed ? '✅ Superado' : tr('⚠️ Con errores')])
         );
       }),
       subscribe('analytics:updated', (payload) => {
         const beh = payload?.behaviorStatus ? getBehaviorMeta(payload.behaviorStatus).shortLabel : '';
         refreshAll(
           payload?.userName
-            ? `Telemetría actualizada: ${payload.userName} ${beh}`
-            : 'Telemetría del aula actualizada en tiempo real'
+            ? tr('Telemetría actualizada: {0} {1}', [payload.userName, beh])
+            : tr('Telemetría del aula actualizada en tiempo real')
         );
       }),
       subscribe('chat:new', (msg) => {
         if (msg?.sender === 'student') {
-          refreshAll(`${msg.userName || 'Un alumno'} preguntó al Mentor IA`);
+          refreshAll(tr('{0} preguntó al Mentor IA', [msg.userName || tr('Un alumno')]));
         } else if (msg?.sender === 'teacher') {
-          refreshAll(`Pista directa enviada a ${msg.userName || 'alumno'}`);
+          refreshAll(tr('Pista directa enviada a {0}', [msg.userName || 'alumno']));
         } else {
           refreshAll();
         }
       }),
       subscribe('pedagogy:updated', (payload) => {
         const ped = getPedagogyMeta(payload?.pedagogyMode || payload?.globalPedagogyMode);
-        refreshAll(`Enfoque pedagógico actualizado a ${ped.label}`);
+        refreshAll(tr('Enfoque pedagógico actualizado a {0}', [ped.label]));
       }),
     ];
 
@@ -207,13 +204,13 @@ export default function TeacherDashboard() {
       const label = getPedagogyMeta(pedagogyMode).label;
       pulseTicker(
         target === 'global'
-          ? `Pedagogía global cambiada a "${label}"`
-          : `Pedagogía de ${selectedStudent?.name || 'alumno'} cambiada a "${label}"`
+          ? tr('Pedagogía global cambiada a "{0}"', [label])
+          : tr('Pedagogía de {0} cambiada a "{1}"', [selectedStudent?.name || 'alumno', label])
       );
       await loadOverview(true);
       if (selectedStudentId) await loadStudentDetail(selectedStudentId, true);
     } catch (err) {
-      setErrorMsg(err.message || 'No se pudo actualizar la pedagogía.');
+      setErrorMsg(err.message || tr('No se pudo actualizar la pedagogía.'));
     } finally {
       setSavingPedagogy(false);
     }
@@ -223,12 +220,12 @@ export default function TeacherDashboard() {
     setSendingHint(true);
     try {
       await api.sendTeacherHint({ userId, challengeId, message });
-      pulseTicker('Pista directa enviada al chat del alumno');
+      pulseTicker(tr('Pista directa enviada al chat del alumno'));
       await loadOverview(true);
       if (selectedStudentId) await loadStudentDetail(selectedStudentId, true);
       return true;
     } catch (err) {
-      setErrorMsg(err.message || 'No se pudo enviar la pista.');
+      setErrorMsg(err.message || tr('No se pudo enviar la pista.'));
       return false;
     } finally {
       setSendingHint(false);
@@ -244,9 +241,9 @@ export default function TeacherDashboard() {
       setStudentDetail(null);
       setResetModalOpen(false);
       await loadOverview(true);
-      pulseTicker('Demo del aula reiniciada al estado inicial');
+      pulseTicker(tr('Demo del aula reiniciada al estado inicial'));
     } catch (err) {
-      setErrorMsg(err.message || 'No se pudo reiniciar la demo del aula.');
+      setErrorMsg(err.message || tr('No se pudo reiniciar la demo del aula.'));
     } finally {
       setResettingDemo(false);
     }
@@ -263,41 +260,41 @@ export default function TeacherDashboard() {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-slate-400">
         <Loader2 className="h-7 w-7 animate-spin text-cyan-400" />
-        <span className="text-sm">Conectando con la telemetría del aula...</span>
+        <span className="text-sm">{tr('Conectando con la telemetría del aula...')}</span>
       </div>
     );
   }
 
   const kpis = [
     {
-      label: 'Total Alumnos',
+      label: tr('Total Alumnos'),
       value: summary.totalStudents ?? students.length,
-      sub: `${summary.avgProgressPercent ?? 0}% progreso medio`,
+      sub: tr('{0}% progreso medio', [summary.avgProgressPercent ?? 0]),
       tone: 'indigo',
       icon: Users,
     },
     {
-      label: '🟢 Razonando',
+      label: tr('🟢 Razonando'),
       value: summary.reasoning ?? 0,
-      sub: 'Avance reflexivo',
+      sub: tr('Avance reflexivo'),
       tone: 'emerald',
     },
     {
-      label: '🟡 Atascados',
+      label: tr('🟡 Atascados'),
       value: summary.stuck ?? 0,
-      sub: 'Repiten el mismo error',
+      sub: tr('Repiten el mismo error'),
       tone: 'amber',
     },
     {
-      label: '🔴 A voleo',
+      label: tr('🔴 A voleo'),
       value: summary.guessing ?? 0,
-      sub: 'Intentos muy rápidos',
+      sub: tr('Intentos muy rápidos'),
       tone: 'rose',
     },
     {
-      label: 'Retos Completados',
+      label: tr('Retos Completados'),
       value: summary.completedChallenges ?? 0,
-      sub: `${summary.totalAttempts ?? 0} envíos totales`,
+      sub: tr('{0} envíos totales', [summary.totalAttempts ?? 0]),
       tone: 'cyan',
       icon: Trophy,
     },
@@ -310,16 +307,15 @@ export default function TeacherDashboard() {
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
-              Panel de Aula en Tiempo Real
+              {tr('Panel de Aula en Tiempo Real')}
             </h1>
             <Badge tone={connected ? 'emerald' : 'amber'} dot pulse={connected}>
               <Radio className="h-3 w-3" />
-              {connected ? 'WebSocket En Vivo' : 'Reconectando'}
+              {connected ? tr('WebSocket En Vivo') : 'Reconectando'}
             </Badge>
           </div>
           <p className="mt-0.5 text-xs text-slate-400">
-            Supervisa el proceso cognitivo de tu clase, detecta errores conceptuales y adapta la IA
-            al instante.
+            {tr('Supervisa el proceso cognitivo de tu clase, detecta errores conceptuales y adapta la IA al instante.')}
           </p>
         </div>
 
@@ -336,10 +332,10 @@ export default function TeacherDashboard() {
             onClick={() => {
               window.location.hash = '#/profesor/tareas';
             }}
-            title="Crear y publicar tareas para tus alumnos"
+            title={tr('Crear y publicar tareas para tus alumnos')}
           >
             <Plus className="h-3.5 w-3.5" />
-            Crear tarea
+            {tr('Crear tarea')}
           </Button>
           <Button
             variant={showJuryTour ? 'primary' : 'secondary'}
@@ -347,20 +343,20 @@ export default function TeacherDashboard() {
             onClick={() => setShowJuryTour((prev) => !prev)}
           >
             <Sparkles className="h-3.5 w-3.5" />
-            Guía Jurado
+            {tr('Guía Jurado')}
           </Button>
           <Button
             variant="secondary"
             size="sm"
             onClick={() => setResetModalOpen(true)}
-            title="Reiniciar datos del aula al estado inicial de la demo"
+            title={tr('Reiniciar datos del aula al estado inicial de la demo')}
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            Reiniciar Demo
+            {tr('Reiniciar Demo')}
           </Button>
           <Button variant="secondary" size="sm" onClick={() => loadOverview(true)}>
             <RefreshCw className="h-3.5 w-3.5" />
-            Actualizar
+            {tr('Actualizar')}
           </Button>
         </div>
       </div>
@@ -372,14 +368,14 @@ export default function TeacherDashboard() {
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-indigo-300" />
               <h2 className="text-sm font-bold text-white">
-                Guía Rápida para el Jurado — 4 claves de CodeMentor C
+                {tr('Guía Rápida para el Jurado — 4 claves de CodeMentor C')}
               </h2>
             </div>
             <button
               type="button"
               onClick={() => setShowJuryTour(false)}
               className="cursor-pointer rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-800 hover:text-white"
-              aria-label="Cerrar guía jurado"
+              aria-label={tr('Cerrar guía jurado')}
             >
               <X className="h-4 w-4" />
             </button>
@@ -458,7 +454,7 @@ export default function TeacherDashboard() {
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/90 bg-indigo-500/10 px-4 py-3">
                 <div className="flex items-center gap-2.5">
                   <h3 className="text-sm font-bold text-white">
-                    Inspector: {selectedStudent.name}
+                    {tr('Inspector:')} {selectedStudent.name}
                   </h3>
                   <span
                     className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
@@ -472,7 +468,7 @@ export default function TeacherDashboard() {
                   type="button"
                   onClick={() => setSelectedStudentId(null)}
                   className="cursor-pointer rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
-                  aria-label="Cerrar inspector"
+                  aria-label={tr('Cerrar inspector')}
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -481,7 +477,7 @@ export default function TeacherDashboard() {
               {loadingDetail && !studentDetail ? (
                 <div className="flex items-center justify-center p-8 text-xs text-slate-400">
                   <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-400" />
-                  Cargando historial de entregas...
+                  {tr('Cargando historial de entregas...')}
                 </div>
               ) : (
                 <div className="space-y-4 p-4">
@@ -492,11 +488,11 @@ export default function TeacherDashboard() {
                         <div className="flex items-center gap-2 text-xs font-semibold text-white">
                           <Code2 className="h-4 w-4 text-cyan-400" />
                           <span>
-                            Último envío ({latestSubmission.challengeTitle || `Reto ${latestSubmission.challengeId}`})
+                            {tr('Último envío (')}{latestSubmission.challengeTitle || `Reto ${latestSubmission.challengeId}`})
                           </span>
                           {latestSubmission.passed ? (
                             <Badge tone="emerald">
-                              <CheckCircle2 className="h-3 w-3" /> Superado ({latestSubmission.score}%)
+                              <CheckCircle2 className="h-3 w-3" /> {tr('Superado (')}{latestSubmission.score}%)
                             </Badge>
                           ) : (
                             <Badge tone="rose">
@@ -513,7 +509,7 @@ export default function TeacherDashboard() {
                       </div>
 
                       {latestCCodeHtml && (
-                        <pre className="overflow-x-auto rounded-xl border border-slate-800 bg-[#080c14] p-3.5 font-mono text-xs leading-relaxed">
+                        <pre className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950 p-3.5 font-mono text-xs leading-relaxed">
                           <code
                             className="hljs language-c"
                             dangerouslySetInnerHTML={{ __html: latestCCodeHtml }}
@@ -523,7 +519,7 @@ export default function TeacherDashboard() {
                     </div>
                   ) : (
                     <p className="text-xs text-slate-400">
-                      Este alumno aún no ha enviado ninguna solución.
+                      {tr('Este alumno aún no ha enviado ninguna solución.')}
                     </p>
                   )}
 
@@ -531,7 +527,7 @@ export default function TeacherDashboard() {
                   {studentDetail?.submissions?.length > 1 && (
                     <div>
                       <h4 className="mb-2 text-xs font-semibold text-slate-300">
-                        Historial reciente ({studentDetail.submissions.length} envíos)
+                        {tr('Historial reciente (')}{studentDetail.submissions.length} envíos)
                       </h4>
                       <div className="grid gap-1.5 sm:grid-cols-2">
                         {studentDetail.submissions.slice(0, 6).map((sub) => (
@@ -594,8 +590,8 @@ export default function TeacherDashboard() {
       <Modal
         open={resetModalOpen}
         onClose={() => !resettingDemo && setResetModalOpen(false)}
-        title="Reiniciar datos de la demo"
-        subtitle="Restaura el aula al estado inicial preparado para la presentación."
+        title={tr('Reiniciar datos de la demo')}
+        subtitle={tr('Restaura el aula al estado inicial preparado para la presentación.')}
         footer={
           <>
             <Button
@@ -604,7 +600,7 @@ export default function TeacherDashboard() {
               onClick={() => setResetModalOpen(false)}
               disabled={resettingDemo}
             >
-              Cancelar
+              {tr('Cancelar')}
             </Button>
             <Button
               variant="danger"
@@ -613,15 +609,13 @@ export default function TeacherDashboard() {
               loading={resettingDemo}
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Sí, reiniciar aula
+              {tr('Sí, reiniciar aula')}
             </Button>
           </>
         }
       >
         <p className="text-xs leading-relaxed text-slate-300">
-          Se restablecerán los envíos, la telemetría cognitiva, el radar de errores y el historial
-          de chat de los alumnos de demostración para que puedas repetir el flujo en vivo desde
-          cero.
+          {tr('Se restablecerán los envíos, la telemetría cognitiva, el radar de errores y el historial de chat de los alumnos de demostración para que puedas repetir el flujo en vivo desde cero.')}
         </p>
       </Modal>
     </main>

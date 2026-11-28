@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import express from 'express';
+import { z } from 'zod';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
@@ -20,6 +21,7 @@ import { requireAuth, getAuthMode } from './middleware/auth.js';
 import { getAiMode } from './services/ai-coach.js';
 import { initWebsocket } from './websocket.js';
 import { asyncHandler } from './utils/asyncHandler.js';
+import { validateBody } from './middleware/validate.js';
 import { logger, requestContextMiddleware } from './utils/logger.js';
 
 import challengesRouter from './routes/challenges.js';
@@ -150,6 +152,24 @@ export async function createApp(options = {}) {
         authMode: getAuthMode(),
         aiMode: getAiMode(),
       });
+    })
+  );
+
+  // Preferencias de interfaz del usuario (idioma, color principal y tono de fondo)
+  const preferencesSchema = z.object({
+    language: z.enum(['es', 'ca', 'en']).optional(),
+    accent: z.string().trim().regex(/^[a-z]{2,20}$/).optional(),
+    tone: z.string().trim().regex(/^[a-z]{2,20}$/).optional(),
+  });
+  app.patch(
+    '/api/me/preferences',
+    requireAuth,
+    validateBody(preferencesSchema),
+    asyncHandler(async (req, res) => {
+      const db = getDb();
+      const merged = { ...(req.user.preferences || {}), ...req.body };
+      await db.run('UPDATE users SET preferences = $1 WHERE id = $2', [JSON.stringify(merged), req.user.id]);
+      res.json({ preferences: merged });
     })
   );
 

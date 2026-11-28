@@ -6,6 +6,7 @@ import {
   getBlockFieldValue,
   normalizeBlockFields,
 } from '../../utils/formatters';
+import { t as tr } from '../../i18n';
 
 function renderInteractiveParts(template, fieldsMap, block, selectClass, onFieldChange) {
   const parts = String(template || '').split(/(\{\{\w+\}\})/g);
@@ -105,7 +106,7 @@ export default function CodeBlock({
         type="button"
         {...attributes}
         {...listeners}
-        title="Arrastra para reordenar este bloque"
+        title={tr('Arrastra para reordenar este bloque')}
         className="flex h-7 w-6 shrink-0 cursor-grab items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-800/80 hover:text-slate-200 active:cursor-grabbing"
       >
         <GripVertical className="h-4 w-4" />
@@ -137,12 +138,12 @@ export default function CodeBlock({
       <div className="flex shrink-0 items-center gap-1.5">
         {isHighlighted && (
           <span className="hidden rounded-md bg-indigo-500/25 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-200 sm:inline">
-            Sincronizado
+            {tr('Sincronizado')}
           </span>
         )}
         {isStructural && (
           <span
-            title="Bloque estructural (puedes moverlo para cambiar el orden)"
+            title={tr('Bloque estructural (puedes moverlo para cambiar el orden)')}
             className="text-slate-500"
           >
             <Lock className="h-3 w-3" />

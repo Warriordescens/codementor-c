@@ -1,6 +1,7 @@
 import OpenAI from 'openai';
 import { evaluateSubmission } from './evaluator.js';
 import { getLanguage } from './languages.js';
+import { uiLanguageName } from './uiLanguages.js';
 
 /**
  * Generación de ejercicios con IA a partir de los apuntes de un tema.
@@ -103,7 +104,7 @@ const EXERCISE_SCHEMA = {
   },
 };
 
-function systemPrompt(mode, lang) {
+function systemPrompt(mode, lang, uiLanguage = 'es') {
   const modeRules =
     mode === 'learning'
       ? `MODO APRENDIZAJE: el alumno construye la lógica. En initialValues pon valores iniciales incorrectos
@@ -143,7 +144,7 @@ Reglas obligatorias:
 - El ejercicio es en ${lang.name}. Si los apuntes usan otro lenguaje, aplica los mismos conceptos en ${lang.name}.
 - Basa el ejercicio en los conceptos y ejemplos de los APUNTES del tema que te da el profesor. No copies
   ejercicios literalmente: crea uno nuevo, con otro contexto, que practique lo mismo.
-- Todo en español salvo el código.
+- Todos los textos (título, enunciado, etiquetas, pistas y explicaciones) en ${uiLanguageName(uiLanguage)}; el código, en ${lang.name}.
 - Entre 3 y 9 bloques. Cada bloque es UNA sola instrucción.
 ${structure}
 - La función devuelve un valor: el ÚLTIMO bloque es su "return ..." con indent 0.
@@ -490,14 +491,14 @@ export function normalizeAiExercise(raw, { mode, difficulty, language = 'c' }) {
  * Genera un ejercicio nuevo con IA a partir de un tema y sus apuntes.
  * Reintenta una vez si la respuesta no pasa la validación.
  */
-export async function generateAiExercise({ topic, files = [], mode = 'learning', difficulty = 'Básico', instructions = '', avoidTitles = [], language = 'c' }) {
+export async function generateAiExercise({ topic, files = [], mode = 'learning', difficulty = 'Básico', instructions = '', avoidTitles = [], language = 'c', uiLanguage = 'es' }) {
   const lang = getLanguage(language);
   if (!isAiConfigured()) {
     throw new AiGenerationError('La IA no está configurada: añade OPENAI_API_KEY en el archivo .env.', 503);
   }
   const cleanMode = mode === 'correction' ? 'correction' : 'learning';
   const messages = [
-    { role: 'system', content: systemPrompt(cleanMode, lang) },
+    { role: 'system', content: systemPrompt(cleanMode, lang, uiLanguage) },
     { role: 'user', content: buildUserPrompt({ topic, files, mode: cleanMode, difficulty, instructions, avoidTitles, lang }) },
   ];
 

@@ -5,6 +5,7 @@ import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import { ACTIVITY_MODES } from '../../utils/activityModes';
 import { getInitials } from '../../utils/formatters';
+import { t as tr } from '../../i18n';
 
 const BUCKETS = [
   { id: 'fail', label: '0 – 4,9', test: (s) => s < 5 },
@@ -14,9 +15,9 @@ const BUCKETS = [
 ];
 
 const STATUS_META = {
-  done: { label: 'Entregada', tone: 'emerald' },
-  in_progress: { label: 'En curso', tone: 'amber' },
-  pending: { label: 'Sin empezar', tone: 'slate' },
+  done: { label: tr('Entregada'), tone: 'emerald' },
+  in_progress: { label: tr('En curso'), tone: 'amber' },
+  pending: { label: tr('Sin empezar'), tone: 'slate' },
 };
 
 /** Distribución de notas: una sola serie (magnitud) en un tono, valores visibles y tooltip por barra. */
@@ -29,12 +30,12 @@ function GradeDistribution({ grades }) {
   return (
     <div className="glass-panel rounded-2xl p-4">
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-sm font-bold text-white">Distribución de notas</h3>
+        <h3 className="text-sm font-bold text-white">{tr('Distribución de notas')}</h3>
         <span className="text-xs text-slate-400">
-          Media: <strong className="text-slate-100">{avg !== null ? avg.toFixed(2) : '—'}</strong> · {scored.length} con nota
+          {tr('Media:')} <strong className="text-slate-100">{avg !== null ? avg.toFixed(2) : '—'}</strong> · {scored.length} con nota
         </span>
       </div>
-      <div className="mt-4 flex h-36 items-end gap-[2px]" role="img" aria-label="Número de alumnos por tramo de nota">
+      <div className="mt-4 flex h-36 items-end gap-[2px]" role="img" aria-label={tr('Número de alumnos por tramo de nota')}>
         {counts.map((c) => (
           <div key={c.id} className="group relative flex h-full flex-1 flex-col items-center justify-end">
             <span className="mb-1 text-xs font-semibold text-slate-200">{c.n}</span>
@@ -43,7 +44,7 @@ function GradeDistribution({ grades }) {
               style={{ height: `${(c.n / max) * 100}%`, minHeight: c.n ? 4 : 0 }}
             />
             <div className="pointer-events-none absolute bottom-full mb-6 hidden rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] whitespace-nowrap text-slate-100 shadow-xl group-hover:block">
-              {c.n} alumno{c.n === 1 ? '' : 's'} con nota {c.label}
+              {c.n} alumno{c.n === 1 ? '' : 's'} {tr('con nota')} {c.label}
             </div>
           </div>
         ))}
@@ -108,14 +109,14 @@ function GradeRow({ row, assignmentId, onSaved }) {
           onChange={(e) => setScore(e.target.value)}
           placeholder={row.autoScore !== null ? String(row.autoScore) : '—'}
           className="w-20 rounded-lg border border-slate-700 bg-slate-950/70 px-2 py-1.5 text-sm text-white outline-none focus:border-indigo-400/70"
-          aria-label={`Nota manual de ${row.name}`}
+          aria-label={tr('Nota manual de {0}', [row.name])}
         />
       </td>
       <td className="px-4 py-2.5">
         <input
           value={feedback}
           onChange={(e) => setFeedback(e.target.value)}
-          placeholder="Comentario para el alumno"
+          placeholder={tr('Comentario para el alumno')}
           maxLength={1000}
           className="w-full min-w-[180px] rounded-lg border border-slate-700 bg-slate-950/70 px-2 py-1.5 text-xs text-white outline-none focus:border-indigo-400/70"
         />
@@ -124,11 +125,11 @@ function GradeRow({ row, assignmentId, onSaved }) {
       <td className="px-4 py-2.5 text-lg font-bold text-white">{row.score ?? '—'}</td>
       <td className="px-4 py-2.5">
         <div className="flex gap-1">
-          <Button size="xs" onClick={() => save()} disabled={!dirty} loading={saving} title="Guardar nota">
+          <Button size="xs" onClick={() => save()} disabled={!dirty} loading={saving} title={tr('Guardar nota')}>
             {!saving && <Check className="h-3 w-3" />}
           </Button>
           {row.manualScore !== null && (
-            <Button size="xs" variant="ghost" onClick={() => save(null)} title="Volver a la nota automática">
+            <Button size="xs" variant="ghost" onClick={() => save(null)} title={tr('Volver a la nota automática')}>
               <RotateCcw className="h-3 w-3" />
             </Button>
           )}
@@ -187,10 +188,9 @@ export default function TeacherGradesPage({ assignmentId, navigate }) {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">Notas</h1>
+        <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">{tr('Notas')}</h1>
         <p className="mt-0.5 text-xs text-slate-400">
-          La nota automática sale de la corrección (10 al primer intento, −0,5 por intento extra, mínimo 5 si se resuelve). Puedes ajustarla y
-          decidir cuándo la ven los alumnos.
+          {tr('La nota automática sale de la corrección (10 al primer intento, −0,5 por intento extra, mínimo 5 si se resuelve). Puedes ajustarla y decidir cuándo la ven los alumnos.')}
         </p>
       </div>
 
@@ -202,7 +202,7 @@ export default function TeacherGradesPage({ assignmentId, navigate }) {
         </div>
       ) : assignments.length === 0 ? (
         <p className="glass-panel rounded-2xl px-6 py-12 text-center text-sm text-slate-400">
-          Publica una tarea para empezar a poner notas.
+          {tr('Publica una tarea para empezar a poner notas.')}
         </p>
       ) : (
         <div className="grid gap-5 lg:grid-cols-[280px_1fr]">
@@ -220,7 +220,7 @@ export default function TeacherGradesPage({ assignmentId, navigate }) {
                   <span>
                     {ACTIVITY_MODES[a.mode]?.short} · {a.done}/{a.targets}
                   </span>
-                  {a.gradesPublished ? <span className="text-emerald-300">Publicadas</span> : <span>Ocultas</span>}
+                  {a.gradesPublished ? <span className="text-emerald-300">{tr('Publicadas')}</span> : <span>{tr('Ocultas')}</span>}
                 </div>
               </a>
             ))}
@@ -239,7 +239,7 @@ export default function TeacherGradesPage({ assignmentId, navigate }) {
                 </div>
                 <Button variant={detail.assignment.gradesPublished ? 'secondary' : 'success'} size="sm" onClick={togglePublish} loading={publishing}>
                   {detail.assignment.gradesPublished ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                  {detail.assignment.gradesPublished ? 'Ocultar notas' : 'Publicar notas'}
+                  {detail.assignment.gradesPublished ? tr('Ocultar notas') : tr('Publicar notas')}
                 </Button>
               </div>
 
@@ -249,12 +249,12 @@ export default function TeacherGradesPage({ assignmentId, navigate }) {
                 <table className="w-full min-w-[760px] text-left text-sm">
                   <thead className="border-b border-slate-800/80 text-[11px] tracking-wide text-slate-400 uppercase">
                     <tr>
-                      <th className="px-4 py-3 font-semibold">Alumno</th>
-                      <th className="px-4 py-3 font-semibold">Estado</th>
-                      <th className="px-4 py-3 font-semibold">Automática</th>
-                      <th className="px-4 py-3 font-semibold">Ajuste</th>
-                      <th className="px-4 py-3 font-semibold">Comentario</th>
-                      <th className="px-4 py-3 font-semibold">Final</th>
+                      <th className="px-4 py-3 font-semibold">{tr('Alumno')}</th>
+                      <th className="px-4 py-3 font-semibold">{tr('Estado')}</th>
+                      <th className="px-4 py-3 font-semibold">{tr('Automática')}</th>
+                      <th className="px-4 py-3 font-semibold">{tr('Ajuste')}</th>
+                      <th className="px-4 py-3 font-semibold">{tr('Comentario')}</th>
+                      <th className="px-4 py-3 font-semibold">{tr('Final')}</th>
                       <th className="px-4 py-3" />
                     </tr>
                   </thead>

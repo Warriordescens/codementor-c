@@ -136,6 +136,7 @@ router.post(
       pedagogyMode: activePedagogyMode,
       chatHistory: historyRows.map(formatChatLogRow),
       userName: req.user.name,
+      uiLanguage: req.body.uiLanguage || req.user.preferences?.language || 'es',
     });
 
     const aiTime = new Date().toISOString();

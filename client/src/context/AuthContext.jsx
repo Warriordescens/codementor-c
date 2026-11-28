@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, getStoredToken, setStoredToken, setUnauthorizedHandler } from '../api/client';
+import { t as tr } from '../i18n';
 
 const AuthContext = createContext(null);
 
@@ -44,7 +45,7 @@ export function AuthProvider({ children }) {
     } catch (err) {
       if (err.status !== 401) {
         setAuthError(
-          err.message || 'No se pudo conectar con el servidor. Comprueba que el backend está activo.'
+          err.message || tr('No se pudo conectar con el servidor. Comprueba que el backend está activo.')
         );
       }
       return null;

@@ -4,6 +4,7 @@ import { api } from '../../api/client';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
+import { t as tr } from '../../i18n';
 
 const fieldClass =
   'w-full rounded-xl border border-slate-700/80 bg-slate-950/70 px-3 py-2 text-sm text-white outline-none placeholder:text-slate-500 focus:border-indigo-400/70';
@@ -29,23 +30,23 @@ function formatUptime(s) {
 const ACTIONS = [
   {
     id: 'ai-chats',
-    title: 'Borrar conversaciones con la IA',
-    text: 'Elimina el historial del tutor de IA de todos los alumnos.',
+    title: tr('Borrar conversaciones con la IA'),
+    text: tr('Elimina el historial del tutor de IA de todos los alumnos.'),
   },
   {
     id: 'direct-messages',
-    title: 'Borrar mensajes directos',
-    text: 'Elimina todos los mensajes entre alumnos y profesores.',
+    title: tr('Borrar mensajes directos'),
+    text: tr('Elimina todos los mensajes entre alumnos y profesores.'),
   },
   {
     id: 'submissions',
-    title: 'Borrar entregas y progreso',
-    text: 'Elimina entregas, progreso de actividades y notas ajustadas. Las tareas se mantienen.',
+    title: tr('Borrar entregas y progreso'),
+    text: tr('Elimina entregas, progreso de actividades y notas ajustadas. Las tareas se mantienen.'),
   },
   {
     id: 'reset',
-    title: 'Reiniciar datos de demo',
-    text: 'Vuelve al estado inicial: usuarios de demo, tareas iniciales y actividad simulada. Borra las cuentas creadas.',
+    title: tr('Reiniciar datos de demo'),
+    text: tr('Vuelve al estado inicial: usuarios de demo, tareas iniciales y actividad simulada. Borra las cuentas creadas.'),
   },
 ];
 
@@ -93,7 +94,7 @@ export default function MaintenancePage() {
     try {
       await api.createClass({ code, name: code, teacherId: newClass.teacherId ? Number(newClass.teacherId) : null });
       setNewClass({ code: '', teacherId: '' });
-      flash(`Clase ${code} creada.`);
+      flash(tr('Clase {0} creada.', [code]));
       load();
     } catch (err) {
       setClassError(err.data?.details?.[0]?.message || err.message);
@@ -103,7 +104,7 @@ export default function MaintenancePage() {
   const removeClass = async (code) => {
     try {
       await api.deleteClass(code);
-      flash(`Clase ${code} eliminada.`);
+      flash(tr('Clase {0} eliminada.', [code]));
       load();
     } catch (err) {
       setError(err.message);
@@ -121,8 +122,8 @@ export default function MaintenancePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">Mantenimiento</h1>
-        <p className="mt-0.5 text-xs text-slate-400">Estado del sistema, clases y limpieza de datos.</p>
+        <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">{tr('Mantenimiento')}</h1>
+        <p className="mt-0.5 text-xs text-slate-400">{tr('Estado del sistema, clases y limpieza de datos.')}</p>
       </div>
 
       {notice && <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200">{notice}</div>}
@@ -133,20 +134,20 @@ export default function MaintenancePage() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="glass-panel rounded-2xl p-4">
               <div className="flex items-center justify-between text-xs text-slate-400">
-                Servidor <Activity className="h-4 w-4 text-emerald-400" />
+                {tr('Servidor')} <Activity className="h-4 w-4 text-emerald-400" />
               </div>
               <div className="mt-1 flex items-center gap-2 text-lg font-bold text-white">
                 <Badge tone="emerald" dot>
-                  Operativo
+                  {tr('Operativo')}
                 </Badge>
               </div>
               <p className="mt-1 text-[11px] text-slate-400">
-                Node {data.system.nodeVersion} · activo {formatUptime(data.system.uptimeSeconds)}
+                {tr('Node')} {data.system.nodeVersion} · activo {formatUptime(data.system.uptimeSeconds)}
               </p>
             </div>
             <div className="glass-panel rounded-2xl p-4">
               <div className="flex items-center justify-between text-xs text-slate-400">
-                Base de datos <Database className="h-4 w-4 text-indigo-400" />
+                {tr('Base de datos')} <Database className="h-4 w-4 text-indigo-400" />
               </div>
               <div className="mt-1 truncate font-mono text-sm font-bold text-white" title={data.system.dbEngine}>
                 {data.system.dbEngine}
@@ -157,24 +158,24 @@ export default function MaintenancePage() {
             </div>
             <div className="glass-panel rounded-2xl p-4">
               <div className="flex items-center justify-between text-xs text-slate-400">
-                Inteligencia artificial <Sparkles className="h-4 w-4 text-cyan-400" />
+                {tr('Inteligencia artificial')} <Sparkles className="h-4 w-4 text-cyan-400" />
               </div>
-              <div className="mt-1 text-lg font-bold text-white">{data.system.aiMode === 'openai' ? 'OpenAI' : 'Modo demo'}</div>
+              <div className="mt-1 text-lg font-bold text-white">{data.system.aiMode === 'openai' ? 'OpenAI' : tr('Modo demo')}</div>
               <p className="mt-1 text-[11px] text-slate-400">
-                {data.system.aiMode === 'openai' ? 'Tutor y generador con OpenAI' : 'Añade OPENAI_API_KEY en .env para activarla'}
+                {data.system.aiMode === 'openai' ? tr('Tutor y generador con OpenAI') : tr('Añade OPENAI_API_KEY en .env para activarla')}
               </p>
             </div>
             <div className="glass-panel rounded-2xl p-4">
               <div className="flex items-center justify-between text-xs text-slate-400">
-                Clases <School className="h-4 w-4 text-fuchsia-400" />
+                {tr('Clases')} <School className="h-4 w-4 text-fuchsia-400" />
               </div>
               <div className="mt-1 text-lg font-bold text-white">{data.classes.length}</div>
-              <p className="mt-1 text-[11px] text-slate-400">{data.classes.reduce((s, c) => s + c.students, 0)} alumnos en total</p>
+              <p className="mt-1 text-[11px] text-slate-400">{data.classes.reduce((s, c) => s + c.students, 0)} {tr('alumnos en total')}</p>
             </div>
           </div>
 
           <section className="glass-panel rounded-2xl p-4">
-            <h2 className="text-sm font-bold text-white">Datos guardados</h2>
+            <h2 className="text-sm font-bold text-white">{tr('Datos guardados')}</h2>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {data.counts.map((c) => (
                 <div key={c.table} className="rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2">
@@ -186,22 +187,22 @@ export default function MaintenancePage() {
           </section>
 
           <section className="glass-panel rounded-2xl p-4">
-            <h2 className="text-sm font-bold text-white">Clases</h2>
-            <p className="text-xs text-slate-400">Las clases aparecen en el registro de alumnos y profesores.</p>
+            <h2 className="text-sm font-bold text-white">{tr('Clases')}</h2>
+            <p className="text-xs text-slate-400">{tr('Las clases aparecen en el registro de alumnos y profesores.')}</p>
             <div className="mt-3 space-y-2">
               {data.classes.map((c) => (
                 <div key={c.code} className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2">
                   <div>
                     <div className="text-sm font-semibold text-white">{c.name}</div>
                     <div className="text-[11px] text-slate-400">
-                      {c.students} alumnos · {c.teacherName ? `Tutor: ${c.teacherName}` : 'Sin tutor'}
+                      {c.students} alumnos · {c.teacherName ? `Tutor: ${c.teacherName}` : tr('Sin tutor')}
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => removeClass(c.code)}
                     disabled={c.students > 0}
-                    title={c.students > 0 ? 'Tiene alumnos: no se puede borrar' : 'Borrar clase'}
+                    title={c.students > 0 ? tr('Tiene alumnos: no se puede borrar') : tr('Borrar clase')}
                     className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/15 hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-30"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -211,30 +212,30 @@ export default function MaintenancePage() {
             </div>
             <form onSubmit={addClass} className="mt-3 flex flex-wrap items-end gap-2">
               <label className="min-w-[160px] flex-1">
-                <span className="mb-1 block text-xs font-semibold text-slate-300">Nueva clase</span>
-                <input className={fieldClass} value={newClass.code} onChange={(e) => setNewClass((f) => ({ ...f, code: e.target.value }))} placeholder="Ej.: 2º DAW" />
+                <span className="mb-1 block text-xs font-semibold text-slate-300">{tr('Nueva clase')}</span>
+                <input className={fieldClass} value={newClass.code} onChange={(e) => setNewClass((f) => ({ ...f, code: e.target.value }))} placeholder={tr('Ej.: 2º DAW')} />
               </label>
               <label className="min-w-[160px] flex-1">
-                <span className="mb-1 block text-xs font-semibold text-slate-300">Tutor (opcional)</span>
+                <span className="mb-1 block text-xs font-semibold text-slate-300">{tr('Tutor (opcional)')}</span>
                 <select className={fieldClass} value={newClass.teacherId} onChange={(e) => setNewClass((f) => ({ ...f, teacherId: e.target.value }))}>
-                  <option value="">Sin tutor</option>
-                  {data.teachers.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
+                  <option value="">{tr('Sin tutor')}</option>
+                  {data.teachers.map((it) => (
+                    <option key={it.id} value={it.id}>
+                      {it.name}
                     </option>
                   ))}
                 </select>
               </label>
               <Button type="submit" size="md" disabled={newClass.code.trim().length < 2}>
-                <Plus className="h-4 w-4" /> Añadir
+                <Plus className="h-4 w-4" /> {tr('Añadir')}
               </Button>
             </form>
             {classError && <p className="mt-2 text-xs text-rose-300">{classError}</p>}
           </section>
 
           <section className="rounded-2xl border border-rose-500/25 bg-rose-500/5 p-4">
-            <h2 className="text-sm font-bold text-rose-200">Zona de limpieza</h2>
-            <p className="text-xs text-rose-200/70">Estas acciones afectan a todos los usuarios y no se pueden deshacer.</p>
+            <h2 className="text-sm font-bold text-rose-200">{tr('Zona de limpieza')}</h2>
+            <p className="text-xs text-rose-200/70">{tr('Estas acciones afectan a todos los usuarios y no se pueden deshacer.')}</p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {ACTIONS.map((a) => (
                 <div key={a.id} className="flex items-start justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/50 px-3 py-3">
@@ -257,14 +258,14 @@ export default function MaintenancePage() {
         open={Boolean(confirm)}
         onClose={() => !busy && setConfirm(null)}
         title={confirm?.title}
-        subtitle="Esta acción no se puede deshacer."
+        subtitle={tr('Esta acción no se puede deshacer.')}
         footer={
           <>
             <Button variant="ghost" size="sm" onClick={() => setConfirm(null)} disabled={busy}>
-              Cancelar
+              {tr('Cancelar')}
             </Button>
             <Button variant="danger" size="sm" onClick={runAction} loading={busy}>
-              Confirmar
+              {tr('Confirmar')}
             </Button>
           </>
         }

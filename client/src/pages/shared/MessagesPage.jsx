@@ -4,6 +4,7 @@ import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { formatClockTime, formatRelativeTime, getInitials, ROLE_META } from '../../utils/formatters';
+import { t as tr } from '../../i18n';
 
 function Avatar({ name, color, size = 'h-9 w-9' }) {
   return (
@@ -129,7 +130,7 @@ export default function MessagesPage({ selectedId, onSelect, emptyHint }) {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar..."
+            placeholder={tr('Buscar...')}
             className="w-full rounded-lg border border-slate-800 bg-slate-950/60 py-2 pr-3 pl-8 text-xs text-white outline-none placeholder:text-slate-500 focus:border-indigo-500/60"
           />
         </div>
@@ -140,7 +141,7 @@ export default function MessagesPage({ selectedId, onSelect, emptyHint }) {
             <Loader2 className="h-5 w-5 animate-spin text-indigo-400" />
           </div>
         ) : filtered.length === 0 ? (
-          <p className="px-3 py-8 text-center text-xs text-slate-500">No hay contactos.</p>
+          <p className="px-3 py-8 text-center text-xs text-slate-500">{tr('No hay contactos.')}</p>
         ) : (
           filtered.map((c) => (
             <button
@@ -186,7 +187,7 @@ export default function MessagesPage({ selectedId, onSelect, emptyHint }) {
       {!selectedId ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center text-slate-400">
           <MessagesSquare className="h-8 w-8 text-slate-600" />
-          <p className="text-sm">{emptyHint || 'Elige una conversación.'}</p>
+          <p className="text-sm">{emptyHint || tr('Elige una conversación.')}</p>
         </div>
       ) : loadingThread && !thread ? (
         <div className="flex flex-1 items-center justify-center">
@@ -199,7 +200,7 @@ export default function MessagesPage({ selectedId, onSelect, emptyHint }) {
               type="button"
               onClick={() => onSelect(null)}
               className="cursor-pointer rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white md:hidden"
-              aria-label="Volver"
+              aria-label={tr('Volver')}
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
@@ -213,7 +214,7 @@ export default function MessagesPage({ selectedId, onSelect, emptyHint }) {
           <div className="max-h-[55vh] flex-1 space-y-2 overflow-y-auto px-4 py-4">
             {thread.messages.length === 0 && (
               <p className="py-10 text-center text-xs text-slate-500">
-                Aún no hay mensajes. ¡Escribe el primero!
+                {tr('Aún no hay mensajes. ¡Escribe el primero!')}
               </p>
             )}
             {thread.messages.map((m) => {
@@ -247,14 +248,14 @@ export default function MessagesPage({ selectedId, onSelect, emptyHint }) {
               }}
               rows={1}
               maxLength={2000}
-              placeholder="Escribe un mensaje..."
+              placeholder={tr('Escribe un mensaje...')}
               className="max-h-32 min-h-[40px] flex-1 resize-none rounded-xl border border-slate-700/80 bg-slate-950/70 px-3 py-2.5 text-sm text-white outline-none placeholder:text-slate-500 focus:border-indigo-400/70"
             />
             <button
               type="submit"
               disabled={!draft.trim() || sending}
               className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-indigo-500 text-slate-950 transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-40"
-              aria-label="Enviar"
+              aria-label={tr('Enviar')}
             >
               {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             </button>

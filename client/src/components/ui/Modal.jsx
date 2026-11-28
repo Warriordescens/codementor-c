@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
+import { t as tr } from '../../i18n';
 
 export default function Modal({ open, onClose, title, subtitle, children, footer, maxWidth = 'max-w-lg' }) {
   useEffect(() => {
@@ -34,7 +35,7 @@ export default function Modal({ open, onClose, title, subtitle, children, footer
             type="button"
             onClick={onClose}
             className="cursor-pointer rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-800 hover:text-white"
-            aria-label="Cerrar"
+            aria-label={tr('Cerrar')}
           >
             <X className="h-4 w-4" />
           </button>

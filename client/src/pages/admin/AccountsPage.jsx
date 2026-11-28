@@ -6,6 +6,7 @@ import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
 import { getInitials, ROLE_META } from '../../utils/formatters';
+import { t as tr } from '../../i18n';
 
 const fieldClass =
   'w-full rounded-xl border border-slate-700/80 bg-slate-950/70 px-3 py-2 text-sm text-white outline-none placeholder:text-slate-500 focus:border-indigo-400/70';
@@ -61,7 +62,7 @@ function AccountModal({ account, classes, isSelf, onClose, onSaved }) {
           ...(form.role !== 'admin' ? { classGroup: form.classGroup } : {}),
         });
       }
-      onSaved(editing ? 'Cuenta actualizada.' : 'Cuenta creada.');
+      onSaved(editing ? tr('Cuenta actualizada.') : tr('Cuenta creada.'));
     } catch (err) {
       const details = err.data?.details;
       if (Array.isArray(details)) {
@@ -86,21 +87,21 @@ function AccountModal({ account, classes, isSelf, onClose, onSaved }) {
     <Modal
       open
       onClose={() => !saving && onClose()}
-      title={editing ? `Editar: ${account.name}` : 'Nueva cuenta'}
-      subtitle={editing ? `@${account.username}` : 'El usuario podrá entrar con este usuario y contraseña.'}
+      title={editing ? `Editar: ${account.name}` : tr('Nueva cuenta')}
+      subtitle={editing ? `@${account.username}` : tr('El usuario podrá entrar con este usuario y contraseña.')}
       footer={
         <>
           <Button variant="ghost" size="sm" onClick={onClose} disabled={saving}>
-            Cancelar
+            {tr('Cancelar')}
           </Button>
           <Button size="sm" onClick={save} loading={saving}>
-            {editing ? 'Guardar cambios' : 'Crear cuenta'}
+            {editing ? tr('Guardar cambios') : tr('Crear cuenta')}
           </Button>
         </>
       }
     >
       <div className="space-y-3">
-        <Field label="Tipo de cuenta" error={errors.role}>
+        <Field label={tr('Tipo de cuenta')} error={errors.role}>
           <div className="grid grid-cols-3 gap-2">
             {roleOptions.map((r) => (
               <button
@@ -116,16 +117,16 @@ function AccountModal({ account, classes, isSelf, onClose, onSaved }) {
             ))}
           </div>
         </Field>
-        <Field label="Nombre completo" error={errors.name}>
+        <Field label={tr('Nombre completo')} error={errors.name}>
           <input className={fieldClass} value={form.name} onChange={set('name')} />
         </Field>
         {!editing && (
-          <Field label="Usuario" error={errors.username} hint="Letras, números, punto, guion o guion bajo.">
+          <Field label={tr('Usuario')} error={errors.username} hint={tr('Letras, números, punto, guion o guion bajo.')}>
             <input className={fieldClass} value={form.username} onChange={set('username')} autoComplete="off" />
           </Field>
         )}
         {form.role !== 'admin' && (
-          <Field label="Clase" error={errors.classGroup}>
+          <Field label={tr('Clase')} error={errors.classGroup}>
             <select className={fieldClass} value={form.classGroup} onChange={set('classGroup')}>
               {classes.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -136,9 +137,9 @@ function AccountModal({ account, classes, isSelf, onClose, onSaved }) {
           </Field>
         )}
         <Field
-          label={editing ? 'Nueva contraseña (opcional)' : 'Contraseña'}
+          label={editing ? tr('Nueva contraseña (opcional)') : 'Contraseña'}
           error={errors.password}
-          hint={editing ? 'Déjala vacía para no cambiarla.' : 'Mínimo 6 caracteres.'}
+          hint={editing ? tr('Déjala vacía para no cambiarla.') : tr('Mínimo 6 caracteres.')}
         >
           <input type="password" className={fieldClass} value={form.password} onChange={set('password')} autoComplete="new-password" />
         </Field>
@@ -192,7 +193,7 @@ export default function AccountsPage() {
     try {
       await api.deleteAdminUser(deleting.id);
       setDeleting(null);
-      flash('Cuenta eliminada.');
+      flash(tr('Cuenta eliminada.'));
       load();
     } catch (err) {
       setError(err.message);
@@ -206,23 +207,23 @@ export default function AccountsPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">Cuentas</h1>
+          <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">{tr('Cuentas')}</h1>
           <p className="mt-0.5 text-xs text-slate-400">
-            Crea cuentas de alumnos, profesores y administradores. Puedes modificar alumnos, profesores y tu propia cuenta.
+            {tr('Crea cuentas de alumnos, profesores y administradores. Puedes modificar alumnos, profesores y tu propia cuenta.')}
           </p>
         </div>
         <Button size="sm" onClick={() => setEditing(null)}>
-          <Plus className="h-4 w-4" /> Nueva cuenta
+          <Plus className="h-4 w-4" /> {tr('Nueva cuenta')}
         </Button>
       </div>
 
       {data && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
-            ['Total', data.stats.total],
-            ['Alumnos', data.stats.students],
-            ['Profesores', data.stats.teachers],
-            ['Admins', data.stats.admins],
+            [tr('Total'), data.stats.total],
+            [tr('Alumnos'), data.stats.students],
+            [tr('Profesores'), data.stats.teachers],
+            [tr('Admins'), data.stats.admins],
           ].map(([label, n]) => (
             <div key={label} className="glass-panel rounded-2xl p-4">
               <div className="text-xs text-slate-400">{label}</div>
@@ -255,7 +256,7 @@ export default function AccountsPage() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar..."
+            placeholder={tr('Buscar...')}
             className="w-full rounded-xl border border-slate-800 bg-slate-950/60 py-2 pr-3 pl-8 text-xs text-white outline-none placeholder:text-slate-500 focus:border-indigo-500/60"
           />
         </div>
@@ -270,10 +271,10 @@ export default function AccountsPage() {
           <table className="w-full min-w-[600px] text-left text-sm">
             <thead className="border-b border-slate-800/80 text-[11px] tracking-wide text-slate-400 uppercase">
               <tr>
-                <th className="px-4 py-3 font-semibold">Cuenta</th>
-                <th className="px-4 py-3 font-semibold">Rol</th>
-                <th className="px-4 py-3 font-semibold">Clase</th>
-                <th className="px-4 py-3 font-semibold">Acceso</th>
+                <th className="px-4 py-3 font-semibold">{tr('Cuenta')}</th>
+                <th className="px-4 py-3 font-semibold">{tr('Rol')}</th>
+                <th className="px-4 py-3 font-semibold">{tr('Clase')}</th>
+                <th className="px-4 py-3 font-semibold">{tr('Acceso')}</th>
                 <th className="px-4 py-3" />
               </tr>
             </thead>
@@ -289,7 +290,7 @@ export default function AccountsPage() {
                         </div>
                         <div>
                           <div className="font-semibold text-slate-100">
-                            {u.name} {isSelf && <span className="text-xs font-normal text-indigo-300">(tú)</span>}
+                            {u.name} {isSelf && <span className="text-xs font-normal text-indigo-300">{tr('(tú)')}</span>}
                           </div>
                           <div className="text-[11px] text-slate-500">@{u.username}</div>
                         </div>
@@ -301,28 +302,28 @@ export default function AccountsPage() {
                     <td className="px-4 py-2.5 text-xs text-slate-300">{u.role === 'admin' ? '—' : u.classGroup}</td>
                     <td className="px-4 py-2.5 text-xs">
                       {u.isSimulated ? (
-                        <span className="text-slate-500">Simulado (sin acceso)</span>
+                        <span className="text-slate-500">{tr('Simulado (sin acceso)')}</span>
                       ) : u.hasPassword ? (
-                        <span className="text-emerald-300">Con contraseña</span>
+                        <span className="text-emerald-300">{tr('Con contraseña')}</span>
                       ) : (
-                        <span className="text-amber-300">Sin contraseña</span>
+                        <span className="text-amber-300">{tr('Sin contraseña')}</span>
                       )}
                     </td>
                     <td className="px-4 py-2.5">
                       <div className="flex justify-end gap-1">
                         {u.editable ? (
                           <>
-                            <button type="button" onClick={() => setEditing(u)} title="Editar" className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white">
+                            <button type="button" onClick={() => setEditing(u)} title={tr('Editar')} className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white">
                               <Pencil className="h-4 w-4" />
                             </button>
                             {!isSelf && (
-                              <button type="button" onClick={() => setDeleting(u)} title="Eliminar" className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/15 hover:text-rose-300">
+                              <button type="button" onClick={() => setDeleting(u)} title={tr('Eliminar')} className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/15 hover:text-rose-300">
                                 <Trash2 className="h-4 w-4" />
                               </button>
                             )}
                           </>
                         ) : (
-                          <span title="Las cuentas de otros administradores no se pueden modificar" className="p-1.5 text-slate-600">
+                          <span title={tr('Las cuentas de otros administradores no se pueden modificar')} className="p-1.5 text-slate-600">
                             <Lock className="h-4 w-4" />
                           </span>
                         )}
@@ -354,22 +355,22 @@ export default function AccountsPage() {
       <Modal
         open={Boolean(deleting)}
         onClose={() => !deletingBusy && setDeleting(null)}
-        title="Eliminar cuenta"
-        subtitle="Se borrarán también sus entregas, notas y mensajes. No se puede deshacer."
+        title={tr('Eliminar cuenta')}
+        subtitle={tr('Se borrarán también sus entregas, notas y mensajes. No se puede deshacer.')}
         footer={
           <>
             <Button variant="ghost" size="sm" onClick={() => setDeleting(null)} disabled={deletingBusy}>
-              Cancelar
+              {tr('Cancelar')}
             </Button>
             <Button variant="danger" size="sm" onClick={confirmDelete} loading={deletingBusy}>
-              Eliminar
+              {tr('Eliminar')}
             </Button>
           </>
         }
       >
         {deleting && (
           <p className="text-sm text-slate-300">
-            ¿Seguro que quieres eliminar a <strong className="text-white">{deleting.name}</strong> (@{deleting.username})?
+            {tr('¿Seguro que quieres eliminar a')} <strong className="text-white">{deleting.name}</strong> (@{deleting.username})?
           </p>
         )}
       </Modal>

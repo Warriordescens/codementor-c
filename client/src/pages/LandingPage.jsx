@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
-import { LogIn, UserPlus } from 'lucide-react';
+import { LogIn, Settings, UserPlus } from 'lucide-react';
 import { BrandMark } from '../components/auth/AuthLayout';
+import { t as tr } from '../i18n';
 
 const WORDS = ['C', 'Java', 'Python'];
 
 const FEATURES = [
-  { title: 'bloques ↔ código', text: 'Montas la lógica con bloques y ves al momento el código real que sale.' },
-  { title: 'C, Java y Python', text: 'Los mismos conceptos en tres lenguajes: la IA crea ejercicios del que elijas.' },
-  { title: 'un tutor que no te chafa', text: 'La IA te guía con preguntas y pistas, nunca te da la solución.' },
-  { title: 'tu aula', text: 'Tareas, notas y mensajes con tu profe, todo en un sitio.' },
+  { title: tr('bloques ↔ código'), text: tr('Montas la lógica con bloques y ves al momento el código real que sale.') },
+  { title: tr('C, Java y Python'), text: tr('Los mismos conceptos en tres lenguajes: la IA crea ejercicios del que elijas.') },
+  { title: tr('un tutor que no te chafa'), text: tr('La IA te guía con preguntas y pistas, nunca te da la solución.') },
+  { title: tr('tu aula'), text: tr('Tareas, notas y mensajes con tu profe, todo en un sitio.') },
 ];
 
 // Colores de resaltado (tonos del tema)
@@ -24,7 +25,7 @@ const SNIPPETS = {
   C: {
     file: 'suma.c',
     lines: [
-      <span className={cm}>{'// hoy toca bucles ☕'}</span>,
+      <span className={cm}>{`// ${tr('hoy toca bucles')} ☕`}</span>,
       <>
         <span className={ty}>int</span> <span className={fn}>suma_hasta</span>(<span className={ty}>int</span> n) {'{'}
       </>,
@@ -48,7 +49,7 @@ const SNIPPETS = {
   Java: {
     file: 'Suma.java',
     lines: [
-      <span className={cm}>{'// lo mismo, pero en Java'}</span>,
+      <span className={cm}>{`// ${tr('lo mismo, pero en Java')}`}</span>,
       <>
         <span className={kw}>static</span> <span className={ty}>int</span> <span className={fn}>sumaHasta</span>(<span className={ty}>int</span> n) {'{'}
       </>,
@@ -72,7 +73,7 @@ const SNIPPETS = {
   Python: {
     file: 'suma.py',
     lines: [
-      <span className={cm}># y ahora en Python 🐍</span>,
+      <span className={cm}>{`# ${tr('y ahora en Python')} 🐍`}</span>,
       <>
         <span className={kw}>def</span> <span className={fn}>suma_hasta</span>(n):
       </>,
@@ -105,28 +106,28 @@ function useTypewriter(words) {
   useEffect(() => {
     const word = words[index];
     if (prefersReducedMotion()) {
-      const t = setTimeout(() => {
+      const timer = setTimeout(() => {
         const next = (index + 1) % words.length;
         setIndex(next);
         setText(words[next]);
       }, 2600);
-      return () => clearTimeout(t);
+      return () => clearTimeout(timer);
     }
-    let t;
+    let timer;
     if (phase === 'typing') {
-      if (text.length < word.length) t = setTimeout(() => setText(word.slice(0, text.length + 1)), 110);
-      else t = setTimeout(() => setPhase('hold'), 0);
+      if (text.length < word.length) timer = setTimeout(() => setText(word.slice(0, text.length + 1)), 110);
+      else timer = setTimeout(() => setPhase('hold'), 0);
     } else if (phase === 'hold') {
-      t = setTimeout(() => setPhase('deleting'), 2200);
+      timer = setTimeout(() => setPhase('deleting'), 2200);
     } else if (text.length > 0) {
-      t = setTimeout(() => setText(text.slice(0, -1)), 60);
+      timer = setTimeout(() => setText(text.slice(0, -1)), 60);
     } else {
-      t = setTimeout(() => {
+      timer = setTimeout(() => {
         setIndex((index + 1) % words.length);
         setPhase('typing');
       }, 250);
     }
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [words, index, text, phase]);
 
   return { text, word: words[index] };
@@ -151,8 +152,8 @@ function EditorCard({ language }) {
         ))}
       </div>
       <div className="border-t border-slate-800 px-4 py-2.5 font-mono text-[11px] text-slate-400">
-        <span className="text-emerald-400">✓</span> 4/4 pruebas ·{' '}
-        <span className="text-slate-500">¿por qué incluye n? pregúntale al tutor</span>
+        <span className="text-emerald-400">✓</span> {tr('4/4 pruebas')} ·{' '}
+        <span className="text-slate-500">{tr('¿por qué incluye n? pregúntale al tutor')}</span>
       </div>
     </div>
   );
@@ -166,6 +167,13 @@ export default function LandingPage() {
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3">
         <BrandMark />
         <div className="flex items-center gap-2">
+          <a
+            href="#/configuracion"
+            title={tr('Configuración')}
+            className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+          >
+            <Settings className="h-4 w-4" />
+          </a>
           <a
             href="#/login"
             className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white"
@@ -186,20 +194,19 @@ export default function LandingPage() {
       <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-12 py-14 lg:grid-cols-[1.05fr_1fr]">
         <div>
           <p className="font-mono text-sm text-slate-500">
-            <span className="text-indigo-400">$</span> ./aprender --lenguaje={word.toLowerCase()}
+            <span className="text-indigo-400">$</span> ./{tr('aprender')} --{tr('lenguaje')}={word.toLowerCase()}
           </p>
           <h1 className="mt-4 text-4xl leading-[1.12] font-bold text-white sm:text-5xl">
-            <span className="sr-only">Aprende C, Java y Python sin prisas y sin miedo.</span>
+            <span className="sr-only">{tr('Aprende C, Java y Python sin prisas y sin miedo.')}</span>
             <span aria-hidden="true">
-              Aprende <span className="text-indigo-400">{text}</span>
+              {tr('Aprende')} <span className="text-indigo-400">{text}</span>
               <span className="caret" />
               <br />
-              sin prisas y sin miedo.
+              {tr('sin prisas y sin miedo.')}
             </span>
           </h1>
           <p className="mt-5 max-w-lg text-base leading-relaxed text-slate-300 sm:text-lg">
-            Un aula para aprender lógica de programación a tu ritmo: resuelves ejercicios con bloques, ves el código real
-            que generan (en C, Java o Python) y un tutor te ayuda a entender por qué falla.
+            {tr('Un aula para aprender lógica de programación a tu ritmo: resuelves ejercicios con bloques, ves el código real que generan (en C, Java o Python) y un tutor te ayuda a entender por qué falla.')}
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -234,7 +241,7 @@ export default function LandingPage() {
       </main>
 
       <footer className="mx-auto w-full max-w-6xl pb-2 font-mono text-[11px] text-slate-600">
-        hecho con calma · {new Date().getFullYear()}
+        {tr('hecho con calma ·')} {new Date().getFullYear()}
       </footer>
     </div>
   );

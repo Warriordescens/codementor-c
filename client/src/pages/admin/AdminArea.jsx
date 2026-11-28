@@ -3,6 +3,7 @@ import { Users, UserCog, Wrench } from 'lucide-react';
 import Navbar from '../../components/ui/Navbar';
 import AccountsPage from './AccountsPage';
 import MaintenancePage from './MaintenancePage';
+import { t as tr } from '../../i18n';
 
 const SECTIONS = ['cuentas', 'mantenimiento'];
 
@@ -14,9 +15,9 @@ export default function AdminArea({ segments, navigate }) {
   }, [section, navigate]);
 
   const tabs = [
-    { id: 'cuentas', label: 'Cuentas', href: '#/admin/cuentas', icon: UserCog },
-    { id: 'mantenimiento', label: 'Mantenimiento', href: '#/admin/mantenimiento', icon: Wrench },
-    { id: 'profesor', label: 'Vista profesor', href: '#/profesor/aula', icon: Users },
+    { id: 'cuentas', label: tr('Cuentas'), href: '#/admin/cuentas', icon: UserCog },
+    { id: 'mantenimiento', label: tr('Mantenimiento'), href: '#/admin/mantenimiento', icon: Wrench },
+    { id: 'profesor', label: tr('Vista profesor'), href: '#/profesor/aula', icon: Users },
   ];
 
   return (

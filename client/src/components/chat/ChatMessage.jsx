@@ -1,5 +1,6 @@
 import { Bot, GraduationCap, Lightbulb, Sparkles, User } from 'lucide-react';
 import { formatClockTime, getPedagogyMeta } from '../../utils/formatters';
+import { t as tr } from '../../i18n';
 
 export default function ChatMessage({ message, onPickSuggestion }) {
   const sender = message.sender || 'ai';
@@ -11,7 +12,7 @@ export default function ChatMessage({ message, onPickSuggestion }) {
         <div className="mb-1.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-bold text-amber-300">
             <GraduationCap className="h-4 w-4" />
-            <span>Pista del Profesor</span>
+            <span>{tr('Pista del Profesor')}</span>
             {message.senderName && (
               <span className="font-normal text-amber-200/80">· {message.senderName}</span>
             )}
@@ -30,7 +31,7 @@ export default function ChatMessage({ message, onPickSuggestion }) {
       <div className="flex justify-end animate-fade-in">
         <div className="max-w-[88%] rounded-2xl rounded-br-md border border-indigo-400/35 bg-indigo-500/20 px-3.5 py-2.5">
           <div className="mb-1 flex items-center justify-end gap-1.5 text-[10px] text-indigo-200/75">
-            <span>Tú</span>
+            <span>{tr('Tú')}</span>
             {time && <span>· {time}</span>}
             <User className="h-3 w-3" />
           </div>
@@ -55,7 +56,7 @@ export default function ChatMessage({ message, onPickSuggestion }) {
       <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md border border-slate-700/75 bg-slate-900/85 px-3.5 py-2.5">
         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-semibold text-cyan-300">Mentor IA</span>
+            <span className="text-[11px] font-semibold text-cyan-300">{tr('Mentor IA')}</span>
             {pedMeta && (
               <span className={`rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${pedMeta.badgeClass}`}>
                 {pedMeta.shortLabel}

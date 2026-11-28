@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { BrainCircuit, Check, Cpu, Globe2, Lightbulb, Sparkles, User } from 'lucide-react';
 import { PEDAGOGY_MODES } from '../../utils/formatters';
 import Badge from '../ui/Badge';
+import { t as tr } from '../../i18n';
 
 const MODE_LIST = [
   {
@@ -52,13 +53,13 @@ export default function PedagogyControl({
             <Sparkles className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-white">Control Pedagógico de la IA</h3>
+            <h3 className="text-sm font-bold text-white">{tr('Control Pedagógico de la IA')}</h3>
             <p className="text-[11px] text-slate-400">
-              Cambia en vivo cómo responde el Mentor IA en toda la clase o a un alumno
+              {tr('Cambia en vivo cómo responde el Mentor IA en toda la clase o a un alumno')}
             </p>
           </div>
         </div>
-        <Badge tone="cyan">Tiempo real</Badge>
+        <Badge tone="cyan">{tr('Tiempo real')}</Badge>
       </div>
 
       {/* Scope Switcher */}
@@ -73,7 +74,7 @@ export default function PedagogyControl({
           }`}
         >
           <Globe2 className="h-3.5 w-3.5" />
-          Toda la clase
+          {tr('Toda la clase')}
         </button>
 
         <button
@@ -88,7 +89,7 @@ export default function PedagogyControl({
         >
           <User className="h-3.5 w-3.5" />
           <span className="truncate">
-            {selectedStudent ? selectedStudent.name.split(' ')[0] : 'Selecciona alumno'}
+            {selectedStudent ? selectedStudent.name.split(' ')[0] : tr('Selecciona alumno')}
           </span>
         </button>
       </div>
@@ -120,7 +121,7 @@ export default function PedagogyControl({
                   <span className="text-xs font-bold text-white">{mode.label}</span>
                   {isActive && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white">
-                      <Check className="h-3 w-3" /> Activo
+                      <Check className="h-3 w-3" /> {tr('Activo')}
                     </span>
                   )}
                 </div>

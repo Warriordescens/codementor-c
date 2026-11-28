@@ -27,6 +27,7 @@ export const chatSchema = z.object({
   challengeId: idOrSlugSchema,
   message: z.string().trim().min(1, 'El mensaje no puede estar vacío.').max(2000),
   blocks: z.array(blockSchema).max(50).optional(),
+  uiLanguage: z.enum(['es', 'ca', 'en']).optional(),
 });
 
 const pedagogyModeEnum = z.enum(['analogies', 'socratic', 'c_memory']);

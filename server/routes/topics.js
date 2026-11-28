@@ -35,6 +35,7 @@ const generateSchema = z.object({
   count: z.number().int().min(1).max(5).optional().default(1),
   instructions: z.string().trim().max(500).optional().default(''),
   language: z.enum(['c', 'java', 'python']).optional().default('c'),
+  uiLanguage: z.enum(['es', 'ca', 'en']).optional(),
 });
 
 function formatTopic(row) {
@@ -236,11 +237,12 @@ router.post(
     const avoidTitles = existing.map((e) => e.title);
 
     const { mode, difficulty, count, instructions, language } = req.body;
+    const uiLanguage = req.body.uiLanguage || req.user.preferences?.language || 'es';
     const created = [];
     const errors = [];
     for (let i = 0; i < count; i++) {
       try {
-        const def = await generateAiExercise({ topic, files, mode, difficulty, instructions, avoidTitles, language });
+        const def = await generateAiExercise({ topic, files, mode, difficulty, instructions, avoidTitles, language, uiLanguage });
         const challenge = await createCustomChallenge(db, { ...def, topicId: topic.id, createdBy: req.user.id });
         created.push(challenge);
         avoidTitles.unshift(def.title);

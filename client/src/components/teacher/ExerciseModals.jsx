@@ -8,6 +8,7 @@ import { ACTIVITY_MODES } from '../../utils/activityModes';
 import { substituteTemplate } from '../../utils/formatters';
 import { fieldClass } from './fieldStyles';
 import { getLanguageMeta } from '../../utils/languages';
+import { t as tr } from '../../i18n';
 
 export function Field({ label, children, hint }) {
   return (
@@ -62,7 +63,7 @@ export function ExercisePreview({ exercise }) {
         <ModeBadge mode={exercise.mode} />
         <Badge tone="cyan">{getLanguageMeta(exercise.language).name}</Badge>
         <Badge tone="slate">{exercise.concept}</Badge>
-        <Badge tone="slate">{exercise.difficulty}</Badge>
+        <Badge tone="slate">{tr(exercise.difficulty)}</Badge>
         {exercise.aiGenerated && (
           <Badge tone="cyan">
             <Sparkles className="h-3 w-3" /> IA
@@ -72,7 +73,7 @@ export function ExercisePreview({ exercise }) {
       <p className="text-sm leading-relaxed text-slate-300">{exercise.description}</p>
       {exercise.goalSummary && (
         <p className="rounded-xl border border-indigo-500/25 bg-indigo-500/5 px-3 py-2 text-xs text-indigo-200">
-          <strong>Objetivo:</strong> {exercise.goalSummary}
+          <strong>{tr('Objetivo:')}</strong> {exercise.goalSummary}
         </p>
       )}
       <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 font-mono text-xs text-slate-200">
@@ -84,8 +85,8 @@ export function ExercisePreview({ exercise }) {
       </div>
       <p className="text-[11px] text-slate-500">
         {exercise.mode === 'correction'
-          ? 'El alumno ve estos bloques con errores; el código C se le muestra al corregirlos.'
-          : 'El alumno parte de estos bloques y debe configurarlos para cumplir el enunciado.'}
+          ? tr('El alumno ve estos bloques con errores; el código C se le muestra al corregirlos.')
+          : tr('El alumno parte de estos bloques y debe configurarlos para cumplir el enunciado.')}
       </p>
       <AiSolution exercise={exercise} />
     </div>
@@ -111,7 +112,7 @@ function AiSolution({ exercise }) {
         onClick={() => setOpen((v) => !v)}
         className="cursor-pointer text-xs font-semibold text-emerald-300 hover:text-emerald-200"
       >
-        {open ? 'Ocultar solución' : `Ver solución en ${getLanguageMeta(exercise.language).name}`}
+        {open ? tr('Ocultar solución') : tr('Ver solución en {0}', [getLanguageMeta(exercise.language).name])}
       </button>
       {open && (
         <pre className="mt-2 max-h-72 overflow-auto rounded-xl border border-emerald-500/25 bg-slate-950/80 p-3 font-mono text-xs leading-relaxed text-emerald-100">
@@ -158,9 +159,9 @@ export function PublishModal({ exercise, classes, students, onClose, onPublished
   };
 
   const options = [
-    { id: 'all', label: 'Todos los alumnos' },
-    { id: 'class', label: 'Una clase' },
-    { id: 'students', label: 'Alumnos concretos' },
+    { id: 'all', label: tr('Todos los alumnos') },
+    { id: 'class', label: tr('Una clase') },
+    { id: 'students', label: tr('Alumnos concretos') },
   ];
 
   return (
@@ -168,23 +169,23 @@ export function PublishModal({ exercise, classes, students, onClose, onPublished
       open={Boolean(exercise)}
       onClose={() => !loading && onClose()}
       maxWidth="max-w-xl"
-      title="Publicar tarea"
+      title={tr('Publicar tarea')}
       subtitle={exercise?.title}
       footer={
         <>
           <Button variant="ghost" size="sm" onClick={onClose} disabled={loading}>
-            Cancelar
+            {tr('Cancelar')}
           </Button>
           <Button size="sm" onClick={publish} loading={loading} disabled={audienceType === 'students' && !selected.length}>
             {!loading && <Send className="h-3.5 w-3.5" />}
-            Publicar
+            {tr('Publicar')}
           </Button>
         </>
       }
     >
       <div className="space-y-4">
         <div>
-          <span className="mb-1.5 block text-xs font-semibold text-slate-300">¿Para quién?</span>
+          <span className="mb-1.5 block text-xs font-semibold text-slate-300">{tr('¿Para quién?')}</span>
           <div className="grid grid-cols-3 gap-2">
             {options.map((o) => (
               <button
@@ -204,7 +205,7 @@ export function PublishModal({ exercise, classes, students, onClose, onPublished
         </div>
 
         {audienceType === 'class' && (
-          <Field label="Clase">
+          <Field label={tr('Clase')}>
             <select className={fieldClass} value={audienceClass} onChange={(e) => setAudienceClass(e.target.value)}>
               {classes.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -218,11 +219,11 @@ export function PublishModal({ exercise, classes, students, onClose, onPublished
         {audienceType === 'students' && (
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-300">Alumnos ({selected.length} elegidos)</span>
+              <span className="text-xs font-semibold text-slate-300">{tr('Alumnos (')}{selected.length} elegidos)</span>
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar..."
+                placeholder={tr('Buscar...')}
                 className="w-36 rounded-lg border border-slate-800 bg-slate-950/60 px-2 py-1 text-xs text-white outline-none"
               />
             </div>
@@ -238,7 +239,7 @@ export function PublishModal({ exercise, classes, students, onClose, onPublished
           </div>
         )}
 
-        <Field label="Fecha de entrega (opcional)">
+        <Field label={tr('Fecha de entrega (opcional)')}>
           <input type="datetime-local" className={fieldClass} value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
         </Field>
         {error && <p className="text-xs text-rose-300">{error}</p>}

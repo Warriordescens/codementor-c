@@ -3,6 +3,7 @@ import { Award, Loader2, MessageSquareQuote } from 'lucide-react';
 import { api } from '../../api/client';
 import Badge from '../../components/ui/Badge';
 import { ACTIVITY_MODES } from '../../utils/activityModes';
+import { t as tr } from '../../i18n';
 
 function gradeTone(grade) {
   if (grade >= 9) return 'text-emerald-300';
@@ -21,8 +22,8 @@ export default function GradesPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">Notas</h1>
-        <p className="mt-0.5 text-xs text-slate-400">Aquí aparecen las notas que tu profesor ha publicado.</p>
+        <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">{tr('Notas')}</h1>
+        <p className="mt-0.5 text-xs text-slate-400">{tr('Aquí aparecen las notas que tu profesor ha publicado.')}</p>
       </div>
 
       {error && (
@@ -37,17 +38,17 @@ export default function GradesPage() {
         <>
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="glass-panel rounded-2xl p-4">
-              <div className="text-xs text-slate-400">Nota media</div>
+              <div className="text-xs text-slate-400">{tr('Nota media')}</div>
               <div className={`mt-1 text-3xl font-bold ${data.average !== null ? gradeTone(data.average) : 'text-slate-500'}`}>
                 {data.average !== null ? data.average.toFixed(2) : '—'}
               </div>
             </div>
             <div className="glass-panel rounded-2xl p-4">
-              <div className="text-xs text-slate-400">Notas publicadas</div>
+              <div className="text-xs text-slate-400">{tr('Notas publicadas')}</div>
               <div className="mt-1 text-3xl font-bold text-white">{data.grades.length}</div>
             </div>
             <div className="glass-panel rounded-2xl p-4">
-              <div className="text-xs text-slate-400">Pendientes de publicar</div>
+              <div className="text-xs text-slate-400">{tr('Pendientes de publicar')}</div>
               <div className="mt-1 text-3xl font-bold text-slate-300">{data.pendingCount}</div>
             </div>
           </div>
@@ -55,7 +56,7 @@ export default function GradesPage() {
           {data.grades.length === 0 ? (
             <div className="glass-panel flex flex-col items-center gap-2 rounded-2xl px-6 py-14 text-center">
               <Award className="h-8 w-8 text-slate-600" />
-              <p className="text-sm text-slate-400">Tu profesor todavía no ha publicado ninguna nota.</p>
+              <p className="text-sm text-slate-400">{tr('Tu profesor todavía no ha publicado ninguna nota.')}</p>
             </div>
           ) : (
             <div className="glass-panel overflow-hidden rounded-2xl">

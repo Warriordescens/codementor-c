@@ -9,6 +9,7 @@ import ActivitiesPage from './ActivitiesPage';
 import ActivityWorkspace from './ActivityWorkspace';
 import ClassmatesPage from './ClassmatesPage';
 import GradesPage from './GradesPage';
+import { t as tr } from '../../i18n';
 
 export default function StudentArea({ segments, navigate }) {
   const { subscribe } = useSocket();
@@ -25,7 +26,7 @@ export default function StudentArea({ segments, navigate }) {
       setActivities(data.activities || []);
       setActivitiesError(null);
     } catch (err) {
-      setActivitiesError(err.message || 'No se pudieron cargar las actividades.');
+      setActivitiesError(err.message || tr('No se pudieron cargar las actividades.'));
     } finally {
       setLoadingActivities(false);
     }
@@ -44,10 +45,10 @@ export default function StudentArea({ segments, navigate }) {
   useEffect(() => subscribe('classroom:updated', () => loadActivities()), [subscribe, loadActivities]);
 
   const tabs = [
-    { id: 'actividades', label: 'Actividades', href: '#/alumno/actividades', icon: BookOpen },
-    { id: 'notas', label: 'Notas', href: '#/alumno/notas', icon: Award },
-    { id: 'companeros', label: 'Compañeros', href: '#/alumno/companeros', icon: Users },
-    { id: 'mensajes', label: 'Mensajes', href: '#/alumno/mensajes', icon: MessagesSquare, badge: unread || null },
+    { id: 'actividades', label: tr('Actividades'), href: '#/alumno/actividades', icon: BookOpen },
+    { id: 'notas', label: tr('Notas'), href: '#/alumno/notas', icon: Award },
+    { id: 'companeros', label: tr('Compañeros'), href: '#/alumno/companeros', icon: Users },
+    { id: 'mensajes', label: tr('Mensajes'), href: '#/alumno/mensajes', icon: MessagesSquare, badge: unread || null },
   ];
 
   let content;
@@ -68,9 +69,9 @@ export default function StudentArea({ segments, navigate }) {
         />
       ) : (
         <div className="glass-panel rounded-2xl px-6 py-14 text-center text-sm text-slate-400">
-          Esta actividad no existe o no está publicada para ti.{' '}
+          {tr('Esta actividad no existe o no está publicada para ti.')}{' '}
           <a href="#/alumno/actividades" className="font-semibold text-indigo-300">
-            Volver a actividades
+            {tr('Volver a actividades')}
           </a>
         </div>
       );
@@ -96,13 +97,13 @@ export default function StudentArea({ segments, navigate }) {
     content = (
       <div className="space-y-5">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">Mensajes</h1>
-          <p className="mt-0.5 text-xs text-slate-400">Habla con tu profesor.</p>
+          <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">{tr('Mensajes')}</h1>
+          <p className="mt-0.5 text-xs text-slate-400">{tr('Habla con tu profesor.')}</p>
         </div>
         <MessagesPage
           selectedId={segments[2] ? Number(segments[2]) : null}
           onSelect={(id) => navigate(id ? `/alumno/mensajes/${id}` : '/alumno/mensajes')}
-          emptyHint="Elige un profesor para escribirle."
+          emptyHint={tr('Elige un profesor para escribirle.')}
         />
       </div>
     );

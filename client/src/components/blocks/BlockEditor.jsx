@@ -16,6 +16,7 @@ import { Blocks, Play, RotateCcw, Sparkles } from 'lucide-react';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import CodeBlock from './CodeBlock';
+import { t as tr } from '../../i18n';
 
 export default function BlockEditor({
   blocks = [],
@@ -58,9 +59,9 @@ export default function BlockEditor({
             <Blocks className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-white">Editor de Bloques Visuales</h3>
+            <h3 className="text-sm font-bold text-white">{tr('Editor de Bloques Visuales')}</h3>
             <p className="text-[11px] text-slate-400">
-              Arrastra los bloques para reordenar · Cambia las opciones en los selectores
+              {tr('Arrastra los bloques para reordenar · Cambia las opciones en los selectores')}
             </p>
           </div>
         </div>
@@ -72,7 +73,7 @@ export default function BlockEditor({
               {changedBlocksCount} {changedBlocksCount === 1 ? 'cambio' : 'cambios'}
             </Badge>
           ) : (
-            <Badge tone="slate">Sin cambios pendientes</Badge>
+            <Badge tone="slate">{tr('Sin cambios pendientes')}</Badge>
           )}
         </div>
       </div>
@@ -100,7 +101,7 @@ export default function BlockEditor({
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/90 bg-slate-900/45 px-4 py-3">
         <Button variant="secondary" size="sm" onClick={onReset} disabled={submitting}>
           <RotateCcw className="h-3.5 w-3.5" />
-          Reiniciar bloques
+          {tr('Reiniciar bloques')}
         </Button>
 
         <Button
@@ -111,7 +112,7 @@ export default function BlockEditor({
           className="min-w-[175px]"
         >
           <Play className="h-4 w-4 fill-current" />
-          Enviar solución
+          {tr('Enviar solución')}
         </Button>
       </div>
     </div>

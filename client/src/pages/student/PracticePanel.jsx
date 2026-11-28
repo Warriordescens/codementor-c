@@ -3,6 +3,7 @@ import { BookOpen, Loader2, Sparkles } from 'lucide-react';
 import { api } from '../../api/client';
 import Button from '../../components/ui/Button';
 import LanguagePicker from '../../components/ui/LanguagePicker';
+import { t as tr } from '../../i18n';
 
 const selectClass =
   'w-full rounded-xl border border-slate-700/80 bg-slate-950/70 px-3 py-2 text-sm text-white outline-none focus:border-indigo-400/70';
@@ -42,13 +43,13 @@ export default function PracticePanel({ onCreated }) {
       const res = await api.createPractice({ topicId: Number(topicId), difficulty, language });
       onCreated(res.assignmentId);
     } catch (err) {
-      setError(err.message || 'No se pudo generar el ejercicio.');
+      setError(err.message || tr('No se pudo generar el ejercicio.'));
     } finally {
       setLoading(false);
     }
   };
 
-  const selected = topics?.find((t) => String(t.id) === topicId);
+  const selected = topics?.find((it) => String(it.id) === topicId);
 
   return (
     <section className="rounded-2xl border border-indigo-500/30 p-4 bg-indigo-500/10">
@@ -57,49 +58,49 @@ export default function PracticePanel({ onCreated }) {
           <Sparkles className="h-5 w-5" />
         </div>
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-bold text-white">Practicar con IA</h2>
+          <h2 className="text-sm font-bold text-white">{tr('Practicar con IA')}</h2>
           <p className="mt-0.5 text-xs text-slate-300">
-            Elige un tema y un lenguaje (C, Java o Python) y la IA te creará un ejercicio nuevo a partir de los apuntes de tu profesor. Se corrige al enviarlo.
+            {tr('Elige un tema y un lenguaje (C, Java o Python) y la IA te creará un ejercicio nuevo a partir de los apuntes de tu profesor. Se corrige al enviarlo.')}
           </p>
         </div>
       </div>
 
       {topics === null ? (
         <div className="mt-4 flex items-center gap-2 text-xs text-slate-400">
-          <Loader2 className="h-4 w-4 animate-spin" /> Cargando temas...
+          <Loader2 className="h-4 w-4 animate-spin" /> {tr('Cargando temas...')}
         </div>
       ) : topics.length === 0 ? (
         <p className="mt-4 rounded-xl border border-dashed border-slate-700 px-3 py-3 text-xs text-slate-400">
-          Tu profesor todavía no ha creado temas para practicar.
+          {tr('Tu profesor todavía no ha creado temas para practicar.')}
         </p>
       ) : !aiConfigured ? (
         <p className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-3 text-xs text-amber-200">
-          La IA no está disponible ahora mismo. Avisa a tu profesor.
+          {tr('La IA no está disponible ahora mismo. Avisa a tu profesor.')}
         </p>
       ) : (
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_220px_150px_auto] lg:items-end">
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-300">Tema</span>
+            <span className="mb-1 block text-xs font-semibold text-slate-300">{tr('Tema')}</span>
             <select className={selectClass} value={topicId} onChange={(e) => setTopicId(e.target.value)} disabled={loading}>
-              {topics.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.title}
+              {topics.map((it) => (
+                <option key={it.id} value={it.id}>
+                  {it.title}
                 </option>
               ))}
             </select>
           </label>
           <LanguagePicker value={language} onChange={setLanguage} disabled={loading} />
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-slate-300">Dificultad</span>
+            <span className="mb-1 block text-xs font-semibold text-slate-300">{tr('Dificultad')}</span>
             <select className={selectClass} value={difficulty} onChange={(e) => setDifficulty(e.target.value)} disabled={loading}>
-              <option>Básico</option>
-              <option>Intermedio</option>
-              <option>Avanzado</option>
+              <option value='Básico'>{tr('Básico')}</option>
+              <option value='Intermedio'>{tr('Intermedio')}</option>
+              <option value='Avanzado'>{tr('Avanzado')}</option>
             </select>
           </label>
           <Button onClick={generate} loading={loading} className="w-full sm:w-auto">
             {!loading && <Sparkles className="h-4 w-4" />}
-            {loading ? 'Creando ejercicio...' : 'Generar ejercicio'}
+            {loading ? tr('Creando ejercicio...') : tr('Generar ejercicio')}
           </Button>
         </div>
       )}
@@ -109,7 +110,7 @@ export default function PracticePanel({ onCreated }) {
           <BookOpen className="h-3 w-3" /> {selected.description}
         </p>
       )}
-      {loading && <p className="mt-2 text-[11px] text-indigo-200">La IA está leyendo los apuntes y preparando tu ejercicio (suele tardar 10-30 s)...</p>}
+      {loading && <p className="mt-2 text-[11px] text-indigo-200">{tr('La IA está leyendo los apuntes y preparando tu ejercicio (suele tardar 10-30 s)...')}</p>}
       {error && <p className="mt-2 text-xs text-rose-300">{error}</p>}
     </section>
   );

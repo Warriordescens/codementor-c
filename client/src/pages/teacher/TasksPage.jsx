@@ -17,6 +17,7 @@ import { fieldClass } from '../../components/teacher/fieldStyles';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
 import { formatRelativeTime } from '../../utils/formatters';
+import { getLocale, t as tr } from '../../i18n';
 
 const OPS = ['==', '!=', '>=', '<=', '>', '<'];
 
@@ -69,7 +70,7 @@ function ManualModal({ open, onClose, onCreated }) {
         title: form.title.trim(),
         description: form.description.trim(),
         difficulty: form.difficulty,
-        concept: templateType === 'condition_guard' ? 'Condicionales if / else' : 'Bucles for y acumuladores',
+        concept: templateType === 'condition_guard' ? tr('Condicionales if / else') : tr('Bucles for y acumuladores'),
         evalSpec,
       });
       onCreated(res.challenge);
@@ -85,15 +86,15 @@ function ManualModal({ open, onClose, onCreated }) {
       open={open}
       onClose={() => !loading && onClose()}
       maxWidth="max-w-2xl"
-      title="Crear ejercicio a mano"
-      subtitle="Define el enunciado y la lógica correcta; los bloques y las pruebas se generan solos."
+      title={tr('Crear ejercicio a mano')}
+      subtitle={tr('Define el enunciado y la lógica correcta; los bloques y las pruebas se generan solos.')}
       footer={
         <>
           <Button variant="ghost" size="sm" onClick={onClose} disabled={loading}>
-            Cancelar
+            {tr('Cancelar')}
           </Button>
           <Button size="sm" onClick={submit} loading={loading}>
-            Guardar borrador
+            {tr('Guardar borrador')}
           </Button>
         </>
       }
@@ -101,47 +102,47 @@ function ManualModal({ open, onClose, onCreated }) {
       <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1">
         <ModePicker value={mode} onChange={setMode} />
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Título">
-            <input className={fieldClass} value={form.title} onChange={set('title')} placeholder="Ej.: Control de edad" />
+          <Field label={tr('Título')}>
+            <input className={fieldClass} value={form.title} onChange={set('title')} placeholder={tr('Ej.: Control de edad')} />
           </Field>
-          <Field label="Dificultad">
-            <select className={fieldClass} value={form.difficulty} onChange={set('difficulty')}>
-              <option>Básico</option>
-              <option>Intermedio</option>
-              <option>Avanzado</option>
+          <Field label={tr('Dificultad')}>
+            <select className={fieldClass} value={tr(form.difficulty)} onChange={set('difficulty')}>
+              <option value='Básico'>{tr('Básico')}</option>
+              <option value='Intermedio'>{tr('Intermedio')}</option>
+              <option value='Avanzado'>{tr('Avanzado')}</option>
             </select>
           </Field>
         </div>
-        <Field label="Enunciado">
+        <Field label={tr('Enunciado')}>
           <textarea className={`${fieldClass} min-h-[80px]`} value={form.description} onChange={set('description')} />
         </Field>
-        <Field label="Plantilla">
+        <Field label={tr('Plantilla')}>
           <select className={fieldClass} value={templateType} onChange={(e) => setTemplateType(e.target.value)}>
-            <option value="condition_guard">Condicional: comparar una variable con un umbral</option>
-            <option value="loop_accumulator">Bucle for que acumula hasta n</option>
+            <option value="condition_guard">{tr('Condicional: comparar una variable con un umbral')}</option>
+            <option value="loop_accumulator">{tr('Bucle for que acumula hasta n')}</option>
           </select>
         </Field>
 
         {templateType === 'condition_guard' ? (
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Variable">
+            <Field label={tr('Variable')}>
               <input className={fieldClass} value={form.varName} onChange={set('varName')} />
             </Field>
-            <Field label="Umbral">
+            <Field label={tr('Umbral')}>
               <input type="number" className={fieldClass} value={form.threshold} onChange={set('threshold')} />
             </Field>
-            <Field label="Operador correcto">
+            <Field label={tr('Operador correcto')}>
               <select className={fieldClass} value={form.correctOp} onChange={set('correctOp')}>
                 {OPS.map((o) => <option key={o}>{o}</option>)}
               </select>
             </Field>
-            <Field label="Devuelve si se cumple">
+            <Field label={tr('Devuelve si se cumple')}>
               <input className={fieldClass} value={form.trueReturn} onChange={set('trueReturn')} />
             </Field>
-            <Field label="Devuelve si no">
+            <Field label={tr('Devuelve si no')}>
               <input className={fieldClass} value={form.falseReturn} onChange={set('falseReturn')} />
             </Field>
-            <Field label="Operador inicial (error)">
+            <Field label={tr('Operador inicial (error)')}>
               <select className={fieldClass} value={form.initialOp} onChange={set('initialOp')}>
                 {['=', ...OPS].map((o) => <option key={o}>{o}</option>)}
               </select>
@@ -149,23 +150,23 @@ function ManualModal({ open, onClose, onCreated }) {
           </div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-4">
-            <Field label="Empieza en i =">
+            <Field label={tr('Empieza en i =')}>
               <select className={fieldClass} value={form.startVal} onChange={set('startVal')}>
                 {['0', '1', '2'].map((o) => <option key={o}>{o}</option>)}
               </select>
             </Field>
-            <Field label="Condición correcta">
+            <Field label={tr('Condición correcta')}>
               <select className={fieldClass} value={form.correctCond} onChange={set('correctCond')}>
                 <option value="<=">i &lt;= n</option>
                 <option value="<">i &lt; n</option>
               </select>
             </Field>
-            <Field label="Acumula con">
+            <Field label={tr('Acumula con')}>
               <select className={fieldClass} value={form.accumOp} onChange={set('accumOp')}>
                 {['+=', '-=', '='].map((o) => <option key={o}>{o}</option>)}
               </select>
             </Field>
-            <Field label="Condición inicial (error)">
+            <Field label={tr('Condición inicial (error)')}>
               <select className={fieldClass} value={form.initialCond} onChange={set('initialCond')}>
                 {['<', '<=', '!=', '>'].map((o) => <option key={o}>{o}</option>)}
               </select>
@@ -202,23 +203,23 @@ function EditModal({ exercise, onClose, onSaved }) {
       open={Boolean(exercise)}
       onClose={() => !loading && onClose()}
       maxWidth="max-w-xl"
-      title="Editar ejercicio"
+      title={tr('Editar ejercicio')}
       footer={
         <>
           <Button variant="ghost" size="sm" onClick={onClose} disabled={loading}>
-            Cancelar
+            {tr('Cancelar')}
           </Button>
           <Button size="sm" onClick={save} loading={loading}>
-            Guardar
+            {tr('Guardar')}
           </Button>
         </>
       }
     >
       <div className="space-y-3">
-        <Field label="Título">
+        <Field label={tr('Título')}>
           <input className={fieldClass} value={title} onChange={(e) => setTitle(e.target.value)} />
         </Field>
-        <Field label="Enunciado">
+        <Field label={tr('Enunciado')}>
           <textarea className={`${fieldClass} min-h-[120px]`} value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>
         {error && <p className="text-xs text-rose-300">{error}</p>}
@@ -278,11 +279,11 @@ export default function TasksPage() {
   };
 
   const removeExercise = async (ex) => {
-    const extra = ex.assignmentCount ? ` y retirar sus ${ex.assignmentCount} tarea(s) publicada(s)` : '';
+    const extra = ex.assignmentCount ? tr(' y retirar sus {0} tarea(s) publicada(s)', [ex.assignmentCount]) : '';
     if (!window.confirm(`¿Borrar "${ex.title}"${extra}?`)) return;
     try {
       await api.deleteExercise(ex.id);
-      flash('Ejercicio borrado.');
+      flash(tr('Ejercicio borrado.'));
       load();
     } catch (err) {
       setError(err.message);
@@ -290,10 +291,10 @@ export default function TasksPage() {
   };
 
   const removeAssignment = async (a) => {
-    if (!window.confirm(`¿Retirar la tarea "${a.title}" (${a.audienceLabel})? Los alumnos dejarán de verla.`)) return;
+    if (!window.confirm(tr('¿Retirar la tarea "{0}" ({1})? Los alumnos dejarán de verla.', [a.title, a.audienceLabel]))) return;
     try {
       await api.deleteAssignment(a.id);
-      flash('Tarea retirada.');
+      flash(tr('Tarea retirada.'));
       load();
     } catch (err) {
       setError(err.message);
@@ -314,18 +315,18 @@ export default function TasksPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">Tareas</h1>
-          <p className="mt-0.5 text-xs text-slate-400">Crea ejercicios a mano o genéralos con IA a partir de los apuntes de un tema, y publícalos.</p>
+          <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">{tr('Tareas')}</h1>
+          <p className="mt-0.5 text-xs text-slate-400">{tr('Crea ejercicios a mano o genéralos con IA a partir de los apuntes de un tema, y publícalos.')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" onClick={() => setManualOpen(true)}>
-            <PenLine className="h-3.5 w-3.5" /> Crear a mano
+            <PenLine className="h-3.5 w-3.5" /> {tr('Crear a mano')}
           </Button>
           <a
             href="#/profesor/temas"
             className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-400/30 px-3 py-1.5 text-xs font-medium text-slate-950 shadow-lg bg-indigo-500 hover:bg-indigo-400"
           >
-            <Sparkles className="h-3.5 w-3.5" /> Generar con IA desde un tema
+            <Sparkles className="h-3.5 w-3.5" /> {tr('Generar con IA desde un tema')}
           </a>
         </div>
       </div>
@@ -334,9 +335,9 @@ export default function TasksPage() {
       {error && <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">{error}</div>}
 
       <section>
-        <h2 className="mb-2 text-sm font-bold text-slate-200">Tareas publicadas ({assignments.length})</h2>
+        <h2 className="mb-2 text-sm font-bold text-slate-200">{tr('Tareas publicadas (')}{assignments.length})</h2>
         {assignments.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-slate-800 px-4 py-6 text-center text-xs text-slate-500">Aún no has publicado ninguna tarea.</p>
+          <p className="rounded-2xl border border-dashed border-slate-800 px-4 py-6 text-center text-xs text-slate-500">{tr('Aún no has publicado ninguna tarea.')}</p>
         ) : (
           <div className="glass-panel divide-y divide-slate-800/70 rounded-2xl">
             {assignments.map((a) => (
@@ -345,16 +346,16 @@ export default function TasksPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-semibold text-white">{a.title}</span>
                     <ModeBadge mode={a.mode} />
-                    {a.gradesPublished && <Badge tone="emerald">Notas publicadas</Badge>}
+                    {a.gradesPublished && <Badge tone="emerald">{tr('Notas publicadas')}</Badge>}
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
                     <span className="inline-flex items-center gap-1">
                       <Users className="h-3 w-3" /> {a.audienceLabel}
                     </span>
-                    <span>Publicada {formatRelativeTime(a.publishedAt)}</span>
+                    <span>{tr('Publicada')} {formatRelativeTime(a.publishedAt)}</span>
                     {a.dueAt && (
                       <span className="inline-flex items-center gap-1">
-                        <CalendarClock className="h-3 w-3" /> {new Date(a.dueAt).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}
+                        <CalendarClock className="h-3 w-3" /> {new Date(a.dueAt).toLocaleString(getLocale(), { dateStyle: 'short', timeStyle: 'short' })}
                       </span>
                     )}
                   </div>
@@ -370,9 +371,9 @@ export default function TasksPage() {
                     <div className="h-full rounded-full bg-indigo-400" style={{ width: `${a.targets ? (a.done / a.targets) * 100 : 0}%` }} />
                   </div>
                   <a href={`#/profesor/notas/${a.id}`} className="text-xs font-semibold text-indigo-300 hover:text-indigo-200">
-                    Notas
+                    {tr('Notas')}
                   </a>
-                  <button type="button" onClick={() => removeAssignment(a)} title="Retirar tarea" className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/15 hover:text-rose-300">
+                  <button type="button" onClick={() => removeAssignment(a)} title={tr('Retirar tarea')} className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/15 hover:text-rose-300">
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
@@ -384,13 +385,13 @@ export default function TasksPage() {
 
       <section>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-slate-200">Banco de ejercicios ({exercises.length})</h2>
+          <h2 className="text-sm font-bold text-slate-200">{tr('Banco de ejercicios (')}{exercises.length})</h2>
           <div className="flex flex-wrap gap-1">
             {[
-              ['all', 'Todos'],
-              ['drafts', 'Sin publicar'],
-              ['learning', 'Aprendizaje'],
-              ['correction', 'Corrección'],
+              ['all', tr('Todos')],
+              ['drafts', tr('Sin publicar')],
+              ['learning', tr('Aprendizaje')],
+              ['correction', tr('Corrección')],
             ].map(([id, label]) => (
               <button
                 key={id}
@@ -415,26 +416,26 @@ export default function TasksPage() {
                     <Sparkles className="h-3 w-3" /> IA
                   </Badge>
                 )}
-                {ex.assignmentCount === 0 ? <Badge tone="slate">Borrador</Badge> : <Badge tone="emerald">Publicado ×{ex.assignmentCount}</Badge>}
+                {ex.assignmentCount === 0 ? <Badge tone="slate">{tr('Borrador')}</Badge> : <Badge tone="emerald">{tr('Publicado ×')}{ex.assignmentCount}</Badge>}
               </div>
               <div className="mt-2 text-sm font-semibold text-white">{ex.title}</div>
               <p className="mt-1 line-clamp-2 text-xs text-slate-400">{ex.description}</p>
               <div className="mt-1 text-[11px] text-slate-500">
-                {ex.concept} · {ex.difficulty} · {ex.authorName}
+                {ex.concept} · {tr(ex.difficulty)} · {ex.authorName}
               </div>
               <div className="mt-auto flex items-center gap-1 pt-3">
                 <Button size="xs" onClick={() => setPublishing(ex)}>
-                  <Send className="h-3 w-3" /> Publicar
+                  <Send className="h-3 w-3" /> {tr('Publicar')}
                 </Button>
                 <Button size="xs" variant="ghost" onClick={() => setPreview(ex)}>
-                  <Eye className="h-3 w-3" /> Ver
+                  <Eye className="h-3 w-3" /> {tr('Ver')}
                 </Button>
                 {ex.canEdit && (
                   <>
                     <Button size="xs" variant="ghost" onClick={() => setEditing(ex)}>
-                      <Pencil className="h-3 w-3" /> Editar
+                      <Pencil className="h-3 w-3" /> {tr('Editar')}
                     </Button>
-                    <button type="button" onClick={() => removeExercise(ex)} title="Borrar" className="ml-auto cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/15 hover:text-rose-300">
+                    <button type="button" onClick={() => removeExercise(ex)} title={tr('Borrar')} className="ml-auto cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/15 hover:text-rose-300">
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </>
@@ -451,25 +452,25 @@ export default function TasksPage() {
         open={Boolean(preview)}
         onClose={() => setPreview(null)}
         maxWidth="max-w-xl"
-        title={preview?.justCreated ? 'Borrador creado: revísalo' : preview?.title}
+        title={preview?.justCreated ? tr('Borrador creado: revísalo') : preview?.title}
         subtitle={
           preview?.justCreated
-            ? `${preview.title}${preview.generatedBy === 'banco' ? ' · generado con el banco local' : preview.generatedBy === 'openai' ? ' · generado con OpenAI' : ''}`
+            ? `${preview.title}${preview.generatedBy === 'banco' ? tr(' · generado con el banco local') : preview.generatedBy === 'openai' ? tr(' · generado con OpenAI') : ''}`
             : undefined
         }
         footer={
           preview && (
             <>
               <Button variant="ghost" size="sm" onClick={() => setPreview(null)}>
-                Cerrar
+                {tr('Cerrar')}
               </Button>
               {(preview.justCreated || preview.canEdit) && (
                 <Button variant="secondary" size="sm" onClick={() => { setEditing(preview); setPreview(null); }}>
-                  <Pencil className="h-3.5 w-3.5" /> Editar
+                  <Pencil className="h-3.5 w-3.5" /> {tr('Editar')}
                 </Button>
               )}
               <Button size="sm" onClick={() => { setPublishing(preview); setPreview(null); }}>
-                <Send className="h-3.5 w-3.5" /> Publicar
+                <Send className="h-3.5 w-3.5" /> {tr('Publicar')}
               </Button>
             </>
           )
@@ -484,7 +485,7 @@ export default function TasksPage() {
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);
-            flash('Ejercicio actualizado.');
+            flash(tr('Ejercicio actualizado.'));
             load();
           }}
         />
@@ -498,7 +499,7 @@ export default function TasksPage() {
           onClose={() => setPublishing(null)}
           onPublished={() => {
             setPublishing(null);
-            flash('Tarea publicada. Los alumnos ya la ven en sus actividades.');
+            flash(tr('Tarea publicada. Los alumnos ya la ven en sus actividades.'));
             load();
           }}
         />

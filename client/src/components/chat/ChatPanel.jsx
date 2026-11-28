@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { BrainCircuit, Loader2, Send, Sparkles } from 'lucide-react';
 import { getPedagogyMeta } from '../../utils/formatters';
 import ChatMessage from './ChatMessage';
+import { t as tr } from '../../i18n';
 
 const QUICK_CHIPS = [
-  '¿Qué hace esta línea?',
-  '¿Por qué falla el caso límite?',
-  'No entiendo el bucle',
+  tr('¿Qué hace esta línea?'),
+  tr('¿Por qué falla el caso límite?'),
+  tr('No entiendo el bucle'),
 ];
 
 export default function ChatPanel({
@@ -46,8 +47,8 @@ export default function ChatPanel({
               <BrainCircuit className="h-4 w-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-white">Mentor IA Socrático</h3>
-              <p className="text-[11px] text-slate-400">Guía tus dudas sin darte la solución</p>
+              <h3 className="text-sm font-bold text-white">{tr('Mentor IA Socrático')}</h3>
+              <p className="text-[11px] text-slate-400">{tr('Guía tus dudas sin darte la solución')}</p>
             </div>
           </div>
         </div>
@@ -57,7 +58,7 @@ export default function ChatPanel({
             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${pedMeta.badgeClass}`}
           >
             <Sparkles className="h-3 w-3" />
-            Estilo activo: {pedMeta.label}
+            {tr('Estilo activo:')} {pedMeta.label}
           </span>
         </div>
 
@@ -75,10 +76,9 @@ export default function ChatPanel({
             <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-300 ring-1 ring-indigo-500/30">
               <Sparkles className="h-6 w-6" />
             </div>
-            <p className="text-sm font-semibold text-white">¿Atascado en alguna línea?</p>
+            <p className="text-sm font-semibold text-white">{tr('¿Atascado en alguna línea?')}</p>
             <p className="mt-1 text-xs leading-relaxed text-slate-400">
-              Pregúntame sobre tus bloques actuales o sobre un caso límite. Te haré preguntas guía
-              en modo <strong className="text-indigo-300">{pedMeta.label}</strong>.
+              {tr('Pregúntame sobre tus bloques actuales o sobre un caso límite. Te haré preguntas guía en modo')} <strong className="text-indigo-300">{pedMeta.label}</strong>.
             </p>
           </div>
         ) : (
@@ -94,7 +94,7 @@ export default function ChatPanel({
         {sending && (
           <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2 text-xs text-slate-400 animate-fade-in">
             <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-400" />
-            <span>El mentor está analizando tus bloques...</span>
+            <span>{tr('El mentor está analizando tus bloques...')}</span>
           </div>
         )}
         <div ref={bottomRef} />
@@ -121,14 +121,14 @@ export default function ChatPanel({
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Escribe tu duda sobre este reto..."
+            placeholder={tr('Escribe tu duda sobre este reto...')}
             disabled={sending}
             className="w-full rounded-xl border border-slate-700/80 bg-slate-900/90 px-3.5 py-2 text-xs text-white placeholder-slate-500 outline-none transition-colors focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/25 disabled:opacity-50"
           />
           <button
             type="submit"
             disabled={sending || !input.trim()}
-            aria-label="Enviar pregunta"
+            aria-label={tr('Enviar pregunta')}
             className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-indigo-500 text-slate-950 shadow-md transition-all hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}

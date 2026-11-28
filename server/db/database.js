@@ -324,6 +324,7 @@ export function formatUserRow(row, globalPedagogyMode = 'socratic') {
     effectivePedagogyMode: row.pedagogy_mode || globalPedagogyMode,
     isSimulated: Boolean(row.is_simulated),
     avatarColor: row.avatar_color || '#6366f1',
+    preferences: parseJsonCol(row.preferences, {}) || {},
     createdAt: row.created_at,
   };
 }

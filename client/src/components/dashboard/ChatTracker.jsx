@@ -3,11 +3,12 @@ import { Bot, GraduationCap, MessageSquareText, Send, Sparkles, User } from 'luc
 import { formatClockTime, getPedagogyMeta } from '../../utils/formatters';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
+import { t as tr } from '../../i18n';
 
 const HINT_TEMPLATES = [
-  'Fíjate en la diferencia entre asignar (=) y comparar (==) dentro del if.',
-  'Traza paso a paso el último valor de i en el bucle for: ¿llega a incluirse n?',
-  '¿Qué valor inicial tiene maximo si todas las notas del array son negativas?',
+  tr('Fíjate en la diferencia entre asignar (=) y comparar (==) dentro del if.'),
+  tr('Traza paso a paso el último valor de i en el bucle for: ¿llega a incluirse n?'),
+  tr('¿Qué valor inicial tiene maximo si todas las notas del array son negativas?'),
 ];
 
 export default function ChatTracker({
@@ -69,9 +70,9 @@ export default function ChatTracker({
             <MessageSquareText className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-white">Consultas IA &amp; Pistas Directas</h3>
+            <h3 className="text-sm font-bold text-white">{tr('Consultas IA y pistas directas')}</h3>
             <p className="text-[11px] text-slate-400">
-              Sigue las dudas en vivo y envía una pista dorada al chat del alumno
+              {tr('Sigue las dudas en vivo y envía una pista dorada al chat del alumno')}
             </p>
           </div>
         </div>
@@ -86,7 +87,7 @@ export default function ChatTracker({
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            Aula ({recentChats.length})
+            {tr('Aula (')}{recentChats.length})
           </button>
           <button
             type="button"
@@ -98,7 +99,7 @@ export default function ChatTracker({
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            {selectedStudent ? selectedStudent.name.split(' ')[0] : 'Alumno'}
+            {selectedStudent ? selectedStudent.name.split(' ')[0] : tr('Alumno')}
           </button>
         </div>
       </div>
@@ -107,7 +108,7 @@ export default function ChatTracker({
       <div className="max-h-[320px] space-y-2.5 overflow-y-auto p-4">
         {displayedChats.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-800 p-6 text-center text-xs text-slate-400">
-            No hay mensajes registrados todavía.
+            {tr('No hay mensajes registrados todavía.')}
           </div>
         ) : (
           displayedChats.map((msg) => {
@@ -137,10 +138,10 @@ export default function ChatTracker({
                     )}
                     <span className="font-semibold text-white">
                       {isTeacher
-                        ? `Pista de ${msg.senderName || 'Profesor'}`
+                        ? tr('Pista de {0}', [msg.senderName || 'Profesor'])
                         : isStudent
-                          ? msg.userName || selectedStudent?.name || 'Alumno'
-                          : 'Mentor IA'}
+                          ? msg.userName || selectedStudent?.name || tr('Alumno')
+                          : tr('Mentor IA')}
                     </span>
                     {msg.challengeTitle && (
                       <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
@@ -163,7 +164,7 @@ export default function ChatTracker({
                 {msg.diagnosis?.misconception && (
                   <div className="mt-1.5 inline-flex items-center gap-1 rounded bg-slate-950/70 px-2 py-0.5 text-[10px] text-indigo-300">
                     <Sparkles className="h-2.5 w-2.5" />
-                    Diagnóstico: {msg.diagnosis.misconception}
+                    {tr('Diagnóstico:')} {msg.diagnosis.misconception}
                   </div>
                 )}
               </div>
@@ -180,7 +181,7 @@ export default function ChatTracker({
         <div className="flex items-center justify-between">
           <span className="flex items-center gap-1.5 text-xs font-semibold text-amber-300">
             <GraduationCap className="h-3.5 w-3.5" />
-            Enviar pista directa al alumno (en tiempo real)
+            {tr('Enviar pista directa al alumno (en tiempo real)')}
           </span>
         </div>
 
@@ -190,7 +191,7 @@ export default function ChatTracker({
             onChange={(e) => setTargetUserId(e.target.value)}
             className="rounded-lg border border-slate-700/80 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-amber-400"
           >
-            <option value="">Seleccionar alumno...</option>
+            <option value="">{tr('Seleccionar alumno...')}</option>
             {students.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name} ({s.classGroup || '1º DAW'})
@@ -204,11 +205,11 @@ export default function ChatTracker({
             className="rounded-lg border border-slate-700/80 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-amber-400"
           >
             {challenges.length === 0 ? (
-              <option value="1">Reto 1</option>
+              <option value="1">{tr('Reto 1')}</option>
             ) : (
               challenges.map((ch) => (
                 <option key={ch.id} value={ch.id}>
-                  Reto {ch.orderIndex}: {ch.title}
+                  {tr('Reto')} {ch.orderIndex}: {ch.title}
                 </option>
               ))
             )}
@@ -224,7 +225,7 @@ export default function ChatTracker({
               onClick={() => setHintText(tpl)}
               className="cursor-pointer rounded-md border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-200 transition-colors hover:border-amber-400/50 hover:bg-amber-500/20"
             >
-              Plantilla #{i + 1}
+              {tr('Plantilla #')}{i + 1}
             </button>
           ))}
         </div>
@@ -234,7 +235,7 @@ export default function ChatTracker({
             type="text"
             value={hintText}
             onChange={(e) => setHintText(e.target.value)}
-            placeholder="Escribe una pista socrática directa para este alumno..."
+            placeholder={tr('Escribe una pista socrática directa para este alumno...')}
             disabled={sendingHint}
             className="flex-1 rounded-xl border border-slate-700/80 bg-slate-900 px-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-amber-400"
           />
@@ -246,7 +247,7 @@ export default function ChatTracker({
             disabled={!hintText.trim() || !targetUserId}
           >
             <Send className="h-3.5 w-3.5" />
-            Enviar pista
+            {tr('Enviar pista')}
           </Button>
         </div>
       </form>

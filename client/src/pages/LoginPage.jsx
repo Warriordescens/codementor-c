@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import AuthLayout, { FormField } from '../components/auth/AuthLayout';
 import { inputClass } from '../components/auth/formStyles';
 import Button from '../components/ui/Button';
+import { t as tr } from '../i18n';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -20,7 +21,7 @@ export default function LoginPage() {
       await login(username.trim(), password);
       window.location.hash = '#/';
     } catch (err) {
-      setError(err.message || 'No se pudo iniciar sesión.');
+      setError(err.message || tr('No se pudo iniciar sesión.'));
     } finally {
       setLoading(false);
     }
@@ -30,10 +31,10 @@ export default function LoginPage() {
     <AuthLayout>
       <div className="glass-panel rounded-2xl p-6 sm:p-8">
         <h1 className="text-2xl font-bold tracking-tight text-white">Log in</h1>
-        <p className="mt-1 text-sm text-slate-400">Entra con tu usuario y contraseña.</p>
+        <p className="mt-1 text-sm text-slate-400">{tr('Entra con tu usuario y contraseña.')}</p>
 
         <form onSubmit={onSubmit} className="mt-6 space-y-4">
-          <FormField label="Usuario">
+          <FormField label={tr('Usuario')}>
             <input
               className={inputClass}
               value={username}
@@ -43,7 +44,7 @@ export default function LoginPage() {
               required
             />
           </FormField>
-          <FormField label="Contraseña">
+          <FormField label={tr('Contraseña')}>
             <input
               type="password"
               className={inputClass}
@@ -63,12 +64,12 @@ export default function LoginPage() {
 
           <Button type="submit" size="lg" className="w-full" loading={loading}>
             {!loading && <LogIn className="h-4 w-4" />}
-            Entrar
+            {tr('Entrar')}
           </Button>
         </form>
 
         <p className="mt-6 text-center text-xs text-slate-400">
-          ¿No tienes cuenta?{' '}
+          {tr('¿No tienes cuenta?')}{' '}
           <a href="#/registro" className="font-semibold text-indigo-300 hover:text-indigo-200">
             Create account
           </a>

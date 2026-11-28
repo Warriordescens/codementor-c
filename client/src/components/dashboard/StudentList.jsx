@@ -8,12 +8,13 @@ import {
   getPedagogyMeta,
 } from '../../utils/formatters';
 import Badge from '../ui/Badge';
+import { t as tr } from '../../i18n';
 
 const FILTERS = [
-  { key: 'all', label: 'Todos' },
-  { key: 'reasoning', label: '🟢 Razonando' },
-  { key: 'stuck', label: '🟡 Atascados' },
-  { key: 'guessing', label: '🔴 A voleo' },
+  { key: 'all', label: tr('Todos') },
+  { key: 'reasoning', label: tr('🟢 Razonando') },
+  { key: 'stuck', label: tr('🟡 Atascados') },
+  { key: 'guessing', label: tr('🔴 A voleo') },
 ];
 
 export default function StudentList({
@@ -55,9 +56,9 @@ export default function StudentList({
       <div className="space-y-3 border-b border-slate-800/90 px-4 py-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-bold text-white">Alumnos en el Aula</h3>
+            <h3 className="text-sm font-bold text-white">{tr('Alumnos en el Aula')}</h3>
             <p className="text-[11px] text-slate-400">
-              Pulsa en un alumno para inspeccionar su código C, enviarle pistas o ajustar su IA
+              {tr('Pulsa en un alumno para inspeccionar su código C, enviarle pistas o ajustar su IA')}
             </p>
           </div>
           <div className="relative w-full sm:w-52">
@@ -66,7 +67,7 @@ export default function StudentList({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar alumno..."
+              placeholder={tr('Buscar alumno...')}
               className="w-full rounded-lg border border-slate-700/80 bg-slate-900/90 py-1.5 pr-3 pl-8 text-xs text-white placeholder-slate-500 outline-none focus:border-indigo-400"
             />
           </div>
@@ -100,7 +101,7 @@ export default function StudentList({
       <div className="divide-y divide-slate-800/75 max-h-[540px] overflow-y-auto">
         {filtered.length === 0 ? (
           <div className="p-8 text-center text-xs text-slate-400">
-            No hay alumnos que coincidan con el filtro seleccionado.
+            {tr('No hay alumnos que coincidan con el filtro seleccionado.')}
           </div>
         ) : (
           filtered.map((student) => {
@@ -141,7 +142,7 @@ export default function StudentList({
                       </span>
                       {!student.isSimulated && (
                         <Badge tone="cyan" className="py-0 text-[10px]">
-                          <UserCheck className="h-2.5 w-2.5" /> En sesión
+                          <UserCheck className="h-2.5 w-2.5" /> {tr('En sesión')}
                         </Badge>
                       )}
                       {hasOverride && (
@@ -165,7 +166,7 @@ export default function StudentList({
                     {(student.lastErrorLabel || errMeta) && (
                       <div className="mt-1.5">
                         <span className="inline-flex items-center rounded-md border border-rose-500/25 bg-rose-500/10 px-2 py-0.5 text-[10px] font-medium text-rose-200">
-                          Último error: {student.lastErrorLabel || errMeta?.short}
+                          {tr('Último error:')} {student.lastErrorLabel || errMeta?.short}
                         </span>
                       </div>
                     )}
@@ -181,7 +182,7 @@ export default function StudentList({
                   </span>
 
                   <div className="flex items-center gap-3 text-[11px] text-slate-400">
-                    <div className="flex items-center gap-1.5" title="Retos completados">
+                    <div className="flex items-center gap-1.5" title={tr('Retos completados')}>
                       <div className="h-1.5 w-14 overflow-hidden rounded-full bg-slate-800">
                         <div
                           className="h-full rounded-full transition-all bg-indigo-500"
@@ -193,11 +194,11 @@ export default function StudentList({
                       </span>
                     </div>
 
-                    <span className="inline-flex items-center gap-1" title="Veces que vio código C">
+                    <span className="inline-flex items-center gap-1" title={tr('Veces que vio código C')}>
                       <Code2 className="h-3 w-3 text-cyan-400" />
                       {student.cCodeToggles ?? 0}
                     </span>
-                    <span className="inline-flex items-center gap-1" title="Consultas al chat IA">
+                    <span className="inline-flex items-center gap-1" title={tr('Consultas al chat IA')}>
                       <MessageSquare className="h-3 w-3 text-indigo-400" />
                       {student.chatCount ?? 0}
                     </span>

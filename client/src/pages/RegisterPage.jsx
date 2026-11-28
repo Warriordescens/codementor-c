@@ -5,27 +5,28 @@ import { useAuth } from '../context/AuthContext';
 import AuthLayout, { FormField } from '../components/auth/AuthLayout';
 import { inputClass } from '../components/auth/formStyles';
 import Button from '../components/ui/Button';
+import { t as tr } from '../i18n';
 
 const ACCOUNT_TYPES = [
   {
     role: 'student',
-    title: 'Alumno',
-    text: 'Haz actividades, consulta tus notas y habla con tu profesor.',
+    title: tr('Alumno'),
+    text: tr('Haz actividades, consulta tus notas y habla con tu profesor.'),
     icon: GraduationCap,
     tone: 'border-indigo-500/30 hover:border-indigo-400/70 text-indigo-300',
   },
   {
     role: 'teacher',
-    title: 'Profesor',
-    text: 'Crea y publica tareas, pon notas y sigue a tus alumnos.',
+    title: tr('Profesor'),
+    text: tr('Crea y publica tareas, pon notas y sigue a tus alumnos.'),
     icon: Users,
     tone: 'border-cyan-500/30 hover:border-cyan-400/70 text-cyan-300',
     needsCode: true,
   },
   {
     role: 'admin',
-    title: 'Administrador',
-    text: 'Gestiona cuentas y el mantenimiento de la plataforma.',
+    title: tr('Administrador'),
+    text: tr('Gestiona cuentas y el mantenimiento de la plataforma.'),
     icon: ShieldCheck,
     tone: 'border-fuchsia-500/30 hover:border-fuchsia-400/70 text-fuchsia-300',
     needsCode: true,
@@ -67,7 +68,7 @@ export default function RegisterPage() {
     setFieldErrors({});
 
     if (form.password !== form.confirm) {
-      setFieldErrors({ confirm: 'Las contraseñas no coinciden.' });
+      setFieldErrors({ confirm: tr('Las contraseñas no coinciden.') });
       return;
     }
 
@@ -88,11 +89,11 @@ export default function RegisterPage() {
         const map = {};
         for (const d of details) map[d.path] = d.message;
         setFieldErrors(map);
-        setError('Revisa los campos marcados.');
+        setError(tr('Revisa los campos marcados.'));
       } else if (err.data?.field) {
         setFieldErrors({ [err.data.field]: err.message });
       } else {
-        setError(err.message || 'No se pudo crear la cuenta.');
+        setError(err.message || tr('No se pudo crear la cuenta.'));
       }
     } finally {
       setLoading(false);
@@ -105,7 +106,7 @@ export default function RegisterPage() {
       <AuthLayout wide>
         <div className="glass-panel rounded-2xl p-6 sm:p-8">
           <h1 className="text-2xl font-bold tracking-tight text-white">Create account</h1>
-          <p className="mt-1 text-sm text-slate-400">¿Qué tipo de cuenta quieres crear?</p>
+          <p className="mt-1 text-sm text-slate-400">{tr('¿Qué tipo de cuenta quieres crear?')}</p>
 
           <div className="mt-6 grid gap-3 sm:grid-cols-3">
             {ACCOUNT_TYPES.map((type) => {
@@ -122,7 +123,7 @@ export default function RegisterPage() {
                   <p className="mt-1 text-xs leading-relaxed text-slate-400">{type.text}</p>
                   {type.needsCode && (
                     <p className="mt-2 inline-flex items-center gap-1 text-[11px] text-amber-300/90">
-                      <KeyRound className="h-3 w-3" /> Requiere contraseña de acceso
+                      <KeyRound className="h-3 w-3" /> {tr('Requiere contraseña de acceso')}
                     </p>
                   )}
                 </button>
@@ -131,7 +132,7 @@ export default function RegisterPage() {
           </div>
 
           <p className="mt-6 text-center text-xs text-slate-400">
-            ¿Ya tienes cuenta?{' '}
+            {tr('¿Ya tienes cuenta?')}{' '}
             <a href="#/login" className="font-semibold text-indigo-300 hover:text-indigo-200">
               Log in
             </a>
@@ -155,21 +156,21 @@ export default function RegisterPage() {
           }}
           className="mb-4 inline-flex cursor-pointer items-center gap-1 text-xs text-slate-400 hover:text-white"
         >
-          <ArrowLeft className="h-3.5 w-3.5" /> Cambiar tipo de cuenta
+          <ArrowLeft className="h-3.5 w-3.5" /> {tr('Cambiar tipo de cuenta')}
         </button>
 
         <div className="flex items-center gap-2.5">
           <Icon className={`h-6 w-6 ${accountType.tone.split(' ').pop()}`} />
           <h1 className="text-2xl font-bold tracking-tight text-white">
-            Cuenta de {accountType.title.toLowerCase()}
+            {tr('Cuenta de')} {accountType.title.toLowerCase()}
           </h1>
         </div>
 
         <form onSubmit={onSubmit} className="mt-6 space-y-4">
           {accountType.needsCode && (
             <FormField
-              label={`Contraseña de acceso de ${accountType.title.toLowerCase()}`}
-              hint="Te la facilita el centro o el equipo de CodeMentor C."
+              label={tr('Contraseña de acceso de {0}', [accountType.title.toLowerCase()])}
+              hint={tr('Te la facilita el centro o el equipo de CodeMentor C.')}
               error={fieldErrors.roleCode}
             >
               <input
@@ -183,13 +184,13 @@ export default function RegisterPage() {
             </FormField>
           )}
 
-          <FormField label="Nombre completo" error={fieldErrors.name}>
+          <FormField label={tr('Nombre completo')} error={fieldErrors.name}>
             <input className={inputClass} value={form.name} onChange={set('name')} autoComplete="name" required />
           </FormField>
 
           <FormField
-            label="Usuario"
-            hint="Letras, números, punto, guion o guion bajo (3-32 caracteres)."
+            label={tr('Usuario')}
+            hint={tr('Letras, números, punto, guion o guion bajo (3-32 caracteres).')}
             error={fieldErrors.username}
           >
             <input
@@ -202,7 +203,7 @@ export default function RegisterPage() {
           </FormField>
 
           {accountType.role !== 'admin' && classrooms.length > 0 && (
-            <FormField label="Clase" error={fieldErrors.classGroup}>
+            <FormField label={tr('Clase')} error={fieldErrors.classGroup}>
               <select className={inputClass} value={form.classGroup} onChange={set('classGroup')}>
                 {classrooms.map((c) => (
                   <option key={c.code} value={c.code}>
@@ -213,7 +214,7 @@ export default function RegisterPage() {
             </FormField>
           )}
 
-          <FormField label="Contraseña" hint="Mínimo 6 caracteres." error={fieldErrors.password}>
+          <FormField label={tr('Contraseña')} hint={tr('Mínimo 6 caracteres.')} error={fieldErrors.password}>
             <input
               type="password"
               className={inputClass}
@@ -224,7 +225,7 @@ export default function RegisterPage() {
             />
           </FormField>
 
-          <FormField label="Repite la contraseña" error={fieldErrors.confirm}>
+          <FormField label={tr('Repite la contraseña')} error={fieldErrors.confirm}>
             <input
               type="password"
               className={inputClass}
@@ -244,7 +245,7 @@ export default function RegisterPage() {
 
           <Button type="submit" size="lg" className="w-full" loading={loading}>
             {!loading && <UserPlus className="h-4 w-4" />}
-            Crear cuenta
+            {tr('Crear cuenta')}
           </Button>
         </form>
       </div>

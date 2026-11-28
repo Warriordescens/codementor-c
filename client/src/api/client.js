@@ -1,3 +1,6 @@
+import { t as tr } from '../i18n';
+import { getUiLanguage } from '../i18n';
+
 const TOKEN_STORAGE_KEY = 'codementor_session_token';
 
 export function getStoredToken() {
@@ -74,7 +77,7 @@ export async function apiFetch(path, options = {}) {
     if (response.status === 401 && !skipAuth && typeof unauthorizedHandler === 'function') {
       unauthorizedHandler();
     }
-    const msg = data?.error || data?.message || `Error HTTP ${response.status}`;
+    const msg = data?.error || data?.message || tr('Error HTTP {0}', [response.status]);
     throw new ApiError(msg, response.status, data);
   }
 
@@ -98,7 +101,7 @@ export const api = {
     apiFetch('/api/analytics/code-toggle', { method: 'POST', body: payload }),
 
   getChat: (challengeId) => apiFetch(`/api/chat/${challengeId}`),
-  sendChat: (payload) => apiFetch('/api/chat', { method: 'POST', body: payload }),
+  sendChat: (payload) => apiFetch('/api/chat', { method: 'POST', body: { uiLanguage: getUiLanguage(), ...payload } }),
 
   // Aula del alumno
   getActivities: () => apiFetch('/api/classroom/activities'),
@@ -106,7 +109,8 @@ export const api = {
   getMyGrades: () => apiFetch('/api/classroom/grades'),
   getClassmates: () => apiFetch('/api/classroom/classmates'),
   getPracticeTopics: () => apiFetch('/api/classroom/topics'),
-  createPractice: (payload) => apiFetch('/api/classroom/practice', { method: 'POST', body: payload }),
+  createPractice: (payload) =>
+    apiFetch('/api/classroom/practice', { method: 'POST', body: { uiLanguage: getUiLanguage(), ...payload } }),
 
   // Temas y apuntes (profesor)
   getTopics: () => apiFetch('/api/topics'),
@@ -117,7 +121,8 @@ export const api = {
   uploadTopicFile: (id, payload) => apiFetch(`/api/topics/${id}/files`, { method: 'POST', body: payload }),
   getTopicFile: (id, fileId) => apiFetch(`/api/topics/${id}/files/${fileId}`),
   deleteTopicFile: (id, fileId) => apiFetch(`/api/topics/${id}/files/${fileId}`, { method: 'DELETE' }),
-  generateTopicExercises: (id, payload) => apiFetch(`/api/topics/${id}/generate`, { method: 'POST', body: payload }),
+  generateTopicExercises: (id, payload) =>
+    apiFetch(`/api/topics/${id}/generate`, { method: 'POST', body: { uiLanguage: getUiLanguage(), ...payload } }),
 
   // Mensajes directos
   getContacts: () => apiFetch('/api/messages/contacts'),

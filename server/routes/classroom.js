@@ -13,6 +13,7 @@ const practiceSchema = z.object({
   topicId: z.union([z.number().int().positive(), z.string().regex(/^\d+$/)]),
   difficulty: z.enum(['Básico', 'Intermedio', 'Avanzado']).optional().default('Básico'),
   language: z.enum(['c', 'java', 'python']).optional().default('c'),
+  uiLanguage: z.enum(['es', 'ca', 'en']).optional(),
 });
 
 const router = express.Router();
@@ -146,6 +147,7 @@ router.post(
         mode: 'learning',
         difficulty: req.body.difficulty,
         language: req.body.language,
+        uiLanguage: req.body.uiLanguage || req.user.preferences?.language || 'es',
         avoidTitles: previous.map((p) => p.title),
       });
     } catch (err) {

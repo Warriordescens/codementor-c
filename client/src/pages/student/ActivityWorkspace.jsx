@@ -13,6 +13,7 @@ import MemoryVisualizer from '../../components/code/MemoryVisualizer';
 import Badge from '../../components/ui/Badge';
 import { ACTIVITY_MODES } from '../../utils/activityModes';
 import { getLanguageMeta } from '../../utils/languages';
+import { t as tr } from '../../i18n';
 
 function cloneBlocks(blocks) {
   return JSON.parse(JSON.stringify(blocks || []));
@@ -26,10 +27,10 @@ function LockedCode({ langName }) {
       </div>
       <div>
         <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-200">
-          <Code2 className="h-4 w-4 text-indigo-300" /> Código {langName} bloqueado
+          <Code2 className="h-4 w-4 text-indigo-300" /> {tr('Código')} {langName} bloqueado
         </div>
         <p className="text-xs text-slate-400">
-          En modo corrección verás el código {langName} cuando arregles el programa y pase todas las pruebas.
+          {tr('En modo corrección verás el código')} {langName} cuando arregles el programa y pase todas las pruebas.
         </p>
       </div>
     </div>
@@ -116,7 +117,7 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
           setEvaluation(null);
         }
       })
-      .catch((err) => active && setErrorMsg(err.message || 'No se pudo cargar la actividad.'))
+      .catch((err) => active && setErrorMsg(err.message || tr('No se pudo cargar la actividad.')))
       .finally(() => active && setLoading(false));
 
     return () => {
@@ -150,7 +151,7 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
     const unsubChat = subscribe('chat:new', (msg) => {
       if (!msg || String(msg.userId) !== String(user?.id)) return;
       if (String(msg.challengeId) !== String(challengeId)) {
-        if (msg.sender === 'teacher') showToast(`El profesor te envió una pista en "${msg.challengeTitle || 'otra actividad'}"`, 'amber');
+        if (msg.sender === 'teacher') showToast(tr('El profesor te envió una pista en "{0}"', [msg.challengeTitle || 'otra actividad']), 'amber');
         return;
       }
       setChatMessages((prev) => (msg.id && prev.some((m) => String(m.id) === String(msg.id)) ? prev : [...prev, msg]));
@@ -162,7 +163,7 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
         payload.target === 'global' || String(payload.userId) === String(user?.id) || String(payload.target) === String(user?.id);
       if (appliesToMe) {
         const pedMeta = getPedagogyMeta(payload.pedagogyMode || payload.globalPedagogyMode || 'socratic');
-        const notice = `El profesor cambió el enfoque del tutor a: ${pedMeta.label}`;
+        const notice = tr('El profesor cambió el enfoque del tutor a: {0}', [pedMeta.label]);
         setPedagogyNotice(notice);
         showToast(notice, 'cyan');
         setTimeout(() => setPedagogyNotice(null), 7000);
@@ -221,13 +222,13 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
         setSolved(true);
         if (isCorrection) setShowCCode(true);
         showToast(
-          isCorrection ? `¡Programa corregido! Ya puedes ver su código en ${langName}.` : '¡Excelente! Ejercicio resuelto.',
+          isCorrection ? tr('¡Programa corregido! Ya puedes ver su código en {0}.', [langName]) : tr('¡Excelente! Ejercicio resuelto.'),
           'emerald'
         );
       }
       onActivityUpdated?.();
     } catch (err) {
-      setErrorMsg(err.message || 'No se pudo evaluar tu solución.');
+      setErrorMsg(err.message || tr('No se pudo evaluar tu solución.'));
     } finally {
       setSubmitting(false);
     }
@@ -252,7 +253,7 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
       });
     } catch (err) {
       setChatMessages((prev) => prev.filter((m) => m.id !== optimisticId));
-      setErrorMsg(err.message || 'Error al enviar tu pregunta al tutor de IA.');
+      setErrorMsg(err.message || tr('Error al enviar tu pregunta al tutor de IA.'));
     } finally {
       setSendingChat(false);
     }
@@ -289,7 +290,7 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
             href={`#/alumno/actividades/modo/${modeMeta.id}`}
             className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white"
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> Volver a {modeMeta.short.toLowerCase()}
+            <ArrowLeft className="h-3.5 w-3.5" /> {tr('Volver a')} {modeMeta.short.toLowerCase()}
           </a>
           <h1 className="mt-1 truncate text-xl font-bold tracking-tight text-white sm:text-2xl">
             {activity.title}
@@ -301,7 +302,7 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
           </Badge>
           {solved && (
             <Badge tone="emerald">
-              <CheckCircle2 className="h-3 w-3" /> Hecha
+              <CheckCircle2 className="h-3 w-3" /> {tr('Hecha')}
             </Badge>
           )}
         </div>
@@ -321,8 +322,7 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
           {behaviorStatus === 'guessing' && (
             <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200 animate-fade-in">
               <span>
-                💡 <strong>Consejo:</strong> estás probando muy rápido. Pregunta al <strong>tutor de IA</strong> por
-                qué falla un caso antes de volver a enviar.
+                💡 <strong>{tr('Consejo:')}</strong> {tr('estás probando muy rápido. Pregunta al')} <strong>{tr('tutor de IA')}</strong> {tr('por qué falla un caso antes de volver a enviar.')}
               </span>
               {behaviorMeta && (
                 <span className="shrink-0 rounded-full border border-rose-500/35 bg-rose-500/15 px-2.5 py-0.5 text-[11px] text-rose-200">
@@ -335,7 +335,7 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
           {loading ? (
             <div className="glass-panel flex h-64 items-center justify-center rounded-2xl text-slate-400">
               <Loader2 className="mr-2 h-5 w-5 animate-spin text-indigo-400" />
-              <span className="text-xs">Preparando el editor de bloques...</span>
+              <span className="text-xs">{tr('Preparando el editor de bloques...')}</span>
             </div>
           ) : (
             <>

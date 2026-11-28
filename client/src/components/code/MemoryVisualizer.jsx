@@ -12,30 +12,31 @@ import {
 } from 'lucide-react';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
+import { t as tr } from '../../i18n';
 
 const STATUS_STYLES = {
   garbage: {
     card: 'border-rose-500/55 bg-rose-500/10 animate-pulse',
     badge: 'rose',
-    label: 'BASURA STACK',
+    label: tr('BASURA STACK'),
     valueText: 'text-rose-300',
   },
   oob: {
     card: 'border-red-500/65 bg-red-500/15',
     badge: 'rose',
-    label: 'OUT-OF-BOUNDS',
+    label: tr('OUT-OF-BOUNDS'),
     valueText: 'text-red-300',
   },
   updated: {
     card: 'border-emerald-500/45 bg-emerald-500/10',
     badge: 'emerald',
-    label: 'ACTUALIZADO',
+    label: tr('ACTUALIZADO'),
     valueText: 'text-emerald-300',
   },
   warning: {
     card: 'border-amber-500/45 bg-amber-500/10',
     badge: 'amber',
-    label: 'ATENCIÓN',
+    label: tr('ATENCIÓN'),
     valueText: 'text-amber-300',
   },
   normal: {
@@ -62,7 +63,7 @@ export default function MemoryVisualizer({
   const hazardText =
     trace?.hazardMessage ||
     trace?.hazardSummary ||
-    'Peligro de memoria detectado: revisa variables sin inicializar, accesos fuera de límites o punteros sin desreferenciar (*).';
+    tr('Peligro de memoria detectado: revisa variables sin inicializar, accesos fuera de límites o punteros sin desreferenciar (*).');
 
   return (
     <div className="glass-panel overflow-hidden rounded-2xl">
@@ -74,7 +75,7 @@ export default function MemoryVisualizer({
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-sm font-bold text-white">Mapa de Memoria RAM / Stack en C</h3>
+              <h3 className="text-sm font-bold text-white">{tr('Mapa de Memoria RAM / Stack en C')}</h3>
               {trace?.sampleInputLabel && (
                 <span className="rounded-md border border-slate-700/80 bg-slate-800/80 px-2 py-0.5 font-mono text-[10px] text-cyan-300">
                   {trace.sampleInputLabel}
@@ -82,14 +83,14 @@ export default function MemoryVisualizer({
               )}
               {hasHazard && (
                 <Badge tone="rose" dot pulse>
-                  Riesgo de memoria
+                  {tr('Riesgo de memoria')}
                 </Badge>
               )}
             </div>
             <p className="text-[11px] text-slate-400">
               {isOpen
-                ? 'Inspecciona direcciones hexadecimales, valores en el Stack y punteros en tiempo real'
-                : 'Visualiza cómo tus bloques modifican la memoria RAM y detecta basura o desbordamientos'}
+                ? tr('Inspecciona direcciones hexadecimales, valores en el Stack y punteros en tiempo real')
+                : tr('Visualiza cómo tus bloques modifican la memoria RAM y detecta basura o desbordamientos')}
             </p>
           </div>
         </div>
@@ -102,12 +103,12 @@ export default function MemoryVisualizer({
           {isOpen ? (
             <>
               <EyeOff className="h-3.5 w-3.5" />
-              Ocultar Inspector
+              {tr('Ocultar Inspector')}
             </>
           ) : (
             <>
               <Eye className="h-3.5 w-3.5" />
-              Inspector de Memoria C
+              {tr('Inspector de Memoria C')}
             </>
           )}
         </Button>
@@ -115,16 +116,15 @@ export default function MemoryVisualizer({
 
       {/* Body */}
       {isOpen ? (
-        <div className="space-y-4 bg-[#080c14] p-4 animate-fade-in">
+        <div className="space-y-4 bg-slate-950 p-4 animate-fade-in">
           {loading && !trace ? (
             <div className="flex items-center justify-center gap-2 py-8 text-xs text-slate-400">
               <Loader2 className="h-4 w-4 animate-spin text-emerald-400" />
-              <span>Simulando estado de la pila (Stack) en C...</span>
+              <span>{tr('Simulando estado de la pila (Stack) en C...')}</span>
             </div>
           ) : !trace ? (
             <div className="rounded-xl border border-slate-800/80 bg-slate-900/50 px-4 py-6 text-center text-xs text-slate-400">
-              No hay traza de memoria disponible todavía. Modifica un bloque o envía tu solución para
-              inspeccionar el Stack.
+              {tr('No hay traza de memoria disponible todavía. Modifica un bloque o envía tu solución para inspeccionar el Stack.')}
             </div>
           ) : (
             <>
@@ -134,7 +134,7 @@ export default function MemoryVisualizer({
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
                   <div className="space-y-0.5">
                     <div className="font-bold text-rose-200">
-                      Alerta de Seguridad de Memoria en C
+                      {tr('Alerta de Seguridad de Memoria en C')}
                     </div>
                     <p className="leading-relaxed text-rose-200/90">{hazardText}</p>
                   </div>
@@ -228,7 +228,7 @@ export default function MemoryVisualizer({
                   >
                     <span className="flex items-center gap-2">
                       <Terminal className="h-3.5 w-3.5 text-cyan-400" />
-                      Traza paso a paso ({steps.length} pasos)
+                      {tr('Traza paso a paso (')}{steps.length} pasos)
                     </span>
                     {stepsOpen ? (
                       <ChevronDown className="h-4 w-4 text-slate-400" />
@@ -280,15 +280,14 @@ export default function MemoryVisualizer({
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-950/40 px-4 py-3 text-xs text-slate-400">
           <span>
-            Inspecciona el Stack de C en vivo: direcciones de memoria, variables sin inicializar y
-            punteros.
+            {tr('Inspecciona el Stack de C en vivo: direcciones de memoria, variables sin inicializar y punteros.')}
           </span>
           <button
             type="button"
             onClick={() => onToggle?.(true)}
             className="cursor-pointer font-semibold text-emerald-300 underline-offset-4 hover:text-emerald-200 hover:underline"
           >
-            Abrir Inspector de Memoria →
+            {tr('Abrir Inspector de Memoria →')}
           </button>
         </div>
       )}

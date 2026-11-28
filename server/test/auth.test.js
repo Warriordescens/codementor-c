@@ -114,4 +114,18 @@ describe('Cuentas: registro e inicio de sesión (HTTP)', () => {
     assert.equal(cls.status, 200);
     assert.ok(cls.data.classrooms.some((c) => c.code === '1º DAW'));
   });
+
+  it('preferencias de interfaz: se guardan en la cuenta y se validan', async () => {
+    const noAuth = await t.api('/api/me/preferences', { method: 'PATCH', body: { language: 'ca' } });
+    assert.equal(noAuth.status, 401);
+    const saved = await t.api('/api/me/preferences', { method: 'PATCH', user: 'alumno1', body: { language: 'ca', accent: 'salvia' } });
+    assert.equal(saved.status, 200);
+    assert.deepEqual(saved.data.preferences, { language: 'ca', accent: 'salvia' });
+    const merged = await t.api('/api/me/preferences', { method: 'PATCH', user: 'alumno1', body: { tone: 'noche' } });
+    assert.deepEqual(merged.data.preferences, { language: 'ca', accent: 'salvia', tone: 'noche' });
+    const me = await t.api('/api/me', { user: 'alumno1' });
+    assert.equal(me.data.user.preferences.language, 'ca');
+    const bad = await t.api('/api/me/preferences', { method: 'PATCH', user: 'alumno1', body: { language: 'fr' } });
+    assert.equal(bad.status, 400);
+  });
 });

@@ -9,6 +9,7 @@ import StudentsPage from './StudentsPage';
 import TasksPage from './TasksPage';
 import TeacherGradesPage from './TeacherGradesPage';
 import TopicsPage from './TopicsPage';
+import { t as tr } from '../../i18n';
 
 const SECTIONS = ['aula', 'alumnos', 'temas', 'tareas', 'notas', 'mensajes'];
 
@@ -22,13 +23,13 @@ export default function TeacherArea({ segments, navigate }) {
   }, [section, navigate]);
 
   const tabs = [
-    ...(role === 'admin' ? [{ id: 'admin', label: 'Administración', href: '#/admin/cuentas', icon: ShieldCheck }] : []),
-    { id: 'aula', label: 'Aula en vivo', href: '#/profesor/aula', icon: Radio },
-    { id: 'alumnos', label: 'Alumnos', href: '#/profesor/alumnos', icon: Users },
-    { id: 'temas', label: 'Temas', href: '#/profesor/temas', icon: FolderOpen },
-    { id: 'tareas', label: 'Tareas', href: '#/profesor/tareas', icon: ClipboardList },
-    { id: 'notas', label: 'Notas', href: '#/profesor/notas', icon: Award },
-    { id: 'mensajes', label: 'Mensajes', href: '#/profesor/mensajes', icon: MessagesSquare, badge: unread || null },
+    ...(role === 'admin' ? [{ id: 'admin', label: tr('Administración'), href: '#/admin/cuentas', icon: ShieldCheck }] : []),
+    { id: 'aula', label: tr('Aula en vivo'), href: '#/profesor/aula', icon: Radio },
+    { id: 'alumnos', label: tr('Alumnos'), href: '#/profesor/alumnos', icon: Users },
+    { id: 'temas', label: tr('Temas'), href: '#/profesor/temas', icon: FolderOpen },
+    { id: 'tareas', label: tr('Tareas'), href: '#/profesor/tareas', icon: ClipboardList },
+    { id: 'notas', label: tr('Notas'), href: '#/profesor/notas', icon: Award },
+    { id: 'mensajes', label: tr('Mensajes'), href: '#/profesor/mensajes', icon: MessagesSquare, badge: unread || null },
   ];
 
   return (
@@ -47,13 +48,13 @@ export default function TeacherArea({ segments, navigate }) {
           {section === 'mensajes' && (
             <div className="space-y-5">
               <div>
-                <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">Mensajes</h1>
-                <p className="mt-0.5 text-xs text-slate-400">Conversaciones con tus alumnos.</p>
+                <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">{tr('Mensajes')}</h1>
+                <p className="mt-0.5 text-xs text-slate-400">{tr('Conversaciones con tus alumnos.')}</p>
               </div>
               <MessagesPage
                 selectedId={segments[2] ? Number(segments[2]) : null}
                 onSelect={(id) => navigate(id ? `/profesor/mensajes/${id}` : '/profesor/mensajes')}
-                emptyHint="Elige un alumno para escribirle."
+                emptyHint={tr('Elige un alumno para escribirle.')}
               />
             </div>
           )}

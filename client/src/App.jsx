@@ -6,8 +6,11 @@ import AdminArea from './pages/admin/AdminArea';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
+import SettingsPage from './pages/SettingsPage';
+import Navbar from './components/ui/Navbar';
 import StudentArea from './pages/student/StudentArea';
 import TeacherArea from './pages/teacher/TeacherArea';
+import { t as tr } from './i18n';
 
 const HOME_BY_ROLE = {
   student: '/alumno',
@@ -26,7 +29,7 @@ export default function App() {
   const { route, segments, navigate } = useHashRoute();
 
   const area = segments[0];
-  const areaAllowed = Boolean(role && AREAS_BY_ROLE[role]?.includes(area));
+  const areaAllowed = area === 'configuracion' || Boolean(role && AREAS_BY_ROLE[role]?.includes(area));
 
   // Con sesión: las rutas públicas y las de otros roles llevan al inicio del rol
   useEffect(() => {
@@ -46,8 +49,20 @@ export default function App() {
         </div>
         <div className="flex items-center gap-2 text-sm text-slate-300">
           <Loader2 className="h-4 w-4 animate-spin text-indigo-400" />
-          <span>Cargando CodeMentor C...</span>
+          <span>{tr('Cargando CodeMentor C...')}</span>
         </div>
+      </div>
+    );
+  }
+
+  if (area === 'configuracion') {
+    if (!isAuthenticated) return <SettingsPage />;
+    return (
+      <div className="bg-ide-grid min-h-screen pb-10">
+        <Navbar tabs={[]} />
+        <main className="mx-auto max-w-[1600px] px-4 py-5 sm:px-6">
+          <SettingsPage embedded />
+        </main>
       </div>
     );
   }

@@ -1,7 +1,8 @@
 import { LANGUAGE_LIST } from '../../utils/languages';
+import { t } from '../../i18n';
 
 /** Selector segmentado de lenguaje: C · Java · Python. */
-export default function LanguagePicker({ value, onChange, disabled = false, label = 'Lenguaje' }) {
+export default function LanguagePicker({ value, onChange, disabled = false, label = t('Lenguaje de programación') }) {
   return (
     <div>
       <span className="mb-1 block text-xs font-semibold text-slate-300">{label}</span>

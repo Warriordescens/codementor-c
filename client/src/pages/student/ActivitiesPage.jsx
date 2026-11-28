@@ -5,6 +5,7 @@ import { getLanguageMeta } from '../../utils/languages';
 import { ACTIVITY_MODES, MODE_BY_SLUG } from '../../utils/activityModes';
 import Badge from '../../components/ui/Badge';
 import { formatRelativeTime } from '../../utils/formatters';
+import { getLocale, t as tr } from '../../i18n';
 
 function formatDue(dueAt) {
   if (!dueAt) return null;
@@ -12,7 +13,7 @@ function formatDue(dueAt) {
   const overdue = d.getTime() < Date.now();
   return {
     overdue,
-    label: d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+    label: d.toLocaleDateString(getLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
   };
 }
 
@@ -39,18 +40,18 @@ function ActivityCard({ activity }) {
           </span>
           {activity.isPractice && (
             <Badge tone="cyan">
-              <Sparkles className="h-3 w-3" /> Práctica IA
+              <Sparkles className="h-3 w-3" /> {tr('Práctica IA')}
             </Badge>
           )}
-          {activity.status === 'in_progress' && <Badge tone="amber">En curso · {activity.attempts} intentos</Badge>}
+          {activity.status === 'in_progress' && <Badge tone="amber">{tr('En curso ·')} {activity.attempts} intentos</Badge>}
           {activity.grade !== null && activity.grade !== undefined && (
-            <Badge tone={activity.grade >= 5 ? 'emerald' : 'rose'}>Nota: {activity.grade}</Badge>
+            <Badge tone={activity.grade >= 5 ? 'emerald' : 'rose'}>{tr('Nota:')} {activity.grade}</Badge>
           )}
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
           <span>{activity.concept}</span>
           <span>·</span>
-          <span>{activity.difficulty}</span>
+          <span>{tr(activity.difficulty)}</span>
           <span>·</span>
           <span>
             {activity.teacherName} · {formatRelativeTime(activity.publishedAt)}
@@ -58,7 +59,7 @@ function ActivityCard({ activity }) {
           {due && (
             <span className={`inline-flex items-center gap-1 ${due.overdue && !done ? 'text-rose-300' : ''}`}>
               <CalendarClock className="h-3 w-3" />
-              Entrega: {due.label}
+              {tr('Entrega:')} {due.label}
             </span>
           )}
         </div>
@@ -74,12 +75,11 @@ function GameComingSoon() {
       <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-fuchsia-500/15 text-fuchsia-300">
         <Gamepad2 className="h-7 w-7" />
       </div>
-      <h2 className="text-lg font-bold text-white">Modo juego</h2>
+      <h2 className="text-lg font-bold text-white">{tr('Modo juego')}</h2>
       <p className="max-w-md text-sm text-slate-400">
-        Estamos preparando retos con puntos, niveles y clasificación de la clase. Esta sección se
-        implementará en una próxima versión.
+        {tr('Estamos preparando retos con puntos, niveles y clasificación de la clase. Esta sección se implementará en una próxima versión.')}
       </p>
-      <Badge tone="fuchsia">Próximamente</Badge>
+      <Badge tone="fuchsia">{tr('Próximamente')}</Badge>
     </div>
   );
 }
@@ -100,8 +100,8 @@ export default function ActivitiesPage({ activities, loading, error, modeSlug, o
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">Actividades</h1>
-        <p className="mt-0.5 text-xs text-slate-400">Elige un modo y resuelve tus tareas.</p>
+        <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">{tr('Actividades')}</h1>
+        <p className="mt-0.5 text-xs text-slate-400">{tr('Elige un modo y resuelve tus tareas.')}</p>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
@@ -121,9 +121,9 @@ export default function ActivitiesPage({ activities, loading, error, modeSlug, o
               <div className="flex items-center justify-between">
                 <Icon className={`h-5 w-5 ${active ? 'text-indigo-300' : 'text-slate-400'}`} />
                 {key !== 'game' ? (
-                  counts[key] > 0 && <Badge tone={meta.tone}>{counts[key]} por hacer</Badge>
+                  counts[key] > 0 && <Badge tone={meta.tone}>{counts[key]} {tr('por hacer')}</Badge>
                 ) : (
-                  <Badge tone="fuchsia">Próximamente</Badge>
+                  <Badge tone="fuchsia">{tr('Próximamente')}</Badge>
                 )}
               </div>
               <div className="mt-2 text-sm font-bold text-white">{meta.label}</div>
@@ -149,12 +149,12 @@ export default function ActivitiesPage({ activities, loading, error, modeSlug, o
         <div className="space-y-6">
           <section>
             <h2 className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-200">
-              <Circle className="h-4 w-4 text-amber-300" /> Por hacer
+              <Circle className="h-4 w-4 text-amber-300" /> {tr('Por hacer')}
               <span className="text-xs font-normal text-slate-500">({pending.length})</span>
             </h2>
             {pending.length === 0 ? (
               <p className="rounded-2xl border border-dashed border-slate-800 px-4 py-6 text-center text-xs text-slate-500">
-                ¡Todo hecho en este modo! 🎉
+                {tr('¡Todo hecho en este modo! 🎉')}
               </p>
             ) : (
               <div className="space-y-2">{pending.map((a) => <ActivityCard key={a.assignmentId} activity={a} />)}</div>
@@ -162,12 +162,12 @@ export default function ActivitiesPage({ activities, loading, error, modeSlug, o
           </section>
           <section>
             <h2 className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-200">
-              <BookOpenCheck className="h-4 w-4 text-emerald-300" /> Hechas
+              <BookOpenCheck className="h-4 w-4 text-emerald-300" /> {tr('Hechas')}
               <span className="text-xs font-normal text-slate-500">({done.length})</span>
             </h2>
             {done.length === 0 ? (
               <p className="rounded-2xl border border-dashed border-slate-800 px-4 py-6 text-center text-xs text-slate-500">
-                Aún no has completado ninguna actividad de este modo.
+                {tr('Aún no has completado ninguna actividad de este modo.')}
               </p>
             ) : (
               <div className="space-y-2">{done.map((a) => <ActivityCard key={a.assignmentId} activity={a} />)}</div>

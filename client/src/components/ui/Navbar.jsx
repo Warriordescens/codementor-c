@@ -1,8 +1,9 @@
-import { LogOut, Radio } from 'lucide-react';
+import { LogOut, Radio, Settings } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { getInitials, ROLE_META } from '../../utils/formatters';
 import Button from './Button';
+import { t as tr } from '../../i18n';
 
 /**
  * Barra superior del aula. `tabs` = [{ id, label, href, icon, badge? }].
@@ -23,7 +24,7 @@ export default function Navbar({ tabs = [], activeTab }) {
 
         <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2">
           <div
-            title={connected ? 'Conectado en tiempo real' : 'Reconectando...'}
+            title={connected ? tr('Conectado en tiempo real') : 'Reconectando...'}
             className={`hidden shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-[11px] font-medium md:flex ${
               connected
                 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
@@ -31,7 +32,7 @@ export default function Navbar({ tabs = [], activeTab }) {
             }`}
           >
             <Radio className={`h-3 w-3 shrink-0 ${connected ? 'animate-pulse' : ''}`} />
-            <span>{connected ? 'En vivo' : 'Offline'}</span>
+            <span>{connected ? tr('En vivo') : 'Offline'}</span>
           </div>
 
           <div className="flex shrink-0 items-center gap-2 rounded-xl border border-slate-800/90 bg-slate-900/75 px-2 py-1.5">
@@ -57,15 +58,23 @@ export default function Navbar({ tabs = [], activeTab }) {
             </div>
           </div>
 
+          <a
+            href="#/configuracion"
+            title={tr('Configuración')}
+            className="shrink-0 rounded-lg p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+          >
+            <Settings className="h-4 w-4" />
+          </a>
+
           <Button
             variant="ghost"
             size="sm"
             onClick={logout}
-            title="Cerrar sesión"
+            title={tr('Cerrar sesión')}
             className="shrink-0 whitespace-nowrap px-2 text-slate-400 hover:text-rose-300 lg:px-3"
           >
             <LogOut className="h-4 w-4 shrink-0" />
-            <span className="hidden lg:inline">Salir</span>
+            <span className="hidden lg:inline">{tr('Salir')}</span>
           </Button>
         </div>
       </div>

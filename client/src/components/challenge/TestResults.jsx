@@ -10,6 +10,7 @@ import {
 import { getErrorTagMeta } from '../../utils/formatters';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
+import { t as tr } from '../../i18n';
 
 export default function TestResults({ evaluation, hasNextChallenge, onNextChallenge, onAskCoach }) {
   if (!evaluation) return null;
@@ -25,7 +26,7 @@ export default function TestResults({ evaluation, hasNextChallenge, onNextChalle
     testResults = [],
   } = evaluation;
 
-  const passedTotal = passedCount ?? testResults.filter((t) => t.passed).length;
+  const passedTotal = passedCount ?? testResults.filter((it) => it.passed).length;
   const total = totalCount ?? testResults.length;
   const tagMeta = getErrorTagMeta(errorTag);
 
@@ -54,8 +55,8 @@ export default function TestResults({ evaluation, hasNextChallenge, onNextChalle
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-sm font-bold text-white sm:text-base">
                 {passed
-                  ? '¡Reto superado! Todos los casos han pasado'
-                  : 'Revisa tu lógica: algunos casos fallaron'}
+                  ? tr('¡Reto superado! Todos los casos han pasado')
+                  : tr('Revisa tu lógica: algunos casos fallaron')}
               </h3>
               <Badge tone={passed ? 'emerald' : 'amber'}>
                 {passedTotal}/{total} pruebas · {score}%
@@ -70,7 +71,7 @@ export default function TestResults({ evaluation, hasNextChallenge, onNextChalle
             )}
             {passed && (
               <p className="mt-1 text-xs text-emerald-200/85">
-                Tu solución en C maneja correctamente tanto los casos normales como los casos límite.
+                {tr('Tu solución en C maneja correctamente tanto los casos normales como los casos límite.')}
               </p>
             )}
           </div>
@@ -83,17 +84,17 @@ export default function TestResults({ evaluation, hasNextChallenge, onNextChalle
               size="sm"
               onClick={() =>
                 onAskCoach(
-                  '¿Por qué falla mi solución en los casos de prueba? Ayúdame a razonarlo sin darme la respuesta.'
+                  tr('¿Por qué falla mi solución en los casos de prueba? Ayúdame a razonarlo sin darme la respuesta.')
                 )
               }
             >
               <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
-              Preguntar al Mentor IA
+              {tr('Preguntar al Mentor IA')}
             </Button>
           )}
           {passed && hasNextChallenge && onNextChallenge && (
             <Button variant="success" size="sm" onClick={onNextChallenge}>
-              Siguiente reto
+              {tr('Siguiente reto')}
               <ArrowRight className="h-3.5 w-3.5" />
             </Button>
           )}
@@ -122,17 +123,17 @@ export default function TestResults({ evaluation, hasNextChallenge, onNextChalle
                   {tc.isEdgeCase && (
                     <Badge tone="violet" className="py-0 text-[10px]">
                       <FlaskConical className="h-2.5 w-2.5" />
-                      Caso límite
+                      {tr('Caso límite')}
                     </Badge>
                   )}
                 </div>
 
                 <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-[11px]">
                   <span className="rounded-md bg-slate-800/90 px-2 py-0.5 text-slate-300">
-                    Entrada: <strong className="text-white">{tc.inputLabel ?? tc.input}</strong>
+                    {tr('Entrada:')} <strong className="text-white">{tc.inputLabel ?? tc.input}</strong>
                   </span>
                   <span className="rounded-md bg-slate-800/90 px-2 py-0.5 text-slate-300">
-                    Esperado: <strong className="text-emerald-300">{String(tc.expected)}</strong>
+                    {tr('Esperado:')} <strong className="text-emerald-300">{String(tc.expected)}</strong>
                   </span>
                   <span
                     className={`rounded-md px-2 py-0.5 ${
@@ -141,7 +142,7 @@ export default function TestResults({ evaluation, hasNextChallenge, onNextChalle
                         : 'bg-rose-500/15 text-rose-300'
                     }`}
                   >
-                    Obtenido: <strong>{String(tc.actual)}</strong>
+                    {tr('Obtenido:')} <strong>{String(tc.actual)}</strong>
                   </span>
                 </div>
 

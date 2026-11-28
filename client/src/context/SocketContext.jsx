@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import { useAuth } from './AuthContext';
+import { t as tr } from '../i18n';
 
 const SocketContext = createContext(null);
 
@@ -97,7 +98,7 @@ export function SocketProvider({ children }) {
               try {
                 fn(payload);
               } catch (e) {
-                console.error(`Error en listener ${evt}:`, e);
+                console.error(tr('Error en listener {0}:', [evt]), e);
               }
             });
           }

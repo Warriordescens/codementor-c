@@ -1,6 +1,7 @@
 import { AlertOctagon, Radar, Users } from 'lucide-react';
 import { getErrorTagMeta } from '../../utils/formatters';
 import Badge from '../ui/Badge';
+import { t as tr } from '../../i18n';
 
 export default function ErrorRadar({ errorRadar = [] }) {
   const maxCount = Math.max(1, ...errorRadar.map((e) => e.count || 0));
@@ -13,9 +14,9 @@ export default function ErrorRadar({ errorRadar = [] }) {
             <Radar className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-white">Radar de Errores Conceptuales</h3>
+            <h3 className="text-sm font-bold text-white">{tr('Radar de Errores Conceptuales')}</h3>
             <p className="text-[11px] text-slate-400">
-              Errores más frecuentes en el aula ordenados por impacto
+              {tr('Errores más frecuentes en el aula ordenados por impacto')}
             </p>
           </div>
         </div>
@@ -24,7 +25,7 @@ export default function ErrorRadar({ errorRadar = [] }) {
 
       {errorRadar.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-800 bg-slate-900/40 p-6 text-center text-xs text-slate-400">
-          Aún no se han registrado errores conceptuales en el aula.
+          {tr('Aún no se han registrado errores conceptuales en el aula.')}
         </div>
       ) : (
         <div className="space-y-3.5">
@@ -47,7 +48,7 @@ export default function ErrorRadar({ errorRadar = [] }) {
                       </span>
                     </div>
                     {item.concept && (
-                      <p className="mt-0.5 text-[11px] text-slate-400">Concepto: {item.concept}</p>
+                      <p className="mt-0.5 text-[11px] text-slate-400">{tr('Concepto:')} {item.concept}</p>
                     )}
                   </div>
 
@@ -72,7 +73,7 @@ export default function ErrorRadar({ errorRadar = [] }) {
                 {studentNames.length > 0 && (
                   <div className="mt-2.5 flex flex-wrap gap-1">
                     {studentNames.map((s, sIdx) => {
-                      const label = typeof s === 'string' ? s : s?.name || s?.username || 'Alumno';
+                      const label = typeof s === 'string' ? s : s?.name || s?.username || tr('Alumno');
                       const key = typeof s === 'string' ? s : s?.id ?? `${label}-${sIdx}`;
                       return (
                         <span
