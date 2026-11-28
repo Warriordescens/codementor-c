@@ -1,7 +1,7 @@
 import express from 'express';
 import {
   getDb,
-  DB_ENGINE,
+  getDbEngine,
   getGlobalPedagogyMode,
   formatUserRow,
   resetDemoData,
@@ -50,7 +50,7 @@ router.get('/users', (req, res) => {
     system: {
       authMode,
       aiMode,
-      dbEngine: DB_ENGINE,
+      dbEngine: getDbEngine(),
       globalPedagogyMode,
       auth0Configured: authMode === 'auth0',
       openaiConfigured: aiMode === 'openai',

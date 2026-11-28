@@ -9,7 +9,7 @@ import {
   initDatabase,
   getDb,
   getGlobalPedagogyMode,
-  DB_ENGINE,
+  getDbEngine,
 } from './db/database.js';
 import { requireAuth, getAuthMode } from './middleware/auth.js';
 import { getAiMode } from './services/ai-coach.js';
@@ -48,7 +48,7 @@ export function createApp({ dbPath } = {}) {
       status: 'ok',
       authMode: getAuthMode(),
       aiMode: getAiMode(),
-      dbEngine: DB_ENGINE,
+      dbEngine: getDbEngine(),
       timestamp: new Date().toISOString(),
     });
   });
@@ -102,7 +102,7 @@ if (isDirectRun) {
   const { server } = createApp();
   server.listen(PORT, () => {
     console.log(
-      `[CodeMentor C API] Escuchando en http://localhost:${PORT} | Auth: ${getAuthMode()} | IA: ${getAiMode()} | DB: ${DB_ENGINE}`
+      `[CodeMentor C API] Escuchando en http://localhost:${PORT} | Auth: ${getAuthMode()} | IA: ${getAiMode()} | DB: ${getDbEngine()}`
     );
   });
 }

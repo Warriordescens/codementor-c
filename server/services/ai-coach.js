@@ -236,6 +236,40 @@ const DEMO_RESPONSES = {
       suggestedQuestion: '¿Qué ventaja tiene inicializar `maximo` con un valor real leído del propio array?',
     },
   },
+  pointer_no_deref: {
+    analogies: {
+      reply:
+        'Imagina que `a` y `b` son dos papelitos con la dirección postal de dos casas. Si intercambias los papelitos en tu mano sin ir a las casas, ¡los muebles dentro de cada casa siguen exactamente en el mismo sitio! ¿Qué símbolo en C te permite entrar dentro de la casa a la que apunta la dirección?',
+      suggestedQuestion: '¿Qué diferencia hay entre cambiar el papel con la dirección (`a`) y cambiar lo que hay dentro de esa dirección (`*a`)?',
+    },
+    socratic: {
+      reply:
+        'Observa qué ocurre cuando ejecutas tus bloques con `x = 10, y = 25`: al terminar la función, `x` sigue valiendo `10` y `y` sigue valiendo `25`. En C los punteros se pasan por valor como copias locales. ¿Qué operador debes poner delante de `a` y `b` para leer y escribir la memoria original?',
+      suggestedQuestion: '¿Dónde te falta el operador `*` para acceder al contenido real en memoria?',
+    },
+    c_memory: {
+      reply:
+        'En el *stack* de `intercambiar(int *a, int *b)`, `a` y `b` son variables locales que almacenan direcciones de memoria (`&x` y `&y`). Modificar `a` o `b` sin desreferenciar solo cambia esas copias locales que se destruyen al retornar; necesitas el operador de indirección `*` para leer y escribir los enteros en las direcciones apuntadas.',
+      suggestedQuestion: '¿Qué almacena `a` frente a qué valor devuelve `*a` en memoria?',
+    },
+  },
+  swap_overwrite: {
+    analogies: {
+      reply:
+        'Piensa en dos vasos: uno con zumo y otro con agua. Si viertes el agua directamente sobre el zumo sin haber vaciado antes uno en un vaso auxiliar (o si luego copias el mismo líquido al segundo vaso), ¡acabas con dos vasos iguales y pierdes el sabor original! Revisa en qué orden usas el vaso temporal `temp`.',
+      suggestedQuestion: 'Después de sobrescribir el primer destino, ¿de dónde debes recuperar el valor original que guardaste al principio?',
+    },
+    socratic: {
+      reply:
+        'Traza tus tres líneas con `x = 10, y = 25`: anota cuánto vale `temp`, cuánto vale `*a` y cuánto vale `*b` después de cada paso. ¿En qué línea se pierde uno de los dos números originales y acaban valiendo lo mismo?',
+      suggestedQuestion: 'Si ya guardaste un valor en `temp`, ¿en cuál de los dos destinos debes volcar `temp` al final?',
+    },
+    c_memory: {
+      reply:
+        'Al escribir en una dirección de memoria `*a` o `*b`, el entero anterior se destruye inmediatamente en RAM. Si luego lees esa misma dirección en lugar de leer la copia preservada en `temp`, ambos punteros terminan apuntando al mismo valor duplicado.',
+      suggestedQuestion: '¿Qué valor contiene `temp` al llegar al tercer bloque y dónde deberías escribirlo?',
+    },
+  },
 };
 
 function buildDemoCoachReply({ challenge, evaluation, message, pedagogyMode }) {
@@ -300,6 +334,40 @@ function buildDemoCoachReply({ challenge, evaluation, message, pedagogyMode }) {
     suggestedQuestion: '¿Qué valor esperabas obtener en el primer test que falló y cuál devolvió tu código?',
     pedagogyModeUsed: mode,
   };
+}
+
+export function sanitizeAiReply(reply, challenge, evaluation, pedagogyMode = 'socratic') {
+  const text = String(reply || '');
+  if (!evaluation || evaluation.passed) {
+    return text;
+  }
+
+  const slug = challenge?.slug || '';
+  let leaked = false;
+
+  if (slug === 'guardia-acceso') {
+    leaked = /codigo\s*==\s*1234/i.test(text);
+  } else if (slug === 'suma-incompleta') {
+    leaked = /\bi\s*<=\s*n\b/i.test(text);
+  } else if (slug === 'valor-fantasma') {
+    leaked = /maximo\s*=\s*notas\s*\[\s*0\s*\]/i.test(text);
+  } else if (slug === 'intercambio-fallido') {
+    const hasSwapAB = /\*a\s*=\s*\*b/i.test(text) && /\*b\s*=\s*temp/i.test(text);
+    const hasSwapBA = /\*b\s*=\s*\*a/i.test(text) && /\*a\s*=\s*temp/i.test(text);
+    const hasTempAndAssign = /temp\s*=\s*\*a/i.test(text) && /\*a\s*=\s*\*b/i.test(text);
+    leaked = hasSwapAB || hasSwapBA || hasTempAndAssign;
+  }
+
+  if (leaked) {
+    return buildDemoCoachReply({
+      challenge,
+      evaluation,
+      message: '',
+      pedagogyMode,
+    }).reply;
+  }
+
+  return text;
 }
 
 export async function askAiCoach({
@@ -375,7 +443,7 @@ export async function askAiCoach({
     }
 
     return {
-      reply: String(parsed.reply),
+      reply: sanitizeAiReply(String(parsed.reply), challenge, evaluation, effectiveMode),
       diagnosis: {
         concept: String(parsed.diagnosis?.concept || ERROR_CONCEPTS[evaluation.errorTag] || challenge.concept),
         misconception: parsed.diagnosis?.misconception ?? evaluation.errorTag ?? null,

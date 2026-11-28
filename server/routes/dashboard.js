@@ -4,12 +4,13 @@ import {
   getGlobalPedagogyMode,
   setGlobalPedagogyMode,
   formatUserRow,
+  resetDemoData,
 } from '../db/database.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { ERROR_LABELS, ERROR_CONCEPTS } from '../services/evaluator.js';
 import { formatAnalyticsRow } from '../services/analytics.js';
 import { formatChatLogRow } from './chat.js';
-import { emitPedagogy, emitChat } from '../websocket.js';
+import { emitPedagogy, emitChat, emitAnalytics } from '../websocket.js';
 
 const router = express.Router();
 const VALID_PEDAGOGY_MODES = new Set(['analogies', 'socratic', 'c_memory']);
@@ -377,6 +378,31 @@ router.post('/hint', (req, res) => {
   res.status(201).json({
     ok: true,
     hintMessage,
+  });
+});
+
+// POST /api/dashboard/reset-demo
+router.post('/reset-demo', (req, res) => {
+  const db = getDb();
+  const result = resetDemoData(db);
+
+  emitAnalytics({
+    reset: true,
+    updatedAt: result.timestamp,
+  });
+
+  emitPedagogy({
+    target: 'global',
+    userId: null,
+    pedagogyMode: 'socratic',
+    globalPedagogyMode: 'socratic',
+    updatedAt: result.timestamp,
+  });
+
+  res.json({
+    ok: true,
+    message: 'Datos de aula reiniciados para demostración.',
+    timestamp: result.timestamp,
   });
 });
 

@@ -240,6 +240,78 @@ describe('Evaluador Reto 3: El Valor Fantasma (basura de memoria y array bounds)
   });
 });
 
+describe('Evaluador Reto 4: El Intercambio Fallido (punteros * y &)', () => {
+  it('detecta pointer_no_deref en el estado inicial sin desreferenciar', () => {
+    const res = evaluateSubmission('intercambio-fallido', makeBlocks('intercambio-fallido'));
+    assert.equal(res.passed, false);
+    assert.equal(res.errorTag, 'pointer_no_deref');
+    assert.equal(res.testResults[0].actual, 'x=10, y=25');
+    assert.equal(res.testResults[3].passed, true); // x=8, y=8 coincide
+  });
+
+  it('aprueba intercambio clásico (b1 -> b2 -> b3: temp=*a, *a=*b, *b=temp)', () => {
+    const blocks = makeBlocks('intercambio-fallido', {
+      b1: { tempSrc: '*a' },
+      b2: { lhsA: '*a', rhsA: '*b' },
+      b3: { lhsB: '*b', rhsB: 'temp' },
+    });
+    const res = evaluateSubmission('intercambio-fallido', blocks);
+    assert.equal(res.passed, true);
+    assert.equal(res.score, 100);
+    assert.equal(res.errorTag, null);
+    assert.equal(res.passedCount, 4);
+  });
+
+  it('aprueba intercambio simétrico (b1 -> b3 -> b2: temp=*b, *b=*a, *a=temp)', () => {
+    const blocks = makeBlocks('intercambio-fallido', {
+      b1: { tempSrc: '*b' },
+      b2: { lhsA: '*a', rhsA: 'temp' },
+      b3: { lhsB: '*b', rhsB: '*a' },
+    });
+    const reordered = [blocks[0], blocks[2], blocks[1]];
+    const res = evaluateSubmission('intercambio-fallido', reordered);
+    assert.equal(res.passed, true);
+    assert.equal(res.score, 100);
+    assert.equal(res.errorTag, null);
+  });
+
+  it('detecta swap_overwrite cuando se sobrescribe *a y luego *b = *a', () => {
+    const blocks = makeBlocks('intercambio-fallido', {
+      b1: { tempSrc: '*a' },
+      b2: { lhsA: '*a', rhsA: '*b' },
+      b3: { lhsB: '*b', rhsB: '*a' },
+    });
+    const res = evaluateSubmission('intercambio-fallido', blocks);
+    assert.equal(res.passed, false);
+    assert.equal(res.errorTag, 'swap_overwrite');
+    assert.equal(res.testResults[0].actual, 'x=25, y=25');
+  });
+
+  it('detecta wrong_init cuando temp se inicializa a 0', () => {
+    const blocks = makeBlocks('intercambio-fallido', {
+      b1: { tempSrc: '0' },
+      b2: { lhsA: '*a', rhsA: '*b' },
+      b3: { lhsB: '*b', rhsB: 'temp' },
+    });
+    const res = evaluateSubmission('intercambio-fallido', blocks);
+    assert.equal(res.passed, false);
+    assert.equal(res.errorTag, 'wrong_init');
+    assert.equal(res.testResults[0].actual, 'x=25, y=0');
+  });
+
+  it('detecta block_order si b1 no es el primer bloque', () => {
+    const blocks = makeBlocks('intercambio-fallido', {
+      b1: { tempSrc: '*a' },
+      b2: { lhsA: '*a', rhsA: '*b' },
+      b3: { lhsB: '*b', rhsB: 'temp' },
+    });
+    const reordered = [blocks[1], blocks[0], blocks[2]];
+    const res = evaluateSubmission('intercambio-fallido', reordered);
+    assert.equal(res.passed, false);
+    assert.equal(res.errorTag, 'block_order');
+  });
+});
+
 describe('Generación sincronizada de código C (generateCCode)', () => {
   it('mapea cada bloque a su número de línea exacto y envuelve con cWrapperTop/Bottom', () => {
     const challenge = CHALLENGES_CATALOG[0];

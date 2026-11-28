@@ -16,6 +16,8 @@ export const ERROR_LABELS = {
   array_bounds: 'Acceso fuera de límites del array (Out-of-Bounds)',
   zero_init_negatives: 'Inicialización a 0 falla con números negativos',
   high_init_bias: 'Valor inicial demasiado alto (100) oculta el máximo real',
+  pointer_no_deref: 'Puntero sin desreferenciar (*): modifica copia local, no la memoria',
+  swap_overwrite: 'Valor sobrescrito antes de usar la copia temporal',
   logic_error: 'Error de lógica general',
 };
 
@@ -32,6 +34,8 @@ export const ERROR_CONCEPTS = {
   array_bounds: 'Índices y límites de arrays en C',
   zero_init_negatives: 'Casos límite con números negativos',
   high_init_bias: 'Inicialización respecto al dominio de datos',
+  pointer_no_deref: 'Punteros y operador de desreferencia (*)',
+  swap_overwrite: 'Intercambio con variable temporal',
   logic_error: 'Lógica algorítmica en C',
 };
 
@@ -447,6 +451,125 @@ export const CHALLENGES_CATALOG = [
         input: [7, 7, 7, 7, 7],
         inputLabel: 'notas = {7, 7, 7, 7, 7}',
         expected: '7',
+        isEdgeCase: true,
+      },
+    ],
+  },
+  {
+    slug: 'intercambio-fallido',
+    orderIndex: 4,
+    title: 'El Intercambio Fallido',
+    subtitle: 'Paso por valor vs Punteros (* y &) en C',
+    concept: 'Punteros y direcciones de memoria',
+    difficulty: 'Avanzado',
+    description:
+      'En C los parámetros se pasan por valor. Esta función recibe dos punteros (int *a, int *b) para intercambiar los valores reales de x e y en memoria, pero actualmente solo mueve copias locales sin cambiar las variables originales.',
+    goalSummary:
+      'Usa el operador de desreferencia (*) y la variable temporal temp para intercambiar los valores almacenados en *a y *b en todos los casos.',
+    cWrapperTop: '#include <stdio.h>\n\nvoid intercambiar(int *a, int *b) {',
+    cWrapperBottom: '}',
+    initialBlocks: [
+      {
+        id: 'b1',
+        category: 'init',
+        indent: 0,
+        editable: true,
+        label: 'Guardar copia temporal: int temp = {{tempSrc}}',
+        cTemplate: '    int temp = {{tempSrc}};',
+        fields: {
+          tempSrc: {
+            value: 'a',
+            options: [
+              { value: '*a', label: '*a (valor apuntado por a)' },
+              { value: 'a', label: 'a (dirección sin *)' },
+              { value: '*b', label: '*b (valor apuntado por b)' },
+              { value: '0', label: '0 (constante cero)' },
+            ],
+          },
+        },
+      },
+      {
+        id: 'b2',
+        category: 'action',
+        indent: 0,
+        editable: true,
+        label: 'Escribir en primer destino: {{lhsA}} = {{rhsA}}',
+        cTemplate: '    {{lhsA}} = {{rhsA}};',
+        fields: {
+          lhsA: {
+            value: 'a',
+            options: [
+              { value: '*a', label: '*a (memoria apuntada por a)' },
+              { value: 'a', label: 'a (copia local del puntero)' },
+            ],
+          },
+          rhsA: {
+            value: 'b',
+            options: [
+              { value: '*b', label: '*b (valor apuntado por b)' },
+              { value: 'b', label: 'b (dirección de b)' },
+              { value: 'temp', label: 'temp (valor temporal)' },
+            ],
+          },
+        },
+      },
+      {
+        id: 'b3',
+        category: 'action',
+        indent: 0,
+        editable: true,
+        label: 'Escribir en segundo destino: {{lhsB}} = {{rhsB}}',
+        cTemplate: '    {{lhsB}} = {{rhsB}};',
+        fields: {
+          lhsB: {
+            value: 'b',
+            options: [
+              { value: '*b', label: '*b (memoria apuntada por b)' },
+              { value: 'b', label: 'b (copia local del puntero)' },
+            ],
+          },
+          rhsB: {
+            value: 'temp',
+            options: [
+              { value: 'temp', label: 'temp (valor temporal)' },
+              { value: '*a', label: '*a (valor actual de *a)' },
+              { value: '0', label: '0 (constante cero)' },
+            ],
+          },
+        },
+      },
+    ],
+    testCases: [
+      {
+        id: 't1',
+        name: 'Intercambio estándar positivo',
+        input: [10, 25],
+        inputLabel: 'x = 10, y = 25',
+        expected: 'x=25, y=10',
+        isEdgeCase: false,
+      },
+      {
+        id: 't2',
+        name: 'Caso límite: números negativos',
+        input: [-7, 42],
+        inputLabel: 'x = -7, y = 42',
+        expected: 'x=42, y=-7',
+        isEdgeCase: true,
+      },
+      {
+        id: 't3',
+        name: 'Caso límite: incluye cero',
+        input: [0, 99],
+        inputLabel: 'x = 0, y = 99',
+        expected: 'x=99, y=0',
+        isEdgeCase: true,
+      },
+      {
+        id: 't4',
+        name: 'Caso límite: valores idénticos',
+        input: [8, 8],
+        inputLabel: 'x = 8, y = 8',
+        expected: 'x=8, y=8',
         isEdgeCase: true,
       },
     ],
@@ -976,6 +1099,154 @@ function evaluateValorFantasma(challenge, blocks) {
   };
 }
 
+function evaluateIntercambioFallido(challenge, blocks) {
+  const order = getBlockOrderIds(blocks);
+  const validStructure =
+    order.length === 3 &&
+    order[0] === 'b1' &&
+    ((order[1] === 'b2' && order[2] === 'b3') || (order[1] === 'b3' && order[2] === 'b2'));
+
+  if (!validStructure) {
+    return buildOrderFailure(
+      challenge,
+      blocks,
+      'La variable temporal "temp" debe declararse e inicializarse primero (bloque 1) antes de sobrescribir cualquiera de las dos direcciones de memoria.'
+    );
+  }
+
+  const b1 = findBlock(blocks, 'b1');
+  const b2 = findBlock(blocks, 'b2');
+  const b3 = findBlock(blocks, 'b3');
+
+  const tempSrc = getFieldValue(b1, 'tempSrc', 'a');
+  const lhsA = getFieldValue(b2, 'lhsA', 'a');
+  const rhsA = getFieldValue(b2, 'rhsA', 'b');
+  const lhsB = getFieldValue(b3, 'lhsB', 'b');
+  const rhsB = getFieldValue(b3, 'rhsB', 'temp');
+
+  const hasPointerNoDeref =
+    lhsA === 'a' || lhsB === 'b' || tempSrc === 'a' || rhsA === 'b';
+  const hasWrongInit = tempSrc === '0' || rhsB === '0';
+
+  let detectedOverwrite = false;
+
+  const testResults = challenge.testCases.map((tc) => {
+    const [initX, initY] = tc.input;
+    const mem = { x: initX, y: initY };
+    let ptrA = 'x';
+    let ptrB = 'y';
+    let temp = 0;
+
+    // Paso 1: b1 (int temp = tempSrc;)
+    if (tempSrc === '*a') temp = mem[ptrA];
+    else if (tempSrc === '*b') temp = mem[ptrB];
+    else if (tempSrc === 'a') temp = 0x7fff0001; // dirección sin desreferenciar
+    else temp = 0;
+
+    // Pasos 2 y 3 en el orden real de los bloques
+    for (const stepBlock of [blocks[1], blocks[2]]) {
+      if (stepBlock.id === 'b2') {
+        let val = 0;
+        if (rhsA === '*b') val = mem[ptrB];
+        else if (rhsA === 'temp') val = temp;
+        else if (rhsA === 'b') val = ptrB;
+
+        if (lhsA === '*a') {
+          mem[ptrA] = typeof val === 'number' ? val : 0x7fff0002;
+        } else if (lhsA === 'a') {
+          // Solo cambia la copia local del puntero a; la memoria de x/y queda intacta
+          if (rhsA === 'b') ptrA = ptrB;
+        }
+      } else if (stepBlock.id === 'b3') {
+        let val = 0;
+        if (rhsB === 'temp') val = temp;
+        else if (rhsB === '*a') val = mem[ptrA];
+        else val = 0;
+
+        if (lhsB === '*b') {
+          mem[ptrB] = typeof val === 'number' ? val : 0x7fff0002;
+        } else if (lhsB === 'b') {
+          // Solo cambia la copia local del puntero b; la memoria de x/y queda intacta
+        }
+      }
+    }
+
+    if (initX !== initY && mem.x === mem.y) {
+      detectedOverwrite = true;
+    }
+
+    const actual = `x=${mem.x}, y=${mem.y}`;
+    const passed = actual === tc.expected;
+    let explanation = 'Los valores de x e y se intercambiaron correctamente en memoria.';
+
+    if (!passed) {
+      if (hasPointerNoDeref) {
+        explanation =
+          'Sin el operador de desreferencia (*), estás modificando copias locales de los punteros o guardando direcciones en lugar de leer/escribir los valores reales en memoria.';
+      } else if (hasWrongInit) {
+        explanation =
+          'Usar la constante 0 destruye uno de los valores originales en lugar de conservarlo en temp.';
+      } else if (rhsB === '*a' || (initX !== initY && mem.x === mem.y)) {
+        explanation =
+          'Sobrescribiste uno de los valores antes de rescatar la copia temporal, dejando ambas variables con el mismo dato.';
+      } else {
+        explanation = `Se esperaba ${tc.expected}, pero en memoria quedó ${actual}.`;
+      }
+    }
+
+    return {
+      id: tc.id,
+      name: tc.name,
+      inputLabel: tc.inputLabel,
+      expected: tc.expected,
+      actual,
+      passed,
+      isEdgeCase: Boolean(tc.isEdgeCase),
+      explanation,
+    };
+  });
+
+  const passedCount = testResults.filter((t) => t.passed).length;
+  const allPassed = passedCount === testResults.length;
+
+  let errorTag = null;
+  let errorSummary =
+    '¡Magistral! Desreferenciaste ambos punteros (*a y *b) y usaste temp para intercambiar los valores reales en memoria.';
+
+  if (!allPassed) {
+    if (hasPointerNoDeref) {
+      errorTag = 'pointer_no_deref';
+      errorSummary =
+        'Falta desreferenciar con (*): estás operando sobre copias locales de los punteros en lugar de la memoria apuntada.';
+    } else if (hasWrongInit) {
+      errorTag = 'wrong_init';
+      errorSummary =
+        'Asignar la constante 0 sobrescribe los datos originales en lugar de preservarlos con la variable temporal.';
+    } else if (detectedOverwrite || rhsB === '*a') {
+      errorTag = 'swap_overwrite';
+      errorSummary =
+        'Uno de los valores se sobrescribió antes de completar el intercambio con temp, duplicando el mismo número en ambas variables.';
+    } else {
+      errorTag = 'logic_error';
+      errorSummary = 'El intercambio no dejó los valores esperados en *a y *b.';
+    }
+  }
+
+  const { fullCode, lines } = generateCCode(challenge, blocks);
+  return {
+    passed: allPassed,
+    score: Math.round((passedCount / testResults.length) * 100),
+    passedCount,
+    totalCount: testResults.length,
+    errorTag,
+    errorLabel: errorTag ? ERROR_LABELS[errorTag] : null,
+    errorSummary,
+    generatedCCode: fullCode,
+    cLines: lines,
+    testResults,
+  };
+}
+
 export function evaluateSubmission(challengeOrSlug, blocks) {
   const challenge =
     typeof challengeOrSlug === 'string'
@@ -996,6 +1267,9 @@ export function evaluateSubmission(challengeOrSlug, blocks) {
   }
   if (challenge.slug === 'valor-fantasma') {
     return evaluateValorFantasma(challenge, safeBlocks);
+  }
+  if (challenge.slug === 'intercambio-fallido') {
+    return evaluateIntercambioFallido(challenge, safeBlocks);
   }
 
   throw new Error(`Evaluador no definido para el reto: ${challenge.slug}`);

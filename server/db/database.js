@@ -15,6 +15,11 @@ const SEED_PATH = path.join(__dirname, 'seed.sql');
 let dbInstance = null;
 let currentDbPath = DEFAULT_DB_PATH;
 export const DB_ENGINE = 'node:sqlite (DatabaseSync / SQLite 3)';
+let activeDbEngine = DB_ENGINE;
+
+export function getDbEngine() {
+  return activeDbEngine;
+}
 
 function seedChallenges(db) {
   const stmt = db.prepare(`
@@ -55,16 +60,7 @@ function seedChallenges(db) {
   }
 }
 
-export function initDatabase(dbPath = DEFAULT_DB_PATH) {
-  currentDbPath = dbPath;
-  if (dbPath !== ':memory:') {
-    fs.mkdirSync(path.dirname(dbPath), { recursive: true });
-  }
-
-  const db = new DatabaseSync(dbPath);
-  if (dbPath !== ':memory:') {
-    db.exec('PRAGMA journal_mode = WAL;');
-  }
+function bootstrapDatabaseSchema(db) {
   db.exec('PRAGMA foreign_keys = ON;');
 
   const schemaSql = fs.readFileSync(SCHEMA_PATH, 'utf8');
@@ -75,9 +71,51 @@ export function initDatabase(dbPath = DEFAULT_DB_PATH) {
 
   seedChallenges(db);
   seedSimulatedActivity(db);
+}
 
-  dbInstance = db;
-  return db;
+function isReadOnlySandboxError(err) {
+  if (!err) return false;
+  const code = String(err.code || '');
+  const message = String(err.message || '');
+  if (code === 'EPERM' || code === 'EACCES') return true;
+  if (code === 'ERR_SQLITE_ERROR' && /readonly/i.test(message)) return true;
+  if (/readonly/i.test(message)) return true;
+  return false;
+}
+
+export function initDatabase(dbPath = process.env.DB_PATH || DEFAULT_DB_PATH) {
+  currentDbPath = dbPath;
+
+  if (dbPath === ':memory:') {
+    const db = new DatabaseSync(':memory:');
+    bootstrapDatabaseSchema(db);
+    activeDbEngine = 'node:sqlite (DatabaseSync / SQLite 3 :memory:)';
+    dbInstance = db;
+    return db;
+  }
+
+  try {
+    fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+    const db = new DatabaseSync(dbPath);
+    db.exec('PRAGMA journal_mode = WAL;');
+    bootstrapDatabaseSchema(db);
+    activeDbEngine = DB_ENGINE;
+    dbInstance = db;
+    return db;
+  } catch (err) {
+    if (!isReadOnlySandboxError(err)) {
+      throw err;
+    }
+    console.warn(
+      '[CodeMentor C DB] Base de datos en disco de solo lectura; activando respaldo SQLite en memoria (:memory:)'
+    );
+    const memDb = new DatabaseSync(':memory:');
+    bootstrapDatabaseSchema(memDb);
+    currentDbPath = ':memory:';
+    activeDbEngine = 'node:sqlite (DatabaseSync / SQLite 3 :memory: fallback)';
+    dbInstance = memDb;
+    return memDb;
+  }
 }
 
 export function getDb() {

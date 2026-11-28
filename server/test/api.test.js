@@ -66,7 +66,7 @@ describe('API HTTP & RBAC Integration (SQLite en memoria, Modo Demo)', () => {
 
     const chList = await api('/api/challenges', { user: 'alumno1' });
     assert.equal(chList.status, 200);
-    assert.equal(chList.data.challenges.length, 3);
+    assert.equal(chList.data.challenges.length, 4);
 
     const ch1 = chList.data.challenges[0];
     const toggle = await api('/api/analytics/code-toggle', {
@@ -132,6 +132,21 @@ describe('API HTTP & RBAC Integration (SQLite en memoria, Modo Demo)', () => {
     });
     assert.equal(hint.status, 201);
     assert.equal(hint.data.hintMessage.sender, 'teacher');
+
+    // Reset demo desde dashboard: permitido para teacher (200), prohibido para student (403)
+    const studentReset = await api('/api/dashboard/reset-demo', {
+      method: 'POST',
+      user: 'alumno1',
+    });
+    assert.equal(studentReset.status, 403);
+
+    const teacherReset = await api('/api/dashboard/reset-demo', {
+      method: 'POST',
+      user: 'profe',
+    });
+    assert.equal(teacherReset.status, 200);
+    assert.equal(teacherReset.data.ok, true);
+    assert.match(teacherReset.data.message, /reiniciados/i);
   });
 
   it('flujo de admin: CRUD usuarios y reset-demo', async () => {
