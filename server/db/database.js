@@ -4,12 +4,15 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { CHALLENGES_CATALOG } from '../services/evaluator.js';
 import { seedSimulatedActivity } from '../services/simulated.js';
+import { ensureDemoPasswords } from '../services/accounts.js';
 
 const { Pool } = pg;
 
 // Parse PostgreSQL TIMESTAMPTZ (1184) and TIMESTAMP (1114) as clean ISO-8601 strings
 pg.types.setTypeParser(1184, (v) => new Date(v).toISOString());
 pg.types.setTypeParser(1114, (v) => new Date(`${v}Z`).toISOString());
+// NUMERIC (1700) -> number (notas 0-10)
+pg.types.setTypeParser(1700, (v) => Number(v));
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -59,13 +62,9 @@ export function assertProductionSafety() {
     );
   }
 
-  const hasAuth0 = Boolean(
-    (process.env.AUTH0_DOMAIN || '').trim() && (process.env.AUTH0_AUDIENCE || '').trim()
-  );
-  const allowDemo = process.env.ALLOW_DEMO_AUTH === 'true';
-  if (!hasAuth0 && !allowDemo) {
+  if (!(process.env.SESSION_SECRET || '').trim()) {
     throw new Error(
-      'Fail-closed startup error: Auth0 (AUTH0_DOMAIN y AUTH0_AUDIENCE) es obligatorio en producción salvo que ALLOW_DEMO_AUTH=true.'
+      'Fail-closed startup error: SESSION_SECRET es obligatorio en producción para firmar las sesiones.'
     );
   }
 }
@@ -197,6 +196,31 @@ async function seedChallenges(db) {
   }
 }
 
+/**
+ * Publica una sola vez los retos del catálogo como tareas para todos los alumnos,
+ * firmadas por el primer profesor (los 4 retos del catálogo son de modo corrección).
+ */
+async function seedClassroom(db) {
+  const flag = await db.get("SELECT value FROM settings WHERE key = 'classroom_seeded'");
+  if (flag) return;
+
+  const teacher = await db.get("SELECT id FROM users WHERE role = 'teacher' ORDER BY id ASC LIMIT 1");
+  const catalog = await db.all(
+    'SELECT id, slug, order_index FROM challenges WHERE eval_spec_json IS NULL ORDER BY order_index ASC'
+  );
+  for (const ch of catalog) {
+    await db.run(
+      `INSERT INTO assignments (challenge_id, teacher_id, audience_type, published_at)
+       VALUES ($1, $2, 'all', NOW() - ($3::int * INTERVAL '1 day'))`,
+      [ch.id, teacher?.id ?? null, catalog.length - Number(ch.order_index)]
+    );
+  }
+  await db.run(
+    `INSERT INTO settings (key, value) VALUES ('classroom_seeded', '1')
+     ON CONFLICT (key) DO UPDATE SET value = '1', updated_at = NOW()`
+  );
+}
+
 function cleanupLegacySqliteFiles() {
   for (const filePath of LEGACY_SQLITE_FILES) {
     try {
@@ -240,6 +264,8 @@ export async function initDatabase(connectionString) {
 
   await seedChallenges(dbAdapter);
   await seedSimulatedActivity(dbAdapter);
+  await ensureDemoPasswords(dbAdapter);
+  await seedClassroom(dbAdapter);
 
   cleanupLegacySqliteFiles();
 
@@ -273,7 +299,6 @@ export function formatUserRow(row, globalPedagogyMode = 'socratic') {
   return {
     id: Number(row.id),
     username: row.username,
-    auth0Id: row.auth0_id || null,
     email: row.email,
     name: row.name,
     role: row.role,
@@ -304,6 +329,8 @@ export function formatChallengeRow(row) {
     testCases: parseJsonCol(row.test_cases_json, []),
     evalSpec: parseJsonCol(row.eval_spec_json, null),
     createdBy: row.created_by ? Number(row.created_by) : null,
+    mode: row.mode || 'correction',
+    aiGenerated: Boolean(row.ai_generated),
   };
 }
 
@@ -313,7 +340,7 @@ export async function resetDemoData(db = getDb()) {
     await client.query('BEGIN');
     await client.query('TRUNCATE TABLE chat_logs, submissions, analytics, users RESTART IDENTITY CASCADE');
     await client.query('DELETE FROM challenges WHERE eval_spec_json IS NOT NULL');
-    await client.query("DELETE FROM settings WHERE key = 'global_pedagogy_mode'");
+    await client.query("DELETE FROM settings WHERE key IN ('global_pedagogy_mode', 'classroom_seeded')");
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK');
@@ -326,6 +353,8 @@ export async function resetDemoData(db = getDb()) {
   await db.exec(seedSql);
   await seedChallenges(db);
   await seedSimulatedActivity(db);
+  await ensureDemoPasswords(db);
+  await seedClassroom(db);
   return { ok: true, timestamp: new Date().toISOString() };
 }
 

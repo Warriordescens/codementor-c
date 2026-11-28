@@ -27,6 +27,7 @@ import submissionsRouter from './routes/submissions.js';
 import chatRouter from './routes/chat.js';
 import dashboardRouter from './routes/dashboard.js';
 import adminRouter from './routes/admin.js';
+import authRouter from './routes/auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -90,6 +91,17 @@ export async function createApp(options = {}) {
     },
   });
 
+  const authLimiter = rateLimit({
+    windowMs: 60_000,
+    max: Number(process.env.RATE_LIMIT_AUTH_MAX) || 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    validate: false,
+    handler: (req, res) => {
+      res.status(429).json({ error: 'Demasiados intentos. Espera un minuto e inténtalo de nuevo.' });
+    },
+  });
+
   // Salud del servidor (retrocompatible + liveness/readiness)
   app.get('/api/health', (req, res) => {
     res.json({
@@ -140,6 +152,9 @@ export async function createApp(options = {}) {
   app.post('/api/submissions', requireAuth, submissionsLimiter);
 
   // Rutas principales
+  app.post('/api/auth/login', authLimiter);
+  app.post('/api/auth/register', authLimiter);
+  app.use('/api/auth', authRouter);
   app.use('/api/challenges', challengesRouter);
   app.use('/api', submissionsRouter);
   app.use('/api/chat', chatRouter);

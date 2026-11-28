@@ -1,6 +1,7 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../index.js';
+import { loginToken } from './helpers.js';
 import { closeDatabase, resetDemoData } from '../db/database.js';
 
 const TEST_DATABASE_URL =
@@ -13,8 +14,6 @@ describe('API HTTP & RBAC Integration (PostgreSQL, Modo Demo)', () => {
 
   before(async () => {
     // Asegurar Modo Demo determinista para el test
-    delete process.env.AUTH0_DOMAIN;
-    delete process.env.AUTH0_AUDIENCE;
     delete process.env.OPENAI_API_KEY;
 
     const appBundle = await createApp({ databaseUrl: TEST_DATABASE_URL });
@@ -34,7 +33,7 @@ describe('API HTTP & RBAC Integration (PostgreSQL, Modo Demo)', () => {
 
   async function api(path, { method = 'GET', user = null, body = null } = {}) {
     const headers = { 'Content-Type': 'application/json' };
-    if (user) headers.Authorization = `Bearer demo:${user}`;
+    if (user) headers.Authorization = `Bearer ${await loginToken(baseUrl, user)}`;
     const res = await fetch(`${baseUrl}${path}`, {
       method,
       headers,
@@ -44,11 +43,11 @@ describe('API HTTP & RBAC Integration (PostgreSQL, Modo Demo)', () => {
     return { status: res.status, data };
   }
 
-  it('GET /api/health responde ok con authMode demo y aiMode demo', async () => {
+  it('GET /api/health responde ok con authMode password y aiMode demo', async () => {
     const { status, data } = await api('/api/health');
     assert.equal(status, 200);
     assert.equal(data.status, 'ok');
-    assert.equal(data.authMode, 'demo');
+    assert.equal(data.authMode, 'password');
     assert.equal(data.aiMode, 'demo');
     assert.ok(data.dbEngine);
   });

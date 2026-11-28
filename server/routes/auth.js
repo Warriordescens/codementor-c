@@ -1,0 +1,116 @@
+import express from 'express';
+import { z } from 'zod';
+import { getDb, getGlobalPedagogyMode, formatUserRow } from '../db/database.js';
+import { validateBody } from '../middleware/validate.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+import {
+  createSessionToken,
+  hashPassword,
+  isValidRoleCode,
+  verifyPassword,
+} from '../services/accounts.js';
+
+const router = express.Router();
+
+const AVATAR_PALETTE = ['#6366f1', '#0ea5e9', '#10b981', '#ec4899', '#f59e0b', '#8b5cf6', '#14b8a6', '#f97316'];
+
+export const usernameSchema = z
+  .string()
+  .trim()
+  .min(3, 'El usuario debe tener al menos 3 caracteres.')
+  .max(32, 'El usuario puede tener como máximo 32 caracteres.')
+  .regex(/^[a-zA-Z0-9_.-]+$/, 'El usuario solo puede contener letras, números, punto, guion y guion bajo.');
+
+export const passwordSchema = z
+  .string()
+  .min(6, 'La contraseña debe tener al menos 6 caracteres.')
+  .max(128, 'La contraseña es demasiado larga.');
+
+const registerSchema = z.object({
+  role: z.enum(['admin', 'teacher', 'student']),
+  username: usernameSchema,
+  name: z.string().trim().min(2, 'Escribe tu nombre completo.').max(120),
+  password: passwordSchema,
+  roleCode: z.string().optional().default(''),
+  classGroup: z.string().trim().max(80).optional(),
+});
+
+const loginSchema = z.object({
+  username: z.string().trim().min(1, 'Escribe tu usuario.'),
+  password: z.string().min(1, 'Escribe tu contraseña.'),
+});
+
+async function sessionResponse(db, row) {
+  const user = formatUserRow(row, await getGlobalPedagogyMode(db));
+  return { token: createSessionToken(user), user };
+}
+
+// GET /api/auth/classrooms — clases disponibles para el registro de alumnos (público)
+router.get(
+  '/classrooms',
+  asyncHandler(async (req, res) => {
+    const rows = await getDb().all('SELECT code, name FROM classrooms ORDER BY name ASC');
+    res.json({ classrooms: rows });
+  })
+);
+
+// POST /api/auth/register
+router.post(
+  '/register',
+  validateBody(registerSchema),
+  asyncHandler(async (req, res) => {
+    const { role, username, name, password, roleCode, classGroup } = req.body;
+
+    if (!isValidRoleCode(role, roleCode)) {
+      return res.status(403).json({
+        error:
+          role === 'admin'
+            ? 'La contraseña de administrador no es correcta.'
+            : 'La contraseña de profesor no es correcta.',
+        field: 'roleCode',
+      });
+    }
+
+    const db = getDb();
+    const existing = await db.get('SELECT id FROM users WHERE lower(username) = lower($1)', [username]);
+    if (existing) {
+      return res.status(409).json({ error: 'Ese nombre de usuario ya existe.', field: 'username' });
+    }
+
+    let group = role === 'admin' ? 'Administración' : '1º DAW';
+    if (role !== 'admin' && classGroup) {
+      const cls = await db.get('SELECT code FROM classrooms WHERE code = $1', [classGroup]);
+      if (!cls) return res.status(400).json({ error: 'La clase seleccionada no existe.', field: 'classGroup' });
+      group = cls.code;
+    }
+
+    const color = AVATAR_PALETTE[Math.floor(Math.random() * AVATAR_PALETTE.length)];
+    const insert = await db.run(
+      `INSERT INTO users (username, email, name, role, class_group, is_simulated, avatar_color, password_hash)
+       VALUES ($1, NULL, $2, $3, $4, 0, $5, $6)
+       RETURNING *`,
+      [username, name, role, group, color, hashPassword(password)]
+    );
+
+    res.status(201).json(await sessionResponse(db, insert.rows[0]));
+  })
+);
+
+// POST /api/auth/login
+router.post(
+  '/login',
+  validateBody(loginSchema),
+  asyncHandler(async (req, res) => {
+    const { username, password } = req.body;
+    const db = getDb();
+    const row = await db.get('SELECT * FROM users WHERE lower(username) = lower($1)', [username]);
+
+    if (!row || !verifyPassword(password, row.password_hash)) {
+      return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' });
+    }
+
+    res.json(await sessionResponse(db, row));
+  })
+);
+
+export default router;

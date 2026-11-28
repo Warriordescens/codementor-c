@@ -1,25 +1,37 @@
-import { useEffect, useState } from 'react';
-import { Loader2, Terminal } from 'lucide-react';
+import { useEffect } from 'react';
+import { GraduationCap, Loader2, ShieldCheck, Terminal, Users } from 'lucide-react';
 import { useAuth } from './context/AuthContext';
+import { useHashRoute } from './hooks/useHashRoute';
 import Navbar from './components/ui/Navbar';
 import AdminPage from './pages/AdminPage';
-import LandingLoginPage from './pages/LandingLoginPage';
+import LandingPage from './pages/LandingPage';
+import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
 import StudentPage from './pages/StudentPage';
 import TeacherDashboard from './pages/TeacherDashboard';
 
+const HOME_BY_ROLE = {
+  student: '/alumno',
+  teacher: '/profesor',
+  admin: '/admin',
+};
+
 export default function App() {
-  const { user, role, isAuthenticated, isLoading } = useAuth();
-  const [adminView, setAdminView] = useState('admin');
+  const { role, isAuthenticated, isLoading } = useAuth();
+  const { route, segments, navigate } = useHashRoute();
 
-  const effectiveView = role === 'admin' ? adminView : role === 'teacher' ? 'teacher' : 'student';
+  const area = segments[0];
+  const allowedAreas = role === 'admin' ? ['admin', 'profesor'] : role ? [HOME_BY_ROLE[role].slice(1)] : [];
+  const areaAllowed = allowedAreas.includes(area);
 
+  // Con sesión: las rutas públicas y las de otros roles llevan al inicio del rol
   useEffect(() => {
-    setAdminView('admin');
-  }, [user?.id, role]);
+    if (isAuthenticated && role && !areaAllowed) navigate(HOME_BY_ROLE[role]);
+  }, [isAuthenticated, role, areaAllowed, navigate]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [isAuthenticated, user?.id, effectiveView]);
+  }, [route]);
 
   if (isLoading) {
     return (
@@ -29,22 +41,36 @@ export default function App() {
         </div>
         <div className="flex items-center gap-2 text-sm text-slate-300">
           <Loader2 className="h-4 w-4 animate-spin text-indigo-400" />
-          <span>Iniciando sesión en CodeMentor C...</span>
+          <span>Cargando CodeMentor C...</span>
         </div>
       </div>
     );
   }
 
   if (!isAuthenticated) {
-    return <LandingLoginPage />;
+    if (segments[0] === 'login') return <LoginPage />;
+    if (segments[0] === 'registro') return <RegisterPage />;
+    return <LandingPage />;
   }
+
+  if (!areaAllowed) return null;
+
+  const tabs =
+    role === 'admin'
+      ? [
+          { id: 'admin', label: 'Administración', href: '#/admin', icon: ShieldCheck },
+          { id: 'profesor', label: 'Vista profesor', href: '#/profesor', icon: Users },
+        ]
+      : role === 'teacher'
+        ? [{ id: 'profesor', label: 'Aula', href: '#/profesor', icon: Users }]
+        : [{ id: 'alumno', label: 'Actividades', href: '#/alumno', icon: GraduationCap }];
 
   return (
     <div className="bg-ide-grid min-h-screen pb-10">
-      <Navbar activeView={effectiveView} onChangeView={setAdminView} />
-      {effectiveView === 'admin' && <AdminPage />}
-      {effectiveView === 'teacher' && <TeacherDashboard />}
-      {effectiveView === 'student' && <StudentPage />}
+      <Navbar tabs={tabs} activeTab={area} />
+      {area === 'admin' && <AdminPage />}
+      {area === 'profesor' && <TeacherDashboard />}
+      {area === 'alumno' && <StudentPage />}
     </div>
   );
 }

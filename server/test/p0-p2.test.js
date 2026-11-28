@@ -1,6 +1,7 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../index.js';
+import { loginToken } from './helpers.js';
 import {
   closeDatabase,
   resetDemoData,
@@ -18,38 +19,30 @@ const TEST_DATABASE_URL =
   'postgresql://codementor:codementor_hack_2026@localhost:5433/codementor_c_test';
 
 describe('P0 + P2 Pure Unit Tests: Fail-Closed Guard, Memory Trace & Declarative Custom Challenges', () => {
-  it('assertProductionSafety() fails closed in production without DATABASE_URL or Auth0', () => {
+  it('assertProductionSafety() fails closed in production without DATABASE_URL or SESSION_SECRET', () => {
     const prevNodeEnv = process.env.NODE_ENV;
     const prevDbUrl = process.env.DATABASE_URL;
-    const prevDomain = process.env.AUTH0_DOMAIN;
-    const prevAud = process.env.AUTH0_AUDIENCE;
-    const prevAllowDemo = process.env.ALLOW_DEMO_AUTH;
+    const prevSecret = process.env.SESSION_SECRET;
 
     try {
       process.env.NODE_ENV = 'production';
       delete process.env.DATABASE_URL;
-      delete process.env.AUTH0_DOMAIN;
-      delete process.env.AUTH0_AUDIENCE;
-      delete process.env.ALLOW_DEMO_AUTH;
+      delete process.env.SESSION_SECRET;
 
       assert.throws(() => assertProductionSafety(), /DATABASE_URL/i);
 
       process.env.DATABASE_URL = TEST_DATABASE_URL;
-      assert.throws(() => assertProductionSafety(), /Auth0/i);
+      assert.throws(() => assertProductionSafety(), /SESSION_SECRET/i);
 
-      process.env.ALLOW_DEMO_AUTH = 'true';
+      process.env.SESSION_SECRET = 'test-secret';
       assert.doesNotThrow(() => assertProductionSafety());
     } finally {
       if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
       else process.env.NODE_ENV = prevNodeEnv;
       if (prevDbUrl === undefined) delete process.env.DATABASE_URL;
       else process.env.DATABASE_URL = prevDbUrl;
-      if (prevDomain === undefined) delete process.env.AUTH0_DOMAIN;
-      else process.env.AUTH0_DOMAIN = prevDomain;
-      if (prevAud === undefined) delete process.env.AUTH0_AUDIENCE;
-      else process.env.AUTH0_AUDIENCE = prevAud;
-      if (prevAllowDemo === undefined) delete process.env.ALLOW_DEMO_AUTH;
-      else process.env.ALLOW_DEMO_AUTH = prevAllowDemo;
+      if (prevSecret === undefined) delete process.env.SESSION_SECRET;
+      else process.env.SESSION_SECRET = prevSecret;
     }
   });
 
@@ -119,8 +112,6 @@ describe('P0 + P1 + P2: HTTP Integration (PostgreSQL)', () => {
   let baseUrl;
 
   before(async () => {
-    delete process.env.AUTH0_DOMAIN;
-    delete process.env.AUTH0_AUDIENCE;
     delete process.env.OPENAI_API_KEY;
 
     const appBundle = await createApp({
@@ -144,7 +135,7 @@ describe('P0 + P1 + P2: HTTP Integration (PostgreSQL)', () => {
 
   async function api(urlPath, { method = 'GET', user = null, body = null } = {}) {
     const headers = { 'Content-Type': 'application/json' };
-    if (user) headers.Authorization = `Bearer demo:${user}`;
+    if (user) headers.Authorization = `Bearer ${await loginToken(baseUrl, user)}`;
     const res = await fetch(`${baseUrl}${urlPath}`, {
       method,
       headers,
@@ -154,38 +145,30 @@ describe('P0 + P1 + P2: HTTP Integration (PostgreSQL)', () => {
     return { status: res.status, data, headers: res.headers };
   }
 
-  it('assertProductionSafety() fails closed in production without DATABASE_URL or Auth0', () => {
+  it('assertProductionSafety() fails closed in production without DATABASE_URL or SESSION_SECRET', () => {
     const prevNodeEnv = process.env.NODE_ENV;
     const prevDbUrl = process.env.DATABASE_URL;
-    const prevDomain = process.env.AUTH0_DOMAIN;
-    const prevAud = process.env.AUTH0_AUDIENCE;
-    const prevAllowDemo = process.env.ALLOW_DEMO_AUTH;
+    const prevSecret = process.env.SESSION_SECRET;
 
     try {
       process.env.NODE_ENV = 'production';
       delete process.env.DATABASE_URL;
-      delete process.env.AUTH0_DOMAIN;
-      delete process.env.AUTH0_AUDIENCE;
-      delete process.env.ALLOW_DEMO_AUTH;
+      delete process.env.SESSION_SECRET;
 
       assert.throws(() => assertProductionSafety(), /DATABASE_URL/i);
 
       process.env.DATABASE_URL = TEST_DATABASE_URL;
-      assert.throws(() => assertProductionSafety(), /Auth0/i);
+      assert.throws(() => assertProductionSafety(), /SESSION_SECRET/i);
 
-      process.env.ALLOW_DEMO_AUTH = 'true';
+      process.env.SESSION_SECRET = 'test-secret';
       assert.doesNotThrow(() => assertProductionSafety());
     } finally {
       if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
       else process.env.NODE_ENV = prevNodeEnv;
       if (prevDbUrl === undefined) delete process.env.DATABASE_URL;
       else process.env.DATABASE_URL = prevDbUrl;
-      if (prevDomain === undefined) delete process.env.AUTH0_DOMAIN;
-      else process.env.AUTH0_DOMAIN = prevDomain;
-      if (prevAud === undefined) delete process.env.AUTH0_AUDIENCE;
-      else process.env.AUTH0_AUDIENCE = prevAud;
-      if (prevAllowDemo === undefined) delete process.env.ALLOW_DEMO_AUTH;
-      else process.env.ALLOW_DEMO_AUTH = prevAllowDemo;
+      if (prevSecret === undefined) delete process.env.SESSION_SECRET;
+      else process.env.SESSION_SECRET = prevSecret;
     }
   });
 

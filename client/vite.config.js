@@ -25,7 +25,6 @@ export default defineConfig({
         manualChunks: {
           react: ['react', 'react-dom'],
           dnd: ['@dnd-kit/core', '@dnd-kit/sortable', '@dnd-kit/utilities'],
-          auth0: ['@auth0/auth0-react'],
           realtime: ['socket.io-client'],
           syntax: ['highlight.js/lib/core', 'highlight.js/lib/languages/c'],
           icons: ['lucide-react'],

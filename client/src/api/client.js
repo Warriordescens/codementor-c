@@ -1,9 +1,20 @@
-const DEMO_STORAGE_KEY = 'codementor_demo_user';
+const TOKEN_STORAGE_KEY = 'codementor_session_token';
 
-let tokenProvider = null;
+export function getStoredToken() {
+  try {
+    return localStorage.getItem(TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
 
-export function setTokenProvider(fn) {
-  tokenProvider = fn;
+export function setStoredToken(token) {
+  try {
+    if (token) localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    else localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // Almacenamiento no disponible (modo privado): la sesión dura lo que la pestaña
+  }
 }
 
 export class ApiError extends Error {
@@ -15,17 +26,11 @@ export class ApiError extends Error {
   }
 }
 
-async function resolveToken() {
-  if (typeof tokenProvider === 'function') {
-    try {
-      const token = await tokenProvider();
-      if (token) return token;
-    } catch {
-      // Fallback handled below
-    }
-  }
-  const demoUser = sessionStorage.getItem(DEMO_STORAGE_KEY);
-  return demoUser ? `demo:${demoUser}` : null;
+let unauthorizedHandler = null;
+
+/** Se llama cuando el servidor rechaza la sesión (401) para cerrar sesión en el cliente. */
+export function setUnauthorizedHandler(fn) {
+  unauthorizedHandler = fn;
 }
 
 export async function apiFetch(path, options = {}) {
@@ -37,7 +42,7 @@ export async function apiFetch(path, options = {}) {
   };
 
   if (!skipAuth) {
-    const token = tokenOverride ?? (await resolveToken());
+    const token = tokenOverride ?? getStoredToken();
     if (token) {
       finalHeaders.Authorization = `Bearer ${token}`;
     }
@@ -66,6 +71,9 @@ export async function apiFetch(path, options = {}) {
   }
 
   if (!response.ok) {
+    if (response.status === 401 && !skipAuth && typeof unauthorizedHandler === 'function') {
+      unauthorizedHandler();
+    }
     const msg = data?.error || data?.message || `Error HTTP ${response.status}`;
     throw new ApiError(msg, response.status, data);
   }
@@ -76,6 +84,10 @@ export async function apiFetch(path, options = {}) {
 export const api = {
   health: () => apiFetch('/api/health', { skipAuth: true }),
   me: (tokenOverride) => apiFetch('/api/me', { tokenOverride }),
+  login: (payload) => apiFetch('/api/auth/login', { method: 'POST', body: payload, skipAuth: true }),
+  register: (payload) =>
+    apiFetch('/api/auth/register', { method: 'POST', body: payload, skipAuth: true }),
+  getClassrooms: () => apiFetch('/api/auth/classrooms', { skipAuth: true }),
 
   getChallenges: () => apiFetch('/api/challenges'),
   getChallenge: (id) => apiFetch(`/api/challenges/${id}`),

@@ -21,3 +21,8 @@ INSERT INTO users (username, auth0_id, email, name, role, class_group, is_simula
   ('sim_ana',    'sim|ana',    'ana.torres@codementor.local',    'Ana Torres',    'student', '1º DAW', 1, '#14b8a6'),
   ('sim_jorge',  'sim|jorge',  'jorge.ruiz@codementor.local',    'Jorge Ruiz',    'student', '1º DAW', 1, '#f97316')
 ON CONFLICT (username) DO NOTHING;
+
+-- Clase por defecto (se recrea tras "Reiniciar datos de demo", que vacía users en cascada)
+INSERT INTO classrooms (code, name, teacher_id)
+SELECT '1º DAW', '1º DAW', (SELECT id FROM users WHERE username = 'profe')
+ON CONFLICT (code) DO UPDATE SET teacher_id = COALESCE(classrooms.teacher_id, EXCLUDED.teacher_id);
