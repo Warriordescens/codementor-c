@@ -23,10 +23,18 @@ export function useUnreadMessages() {
   }, [refresh]);
 
   useEffect(
-    () =>
-      subscribe('dm:new', (msg) => {
+    () => {
+      const unsubscribeNew = subscribe('dm:new', (msg) => {
         if (msg && Number(msg.recipientId) === Number(user?.id)) refresh();
-      }),
+      });
+      const unsubscribeDeleted = subscribe('dm:deleted', (msg) => {
+        if (msg && Number(msg.recipientId) === Number(user?.id)) refresh();
+      });
+      return () => {
+        unsubscribeNew();
+        unsubscribeDeleted();
+      };
+    },
     [subscribe, refresh, user?.id]
   );
 

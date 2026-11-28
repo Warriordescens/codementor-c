@@ -11,6 +11,8 @@ const EVENTS = [
   'chat:new',
   'pedagogy:updated',
   'dm:new',
+  'dm:updated',
+  'dm:deleted',
   'classroom:updated',
 ];
 

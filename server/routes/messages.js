@@ -4,7 +4,11 @@ import { getDb } from '../db/database.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
-import { emitDirectMessage } from '../websocket.js';
+import {
+  emitDirectMessage,
+  emitDirectMessageDeleted,
+  emitDirectMessageUpdated,
+} from '../websocket.js';
 import { shareClassroom } from '../repositories/classroomsRepo.js';
 import { avatarUrlFor } from '../services/avatars.js';
 
@@ -15,6 +19,9 @@ const sendSchema = z.object({
   to: z.union([z.number().int().positive(), z.string().regex(/^\d+$/)]),
   body: z.string().trim().min(1, 'El mensaje no puede estar vacío.').max(2000),
 });
+const editSchema = z.object({
+  body: z.string().trim().min(1, 'El mensaje no puede estar vacío.').max(2000),
+}).strict();
 
 /** Con quién puede hablar cada rol: alumno <-> profesor que compartan clase; profesor <-> profesor; admin con cualquiera. */
 async function canMessage(db, me, other) {
@@ -200,6 +207,55 @@ router.post(
     const message = formatMessage(insert.rows[0]);
     emitDirectMessage({ ...message, senderName: req.user.name });
     res.status(201).json({ message });
+  })
+);
+
+// PATCH /api/messages/:messageId — editar solo un mensaje propio
+router.patch(
+  '/:messageId',
+  validateBody(editSchema),
+  asyncHandler(async (req, res) => {
+    const messageId = Number(req.params.messageId);
+    if (!Number.isSafeInteger(messageId) || messageId < 1) {
+      return res.status(404).json({ error: 'Mensaje no disponible.' });
+    }
+
+    const result = await getDb().run(
+      'UPDATE direct_messages SET body = $1 WHERE id = $2 AND sender_id = $3 RETURNING *',
+      [req.body.body, messageId, req.user.id]
+    );
+    const row = result.rows?.[0];
+    if (!row) return res.status(404).json({ error: 'Mensaje no disponible.' });
+
+    const message = formatMessage(row);
+    emitDirectMessageUpdated(message);
+    res.json({ message });
+  })
+);
+
+// DELETE /api/messages/:messageId — eliminar solo un mensaje propio
+router.delete(
+  '/:messageId',
+  asyncHandler(async (req, res) => {
+    const messageId = Number(req.params.messageId);
+    if (!Number.isSafeInteger(messageId) || messageId < 1) {
+      return res.status(404).json({ error: 'Mensaje no disponible.' });
+    }
+
+    const result = await getDb().run(
+      'DELETE FROM direct_messages WHERE id = $1 AND sender_id = $2 RETURNING id, sender_id, recipient_id',
+      [messageId, req.user.id]
+    );
+    const row = result.rows?.[0];
+    if (!row) return res.status(404).json({ error: 'Mensaje no disponible.' });
+
+    const message = {
+      id: Number(row.id),
+      senderId: Number(row.sender_id),
+      recipientId: Number(row.recipient_id),
+    };
+    emitDirectMessageDeleted(message);
+    res.json({ ok: true, id: message.id });
   })
 );
 

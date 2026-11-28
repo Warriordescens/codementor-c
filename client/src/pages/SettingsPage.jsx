@@ -60,7 +60,7 @@ function Preview() {
   );
 }
 
-export default function SettingsPage({ embedded = false }) {
+export default function SettingsPage({ embedded = false, backHref, backLabel }) {
   const { isAuthenticated } = useAuth();
   const { prefs, updatePrefs, resetPrefs, saving } = usePreferences();
 
@@ -68,9 +68,9 @@ export default function SettingsPage({ embedded = false }) {
     <div className="mx-auto max-w-4xl space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          {!embedded && (
-            <a href="#/" className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white">
-              <ArrowLeft className="h-3.5 w-3.5" /> {t('Volver')}
+          {(!embedded || backHref) && (
+            <a href={backHref || '#/'} className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white">
+              <ArrowLeft className="h-3.5 w-3.5" /> {backLabel || t('Volver')}
             </a>
           )}
           <h1 className="mt-1 text-xl font-bold tracking-tight text-white sm:text-2xl">{t('Configuración')}</h1>

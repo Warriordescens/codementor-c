@@ -294,6 +294,9 @@ function GeneratePanel({ topic, fileCount, aiConfigured, onGenerated }) {
       <p className="mt-0.5 text-xs text-slate-400">
         {tr('La IA lee los apuntes del tema y crea ejercicios nuevos en bloques. Se guardan como borrador para que los revises antes de publicarlos.')}
       </p>
+      <p className="mt-1 text-xs text-indigo-200/80">
+        {tr('La IA solo genera ejercicios cuando pulsas el botón.')}
+      </p>
       {!aiConfigured ? (
         <p className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
           {tr('Añade OPENAI_API_KEY en el archivo .env para activar la generación.')}
@@ -336,7 +339,7 @@ function GeneratePanel({ topic, fileCount, aiConfigured, onGenerated }) {
           </Field>
           <Button onClick={generate} loading={loading}>
             {!loading && <Sparkles className="h-4 w-4" />}
-            {loading ? `Generando ${count > 1 ? `${count} ejercicios` : 'ejercicio'}...` : 'Generar'}
+            {loading ? `Generando ${count > 1 ? `${count} ejercicios` : 'ejercicio'}...` : tr('Usar IA para generar ejercicios')}
           </Button>
           {loading && <p className="text-[11px] text-indigo-200">{tr('Cada ejercicio tarda entre 10 y 40 segundos (la IA lo crea y otra pasada lo revisa).')}</p>}
           {result && result.ok > 0 && (

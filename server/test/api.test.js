@@ -168,4 +168,49 @@ describe('API HTTP & RBAC Integration (PostgreSQL, Modo Demo)', () => {
     assert.equal(teacherReset.data.ok, true);
     assert.match(teacherReset.data.message, /reiniciados/i);
   });
+
+  it('solo el autor puede editar o eliminar sus mensajes directos', async () => {
+    const contacts = await api('/api/messages/contacts', { user: 'alumno1' });
+    assert.equal(contacts.status, 200);
+    const teacher = contacts.data.contacts.find((contact) => contact.role === 'teacher');
+    assert.ok(teacher);
+
+    const sent = await api('/api/messages', {
+      method: 'POST',
+      user: 'alumno1',
+      body: { to: teacher.id, body: 'Mensaje original' },
+    });
+    assert.equal(sent.status, 201);
+    const messageId = sent.data.message.id;
+
+    const forbiddenEdit = await api(`/api/messages/${messageId}`, {
+      method: 'PATCH',
+      user: 'profe',
+      body: { body: 'Intento de edición ajena' },
+    });
+    assert.equal(forbiddenEdit.status, 404);
+
+    const forbiddenDelete = await api(`/api/messages/${messageId}`, {
+      method: 'DELETE',
+      user: 'profe',
+    });
+    assert.equal(forbiddenDelete.status, 404);
+
+    const edited = await api(`/api/messages/${messageId}`, {
+      method: 'PATCH',
+      user: 'alumno1',
+      body: { body: 'Mensaje editado' },
+    });
+    assert.equal(edited.status, 200);
+    assert.equal(edited.data.message.body, 'Mensaje editado');
+
+    const recipientThread = await api(`/api/messages/thread/${teacher.id}`, { user: 'profe' });
+    assert.ok(recipientThread.data.messages.some((message) => message.id === messageId && message.body === 'Mensaje editado'));
+
+    const deleted = await api(`/api/messages/${messageId}`, { method: 'DELETE', user: 'alumno1' });
+    assert.equal(deleted.status, 200);
+
+    const afterDelete = await api(`/api/messages/thread/${teacher.id}`, { user: 'alumno1' });
+    assert.equal(afterDelete.data.messages.some((message) => message.id === messageId), false);
+  });
 });

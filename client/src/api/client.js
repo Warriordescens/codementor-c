@@ -183,6 +183,8 @@ export const api = {
   getUnreadCount: () => apiFetch('/api/messages/unread'),
   getThread: (userId) => apiFetch(`/api/messages/thread/${userId}`),
   sendMessage: (payload) => apiFetch('/api/messages', { method: 'POST', body: payload }),
+  editMessage: (id, payload) => apiFetch(`/api/messages/${id}`, { method: 'PATCH', body: payload }),
+  deleteMessage: (id) => apiFetch(`/api/messages/${id}`, { method: 'DELETE' }),
 
   // Profesor: alumnos, ejercicios, tareas y notas
   getTeacherClasses: () => apiFetch('/api/teacher/classes'),

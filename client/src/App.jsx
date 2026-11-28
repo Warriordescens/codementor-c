@@ -65,7 +65,11 @@ export default function App() {
       <div className="bg-ide-grid min-h-screen pb-10">
         <Navbar tabs={[]} />
         <main className="mx-auto max-w-[1600px] px-4 py-5 sm:px-6">
-          <SettingsPage embedded />
+          <SettingsPage
+            embedded
+            backHref={`#${role === 'teacher' ? '/profesor/aula' : role === 'student' ? '/alumno/actividades' : HOME_BY_ROLE[role] || '/'}`}
+            backLabel={role === 'teacher' ? tr('Volver al aula en directo') : tr('Volver')}
+          />
         </main>
       </div>
     );

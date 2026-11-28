@@ -94,6 +94,18 @@ export function emitDirectMessage(message) {
   ioInstance.to(`user:${message.senderId}`).emit('dm:new', message);
 }
 
+export function emitDirectMessageUpdated(message) {
+  if (!ioInstance || !message) return;
+  ioInstance.to(`user:${message.recipientId}`).emit('dm:updated', message);
+  ioInstance.to(`user:${message.senderId}`).emit('dm:updated', message);
+}
+
+export function emitDirectMessageDeleted(message) {
+  if (!ioInstance || !message) return;
+  ioInstance.to(`user:${message.recipientId}`).emit('dm:deleted', message);
+  ioInstance.to(`user:${message.senderId}`).emit('dm:deleted', message);
+}
+
 /** Avisa a los alumnos de cambios en el aula (tarea publicada, notas publicadas...). */
 export function emitClassroomUpdate(payload) {
   if (!ioInstance || !payload) return;

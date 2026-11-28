@@ -1,21 +1,7 @@
-import {
-  DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  closestCenter,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
-import {
-  SortableContext,
-  arrayMove,
-  sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
-import { Blocks, Play, RotateCcw, Sparkles } from 'lucide-react';
+import { GitBranch, Play, RotateCcw, Sparkles } from 'lucide-react';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
-import CodeBlock from './CodeBlock';
+import FlowchartCanvas from './FlowchartCanvas';
 import { t as tr } from '../../i18n';
 
 export default function BlockEditor({
@@ -29,39 +15,18 @@ export default function BlockEditor({
   onSubmit,
   onHoverBlock,
 }) {
-  const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: { distance: 5 },
-    }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    })
-  );
-
-  const handleDragEnd = (event) => {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-
-    const oldIndex = blocks.findIndex((b) => b.id === active.id);
-    const newIndex = blocks.findIndex((b) => b.id === over.id);
-    if (oldIndex === -1 || newIndex === -1) return;
-
-    const next = arrayMove(blocks, oldIndex, newIndex);
-    onReorder?.(next);
-  };
-
   return (
     <div className="glass-panel flex flex-col rounded-2xl">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/90 px-4 py-3.5">
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-300 ring-1 ring-indigo-500/30">
-            <Blocks className="h-4 w-4" />
+            <GitBranch className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-white">{tr('Editor de Bloques Visuales')}</h3>
+            <h3 className="text-sm font-bold text-white">{tr('Diagrama de flujo interactivo')}</h3>
             <p className="text-[11px] text-slate-400">
-              {tr('Arrastra los bloques para reordenar · Cambia las opciones en los selectores')}
+              {tr('Explora las decisiones y bucles en un plano 2D; cambia los valores y el orden del programa.')}
             </p>
           </div>
         </div>
@@ -78,24 +43,14 @@ export default function BlockEditor({
         </div>
       </div>
 
-      {/* Draggable Stack */}
-      <div className="space-y-2 p-4">
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-          <SortableContext items={blocks.map((b) => b.id)} strategy={verticalListSortingStrategy}>
-            {blocks.map((block, index) => (
-              <CodeBlock
-                key={block.id}
-                block={block}
-                index={index}
-                isHighlighted={activeBlockId === block.id}
-                onFieldChange={onFieldChange}
-                onHover={(id) => onHoverBlock?.(id)}
-                onLeave={() => onHoverBlock?.(null)}
-              />
-            ))}
-          </SortableContext>
-        </DndContext>
-      </div>
+      <FlowchartCanvas
+        blocks={blocks}
+        activeBlockId={activeBlockId}
+        submitting={submitting}
+        onReorder={onReorder}
+        onFieldChange={onFieldChange}
+        onHoverBlock={onHoverBlock}
+      />
 
       {/* Footer Actions */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/90 bg-slate-900/45 px-4 py-3">

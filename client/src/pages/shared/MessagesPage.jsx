@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Loader2, MessagesSquare, Search, Send } from 'lucide-react';
+import { ArrowLeft, Check, Loader2, MessagesSquare, Pencil, Search, Send, Trash2, X } from 'lucide-react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
@@ -20,6 +20,10 @@ export default function MessagesPage({ selectedId, onSelect, emptyHint }) {
   const [loadingThread, setLoadingThread] = useState(false);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [editingMessageId, setEditingMessageId] = useState(null);
+  const [editDraft, setEditDraft] = useState('');
+  const [savingMessageId, setSavingMessageId] = useState(null);
+  const [deletingMessageId, setDeletingMessageId] = useState(null);
   const [error, setError] = useState(null);
   const [query, setQuery] = useState('');
   const bottomRef = useRef(null);
@@ -85,6 +89,41 @@ export default function MessagesPage({ selectedId, onSelect, emptyHint }) {
     [subscribe, selectedId, user?.id, loadContacts, loadThread]
   );
 
+  useEffect(
+    () =>
+      subscribe('dm:updated', (msg) => {
+        if (!msg) return;
+        const otherId = Number(msg.senderId) === Number(user?.id) ? Number(msg.recipientId) : Number(msg.senderId);
+        if (Number(selectedId) === otherId) {
+          setThread((prev) =>
+            prev
+              ? { ...prev, messages: prev.messages.map((message) => (message.id === msg.id ? msg : message)) }
+              : prev
+          );
+        }
+        loadContacts();
+      }),
+    [subscribe, selectedId, user?.id, loadContacts]
+  );
+
+  useEffect(
+    () =>
+      subscribe('dm:deleted', (msg) => {
+        if (!msg) return;
+        const otherId = Number(msg.senderId) === Number(user?.id) ? Number(msg.recipientId) : Number(msg.senderId);
+        if (Number(selectedId) === otherId) {
+          setThread((prev) =>
+            prev
+              ? { ...prev, messages: prev.messages.filter((message) => message.id !== Number(msg.id)) }
+              : prev
+          );
+        }
+        setEditingMessageId((current) => (current === Number(msg.id) ? null : current));
+        loadContacts();
+      }),
+    [subscribe, selectedId, user?.id, loadContacts]
+  );
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return contacts;
@@ -109,6 +148,48 @@ export default function MessagesPage({ selectedId, onSelect, emptyHint }) {
       setError(err.message);
     } finally {
       setSending(false);
+    }
+  };
+
+  const onSaveEdit = async (e, messageId) => {
+    e.preventDefault();
+    const body = editDraft.trim();
+    if (!body || savingMessageId) return;
+    setSavingMessageId(messageId);
+    setError(null);
+    try {
+      const { message } = await api.editMessage(messageId, { body });
+      setThread((prev) =>
+        prev
+          ? { ...prev, messages: prev.messages.map((item) => (item.id === message.id ? message : item)) }
+          : prev
+      );
+      setEditingMessageId(null);
+      setEditDraft('');
+      loadContacts();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSavingMessageId(null);
+    }
+  };
+
+  const onDeleteMessage = async (messageId) => {
+    if (deletingMessageId || !window.confirm(tr('¿Eliminar este mensaje?'))) return;
+    setDeletingMessageId(messageId);
+    setError(null);
+    try {
+      await api.deleteMessage(messageId);
+      setThread((prev) =>
+        prev ? { ...prev, messages: prev.messages.filter((message) => message.id !== messageId) } : prev
+      );
+      setEditingMessageId((current) => (current === messageId ? null : current));
+      setEditDraft('');
+      loadContacts();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setDeletingMessageId(null);
     }
   };
 
@@ -221,19 +302,86 @@ export default function MessagesPage({ selectedId, onSelect, emptyHint }) {
             )}
             {thread.messages.map((m) => {
               const mine = Number(m.senderId) === Number(user?.id);
+              const isEditing = editingMessageId === m.id;
               return (
                 <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                  <div
-                    className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
-                      mine
-                        ? 'rounded-br-md bg-indigo-500/90 text-white'
-                        : 'rounded-bl-md border border-slate-700/80 bg-slate-800/80 text-slate-100'
-                    }`}
-                  >
-                    <p className="whitespace-pre-wrap break-words">{m.body}</p>
-                    <p className={`mt-1 text-right text-[10px] ${mine ? 'text-indigo-100/80' : 'text-slate-500'}`}>
-                      {formatClockTime(m.createdAt)}
-                    </p>
+                  <div className="flex max-w-[85%] flex-col">
+                    <div
+                      className={`rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
+                        mine
+                          ? 'rounded-br-md bg-indigo-500/90 text-white'
+                          : 'rounded-bl-md border border-slate-700/80 bg-slate-800/80 text-slate-100'
+                      }`}
+                    >
+                      {isEditing ? (
+                        <form onSubmit={(e) => onSaveEdit(e, m.id)} className="min-w-[220px] space-y-2">
+                          <textarea
+                            autoFocus
+                            value={editDraft}
+                            onChange={(e) => setEditDraft(e.target.value)}
+                            maxLength={2000}
+                            rows={3}
+                            aria-label={tr('Editar mensaje')}
+                            className="w-full resize-y rounded-lg border border-indigo-200/30 bg-slate-950/30 px-2.5 py-2 text-sm text-white outline-none focus:border-indigo-200/70"
+                          />
+                          <div className="flex justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingMessageId(null);
+                                setEditDraft('');
+                              }}
+                              disabled={savingMessageId === m.id}
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs text-indigo-100 hover:bg-white/10 disabled:opacity-50"
+                            >
+                              <X className="h-3.5 w-3.5" /> {tr('Cancelar')}
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={!editDraft.trim() || savingMessageId === m.id}
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-white/15 px-2 py-1 text-xs font-semibold text-white hover:bg-white/25 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {savingMessageId === m.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                              {tr('Guardar')}
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                      )}
+                      <p className={`mt-1 text-right text-[10px] ${mine ? 'text-indigo-100/80' : 'text-slate-500'}`}>
+                        {formatClockTime(m.createdAt)}
+                      </p>
+                    </div>
+                    {mine && !isEditing && (
+                      <div className="mt-1 flex justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingMessageId(m.id);
+                            setEditDraft(m.body);
+                            setError(null);
+                          }}
+                          disabled={Boolean(deletingMessageId)}
+                          aria-label={tr('Editar mensaje')}
+                          title={tr('Editar mensaje')}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-[10px] text-slate-400 transition hover:bg-slate-800 hover:text-white disabled:opacity-50"
+                        >
+                          <Pencil className="h-3 w-3" /> {tr('Editar')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteMessage(m.id)}
+                          disabled={Boolean(deletingMessageId) || savingMessageId === m.id}
+                          aria-label={tr('Eliminar mensaje')}
+                          title={tr('Eliminar mensaje')}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-[10px] text-slate-400 transition hover:bg-rose-500/10 hover:text-rose-300 disabled:opacity-50"
+                        >
+                          {deletingMessageId === m.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />}
+                          {tr('Eliminar')}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               );
