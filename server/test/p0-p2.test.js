@@ -165,6 +165,7 @@ describe('P0 + P1 + P2: HTTP Integration (PostgreSQL)', () => {
       databaseUrl: TEST_DATABASE_URL,
       rateLimitMaxChat: 2,
       rateLimitMaxSubmissions: 20,
+      rateLimitMaxAiGeneration: 1,
     });
     await resetDemoData();
     server = appBundle.server;
@@ -259,6 +260,15 @@ describe('P0 + P1 + P2: HTTP Integration (PostgreSQL)', () => {
     assert.equal(r2.status, 201);
     assert.equal(r3.status, 429);
     assert.ok(r3.data.error);
+  });
+
+  it('Rate limiter de generación con IA devuelve 429 al superar rateLimitMaxAiGeneration', async () => {
+    // El limitador actúa antes de la ruta, así que basta un tema inexistente.
+    const first = await api('/api/topics/999999/generate', { method: 'POST', user: 'profe', body: {} });
+    const second = await api('/api/topics/999999/generate', { method: 'POST', user: 'profe', body: {} });
+    assert.notEqual(first.status, 429);
+    assert.equal(second.status, 429);
+    assert.ok(second.data.error);
   });
 
   it('buildMemoryTrace cubre los 4 retos canónicos y POST /api/trace funciona sin escribir en BD', async () => {

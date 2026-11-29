@@ -23,8 +23,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          react: ['react', 'react-dom'],
-          dnd: ['@dnd-kit/core', '@dnd-kit/sortable', '@dnd-kit/utilities'],
+          react: ['react', 'react-dom', 'react-dom/client'],
           realtime: ['socket.io-client'],
           syntax: ['highlight.js/lib/core', 'highlight.js/lib/languages/c'],
           icons: ['lucide-react'],

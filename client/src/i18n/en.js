@@ -258,6 +258,9 @@ export default {
   "Sin contraseña": "No password",
   "Editar": "Edit",
   "Eliminar": "Delete",
+  "¿Eliminar este mensaje?": "Delete this message?",
+  "Editar mensaje": "Edit message",
+  "Eliminar mensaje": "Delete message",
   "Las cuentas de otros administradores no se pueden modificar": "Other administrators' accounts can't be changed",
   "Eliminar cuenta": "Delete account",
   "Se borrarán también sus entregas, notas y mensajes. No se puede deshacer.": "Their submissions, grades and messages will also be deleted. This can't be undone.",
@@ -924,6 +927,7 @@ export default {
   "Tu partida se guarda en este navegador.": "Your game is saved in this browser.",
   "Todavía no hay juegos disponibles.": "No games available yet.",
 
+<<<<<<< HEAD
   // Clasificación del modo juego
   "Clasificación de la clase": "Class leaderboard",
   "ciclos": "cycles",
@@ -936,4 +940,31 @@ export default {
   "Récord histórico de dinero": "All-time money record",
   "Pétalos Dorados y ciclos completados": "Golden Petals and completed cycles",
   "✿ dinero actual · ★ récord histórico · 🌼 pétalos de prestigio y ciclos": "✿ current money · ★ all-time record · 🌼 prestige petals and cycles",
+=======
+  // Copiloto clase de mañana y memoria pedagógica
+  "Iniciar sesión": "Log in",
+  "Plan para mañana": "Tomorrow's plan",
+  "Plan para la clase de mañana": "Plan for tomorrow's class",
+  "Generar guión y refuerzo para la clase de mañana": "Generate a 10-min script and drill for tomorrow's class",
+  "Copiloto pedagógico": "Teaching copilot",
+  "Demo local": "Local demo",
+  "Regenerar": "Regenerate",
+  "Crear borrador de refuerzo": "Create reinforcement draft",
+  "Analizando bloqueos del aula y preparando guión de mañana...": "Analysing class blockers and preparing tomorrow's script...",
+  "Diagnóstico de grupo": "Class diagnosis",
+  "Conceptos bloqueantes detectados": "Blocking concepts detected",
+  "clase": "class",
+  "Guión para los primeros 10 minutos": "First 10 minutes script",
+  "Refuerzo prioritario": "Priority support",
+  "Ningún alumno en bloqueo crítico ahora.": "No students critically stuck right now.",
+  "Listos para reto extra": "Ready for stretch challenge",
+  "Aún consolidando los retos base.": "Still consolidating core challenges.",
+  "Micro-refuerzo sugerido:": "Suggested micro-drill:",
+  "Borrador creado:": "Draft created:",
+  "Revisar y publicar en Tareas": "Review and publish in Tasks",
+  "Borrador de refuerzo creado en Tareas": "Reinforcement draft created in Tasks",
+  "No se pudo generar el plan para mañana.": "Could not generate tomorrow's plan.",
+  "No se pudo crear el borrador de refuerzo.": "Could not create the reinforcement draft.",
+  "Tu mapa de conceptos:": "Your concept map:",
+>>>>>>> 52f7cf367d394f08507812dcf254c3116b5e382b
 };

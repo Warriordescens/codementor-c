@@ -28,7 +28,7 @@ Guía práctica y cronometrada para los **4 miembros del equipo** durante la pre
 
 ## 3. Plan B sin conexión
 
-1. **Base de datos**: si Supabase no es accesible, levanta el Postgres local (`npm run db:up`) y cambia `DATABASE_URL` en `.env` a `postgresql://codementor:codementor_hack_2026@localhost:5433/codementor_c`. Al arrancar se crean las tablas y los datos de demo.
+1. **Base de datos**: comprueba antes con `npm run check:env` que Supabase responde (`[ACCESIBLE]`). Si no, revisa la `DATABASE_URL` del `.env` y la conexión a Internet. Al arrancar se crean las tablas y los datos de demo si faltan.
 2. **IA**: sin `OPENAI_API_KEY` (o sin Internet), el **motor socrático local** responde según el error real de los bloques, y el generador usa el **banco local** de ejercicios. Nada deja de funcionar.
 
 ---

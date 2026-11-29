@@ -33,25 +33,21 @@ CodeMentor C enseña los fundamentos críticos de **C** (asignación frente a co
 
 ### Alumno (`#/alumno`)
 - **Actividades**, divididas en tres modos y en *por hacer* y *hechas*:
-  - **Modo aprendizaje**: la IA plantea un problema y el alumno lo construye con bloques; se corrige al enviarlo.
-  - **Modo corrección**: un programa en bloques con errores que hay que arreglar. **El código C se muestra al corregirlo.**
-  - **Modo juego**: pantalla de "Próximamente".
-- Cada actividad muestra los **bloques**, el **código C** y el **chat con el tutor de IA**.
-- **Notas**: las que el profesor ha publicado, con su comentario y la nota media.
-- **Compañeros**: alumnos de la clase y profesorado.
-- **Mensajes** en tiempo real con el profesor, con contador de no leídos.
+  - **Modo aprendizaje**: problemas en C, Java o Python montados con bloques visuales y diagrama de flujo interactivo.
+  - **Modo corrección**: programas en bloques con errores conceptuales que hay que depurar con el **Inspector de Memoria RAM/Stack** y el **código real sincronizado**.
+  - **Modo juego**: minijuegos lógicos con diagramas de flujo para practicar condicionales, bucles y variables.
+- **Mapa de conceptos (memoria entre sesiones)**: muestra los conceptos dominados y en progreso del alumno, y el tutor IA socrático los recuerda al guiarle en nuevos retos.
+- **Notas**, **Compañeros** y **Mensajes** en tiempo real con el profesor.
 
 ### Profesor (`#/profesor`)
-- **Aula en vivo**: semáforo conductual (🟢 razonando, 🟡 atascado, 🔴 a voleo), radar de errores, pistas directas y modo pedagógico del tutor.
-- **Alumnos**: lista con progreso, intentos, estado y último acceso.
-- **Tareas**:
-  - Ejercicios **creados a mano** o **generados con IA** (con OpenAI si hay clave; si no, con un banco local). Se guardan como borrador, se revisan y se editan.
-  - Publicación para **un alumno, varios alumnos, una clase o todos**, con fecha de entrega opcional.
-- **Notas**:
-  - Nota automática de 0 a 10: 10 al primer intento, −0,5 por cada intento extra y mínimo 5 si se resuelve.
-  - Se puede ajustar a mano y añadir un comentario.
-  - **Publicar u ocultar** las notas de cada tarea, con un gráfico de distribución.
-- **Mensajes** con los alumnos.
+- **Aula en vivo**: semáforo cognitivo (🟢 razonando, 🟡 atascado, 🔴 a voleo), radar de errores de clase, pistas doradas por WebSocket y modo pedagógico adaptable (Socrático, Analogías, Memoria C).
+- **Copiloto "Plan para la clase de mañana"**: analiza los errores reales del grupo (`X-Classroom-Id`), genera un diagnóstico con % de afectados, un guión de repaso de 10 minutos, agrupación de alumnos (refuerzo vs. reto extra) y crea en **1 clic** un borrador de micro-refuerzo.
+- **Temas, Tareas y Notas**: generación de ejercicios con IA desde apuntes (PDF/DOCX/TXT) o banco local, publicación por clase/alumnos y ajuste manual de notas.
+
+### Multi-clase, Perfiles e Idiomas
+- **Multi-clase**: aulas independientes (`1º DAW`, `1º DAM`) con códigos de unión (`DAW2026`, `DAM2026`) y selector de clase activa.
+- **Perfiles personalizados**: foto de perfil, banner, bio e intereses.
+- **4 idiomas de interfaz**: Castellano, Català, English y Srpski.
 
 ### Administrador (`#/admin`)
 - **Cuentas**: crear cuentas de alumnos, profesores y administradores. Modificar o borrar alumnos y profesores (nombre, rol, clase y contraseña) y la propia cuenta. **Las cuentas de otros administradores no se pueden modificar.**
@@ -168,25 +164,27 @@ Sin `OPENAI_API_KEY`, el tutor funciona en **Modo Demo IA** (reglas pedagógicas
 | `npm run dev` | Lanza backend y frontend a la vez |
 | `npm run build` | Compila el frontend de producción en `client/dist/` |
 | `npm run lint` | ESLint sobre `server/`, `client/src/` y `scripts/` |
-| `npm test` | Tests del backend (`node --test`) |
+| `npm test` | Todos los tests: backend (`test:server`) y cliente (`test:client`), con `node --test` |
 | `npm run check:env` | Comprueba Node, `.env`, conexión a la base de datos y OpenAI sin mostrar secretos |
-| `npm run db:up` / `db:down` | Postgres local en Docker (solo para los tests) |
 
 ### Pruebas automatizadas
 
-> Los tests **nunca usan Supabase**: se conectan a `TEST_DATABASE_URL` o, por defecto, al PostgreSQL local de Docker (`localhost:5433/codementor_c_test`) y reinician sus datos. Levanta antes la base local con `npm run db:up`.
+> Los tests del backend **borran y vuelven a crear sus datos**, así que **nunca** deben apuntar a la base de Supabase compartida. Se conectan a `TEST_DATABASE_URL` (por defecto `postgresql://codementor:codementor_hack_2026@localhost:5433/codementor_c_test`): define esa variable con un PostgreSQL de pruebas desechable. En GitHub Actions la CI levanta su propio PostgreSQL y los ejecuta en cada push.
 
 - `auth.test.js`: contraseñas, tokens, registro con códigos de rol y login.
 - `classroom.test.js`: actividades visibles por alumno, notas, compañeros y mensajes.
 - `teacher.test.js`: generación, edición y publicación de tareas por público y notas.
 - `admin.test.js`: reglas de cuentas, clases, limpieza y reinicio.
-- `generator.test.js`: todo el banco de ejercicios en ambos modos y dificultades.
+- `ai.test.js`: generador de ejercicios con IA (temas, apuntes, práctica del alumno) con respuestas simuladas.
+- `profile-classrooms.test.js`: perfiles, avatares y varias clases por usuario.
+- `client/test/flowchartModel.test.js`: modelo del diagrama de flujo (decisiones, bucles y ramas).
 - `evaluator.test.js`, `analytics.test.js`, `api.test.js`, `p0-p2.test.js`, `ai-coach.test.js`: evaluador de C, semáforo, RBAC y tutor.
 
 ### Despliegue
 
 - **Healthchecks**: `/api/health/live` y `/api/health/ready` (comprueba PostgreSQL).
-- **Docker** (`Dockerfile` multi-stage): `docker build -t codementor-c .` y `docker run -p 3001:3001 --env-file .env codementor-c`. En producción exige `DATABASE_URL` y `SESSION_SECRET`.
+- **Producción**: `npm run build` y luego `NODE_ENV=production npm --prefix server start`. La API sirve también el frontend compilado (`client/dist`). En producción exige `DATABASE_URL` y `SESSION_SECRET`, y los errores internos (5xx) no se muestran al usuario.
+- **Límites de uso**: chat con la IA, envíos, login/registro y generación de ejercicios con IA tienen límite por minuto (`RATE_LIMIT_CHAT_MAX`, `RATE_LIMIT_SUBMISSIONS_MAX`, `RATE_LIMIT_AUTH_MAX`, `RATE_LIMIT_AI_GENERATION_MAX`).
 - **CI** (`.github/workflows/ci.yml`): lint, tests con PostgreSQL 16 y build en cada push o pull request a `main`.
 
 > Guía de presentación de 3 minutos en [`PITCH_DEMO_GUIDE.md`](PITCH_DEMO_GUIDE.md).
@@ -200,7 +198,7 @@ codementor-c/
 ├── .env.example            # Plantilla de variables de entorno
 ├── scripts/check-env.js    # Diagnóstico de entorno
 ├── server/                 # Express + Socket.IO + PostgreSQL (pg) + OpenAI
-│   ├── db/                 # Migraciones, seed y pool PostgreSQL
+│   ├── db/                 # Migraciones (db/migrations), seed y pool PostgreSQL
 │   ├── middleware/         # Sesiones (token firmado) y validación con zod
 │   ├── routes/             # auth, classroom, messages, teacher, admin, challenges, submissions, chat, dashboard
 │   ├── repositories/       # Consultas (aula, retos, entregas, usuarios)
@@ -209,8 +207,9 @@ codementor-c/
 └── client/                 # React 19 + Vite 6 + Tailwind 4
     └── src/
         ├── pages/          # Landing, Login, Register, student/, teacher/, admin/, shared/
-        ├── components/     # Bloques, visor C, memoria, chat, dashboard, UI
-        ├── context/        # AuthContext (sesión) y SocketContext (tiempo real)
+        ├── components/     # Diagrama de flujo (blocks/), visor de código, memoria, chat, dashboard, UI
+        ├── context/        # Auth, Classroom, Preferences y Socket (tiempo real)
+        ├── i18n/           # Traducciones: castellano (claves), català, English y Srpski
         └── hooks/          # useHashRoute (rutas #/...) y useUnreadMessages
 ```
 
@@ -220,3 +219,15 @@ codementor-c/
 2. **La Suma Incompleta**: errores *off-by-one* (`<` frente a `<=`) e inicialización de acumuladores.
 3. **El Valor Fantasma**: variables sin inicializar y lectura fuera de los límites de un array.
 4. **El Intercambio Fallido**: punteros (`*` y `&`) y paso por valor frente a paso por referencia.
+
+---
+
+## Proceso de Desarrollo Agéntico (Human-in-the-Loop)
+
+CodeMentor C se construyó combinando **agentes de ingeniería en paralelo** con **revisión y dirección humana continua**:
+
+- **Orquestación por dominio:** Se dividió el trabajo entre backend/IA (`classAdvisor.js`, `ai-coach.js`, `analytics.js`), frontend interactivo (`FlowchartCanvas`, `TomorrowPlanModal`, `TeacherDashboard`), i18n (`es/ca/en/sr`) y QA/testing.
+- **Revisión humana de decisiones clave:**
+  - **Seguridad y aislamiento:** Se añadió scoping estricto por `X-Classroom-Id` en rutas de profesor y una guardia (`assertSafeTestDatabaseUrl`) para impedir que los tests borren la base de datos compartida de Supabase.
+  - **Resiliencia en demo:** Cada capacidad de IA (tutor socrático, generador desde apuntes y copiloto *"Plan para la clase de mañana"*) dispone de un motor determinista local cuando no hay `OPENAI_API_KEY`.
+  - **Bugs reales cazados en verificación:** Corrección de renderizado de objetos en `ErrorRadar.jsx` bajo React 19, ajuste responsive de `Navbar.jsx` a 800 px para demos en pantalla partida, y limpieza de lint a 0 errores y 0 warnings.

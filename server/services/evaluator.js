@@ -1141,7 +1141,7 @@ function evaluateIntercambioFallido(challenge, blocks) {
     const mem = { x: initX, y: initY };
     let ptrA = 'x';
     let ptrB = 'y';
-    let temp = 0;
+    let temp;
 
     // Paso 1: b1 (int temp = tempSrc;)
     if (tempSrc === '*a') temp = mem[ptrA];
@@ -1164,7 +1164,7 @@ function evaluateIntercambioFallido(challenge, blocks) {
           if (rhsA === 'b') ptrA = ptrB;
         }
       } else if (stepBlock.id === 'b3') {
-        let val = 0;
+        let val;
         if (rhsB === 'temp') val = temp;
         else if (rhsB === '*a') val = mem[ptrA];
         else val = 0;
@@ -1533,7 +1533,7 @@ function buildMemoryTraceIntercambio(blocks) {
   const mem = { x: 10, y: 25 };
   let ptrA = 'x';
   let ptrB = 'y';
-  let temp = 0;
+  let temp;
 
   const hasPointerNoDeref = lhsA === 'a' || lhsB === 'b' || tempSrc === 'a' || rhsA === 'b';
   const steps = [];

@@ -16,6 +16,8 @@ import { getAiMode } from '../services/ai-coach.js';
 import { avatarUrlFor } from '../services/avatars.js';
 import { extractDocumentText, MAX_FILE_BYTES } from '../services/documentText.js';
 import { generateAiExercise, hasOpenAiKey } from '../services/aiExerciseGenerator.js';
+import { generateTomorrowClassPlan } from '../services/classAdvisor.js';
+import { ERROR_LABELS, ERROR_CONCEPTS } from '../services/evaluator.js';
 import { createCustomChallenge } from '../repositories/challengesRepo.js';
 import { computeAutoGrade, listAssignmentStudents } from '../repositories/classroomRepo.js';
 import { listClassroomsFor } from '../repositories/classroomsRepo.js';
@@ -619,6 +621,164 @@ router.post(
       published: req.body.published,
     });
     res.json({ ok: true, published: req.body.published });
+  })
+);
+
+const createDrillSchema = z.object({
+  title: z.string().trim().min(2).max(120),
+  concept: z.string().trim().max(100).optional().default('Refuerzo en C'),
+  description: z.string().trim().max(1000).optional().default(''),
+  difficulty: z.enum(['Básico', 'Intermedio', 'Avanzado']).optional().default('Básico'),
+  language: langEnum.optional().default('c'),
+  mode: modeEnum.optional().default('correction'),
+  targetStudentIds: z.array(idParam).max(500).optional().default([]),
+});
+
+// POST /api/teacher/class-plan — Copiloto "La clase de mañana" para la clase activa
+router.post(
+  '/class-plan',
+  requireClassroom,
+  asyncHandler(async (req, res) => {
+    const db = getDb();
+    const classroomId = req.classroom.id;
+
+    const [classroomChallenges, studentRows] = await Promise.all([
+      db.all(
+        `SELECT DISTINCT c.id, c.slug, c.title, c.order_index
+         FROM assignments a
+         JOIN challenges c ON c.id = a.challenge_id
+         WHERE a.classroom_id = $1 AND a.is_practice = 0
+         ORDER BY c.order_index ASC`,
+        [classroomId]
+      ),
+      db.all(
+        `SELECT u.id, u.name, u.username
+         FROM classroom_members m
+         JOIN users u ON u.id = m.user_id
+         WHERE m.classroom_id = $1 AND u.role = 'student'
+         ORDER BY u.is_simulated ASC, u.id ASC`,
+        [classroomId]
+      ),
+    ]);
+
+    const studentIds = studentRows.map((u) => Number(u.id));
+    const classroomChallengeIds = classroomChallenges.map((c) => Number(c.id));
+
+    let analyticsRows = [];
+    let failedSubs = [];
+    if (studentIds.length > 0 && classroomChallengeIds.length > 0) {
+      [analyticsRows, failedSubs] = await Promise.all([
+        db.all(
+          `SELECT * FROM analytics
+           WHERE user_id = ANY($1::int[]) AND challenge_id = ANY($2::int[])
+           ORDER BY updated_at DESC, id DESC`,
+          [studentIds, classroomChallengeIds]
+        ),
+        db.all(
+          `SELECT s.error_tag, s.user_id
+           FROM submissions s
+           WHERE s.error_tag IS NOT NULL
+             AND s.user_id = ANY($1::int[])
+             AND s.challenge_id = ANY($2::int[])`,
+          [studentIds, classroomChallengeIds]
+        ),
+      ]);
+    }
+
+    const analyticsByUser = new Map();
+    for (const row of analyticsRows) {
+      const uid = Number(row.user_id);
+      if (!analyticsByUser.has(uid)) analyticsByUser.set(uid, []);
+      analyticsByUser.get(uid).push(row);
+    }
+
+    const students = studentRows.map((u) => {
+      const uid = Number(u.id);
+      const list = analyticsByUser.get(uid) || [];
+      const activeUnpassed = list.filter((a) => !a.passed);
+      const focusRow = activeUnpassed[0] || list[0] || null;
+      return {
+        id: uid,
+        name: u.name,
+        username: u.username,
+        completedChallenges: list.filter((a) => Boolean(a.passed)).length,
+        behaviorStatus: focusRow ? focusRow.behavior_status : 'reasoning',
+        lastErrorTag: focusRow?.last_error_tag || null,
+      };
+    });
+
+    const radarMap = new Map();
+    for (const sub of failedSubs) {
+      const tag = sub.error_tag;
+      if (!radarMap.has(tag)) {
+        radarMap.set(tag, {
+          errorTag: tag,
+          label: ERROR_LABELS[tag] || tag,
+          concept: ERROR_CONCEPTS[tag] || 'Lógica en C',
+          count: 0,
+          studentsSet: new Set(),
+        });
+      }
+      const entry = radarMap.get(tag);
+      entry.count += 1;
+      entry.studentsSet.add(Number(sub.user_id));
+    }
+    const errorRadar = Array.from(radarMap.values())
+      .map((e) => ({
+        errorTag: e.errorTag,
+        label: e.label,
+        concept: e.concept,
+        count: e.count,
+        affectedStudents: e.studentsSet.size,
+      }))
+      .sort((a, b) => b.count - a.count);
+
+    const { plan, aiMode } = await generateTomorrowClassPlan({
+      classroom: req.classroom,
+      students,
+      errorRadar,
+      challenges: classroomChallenges,
+      uiLanguage: req.body?.uiLanguage || req.user.preferences?.language || 'es',
+    });
+
+    res.json({
+      classroom: { id: req.classroom.id, name: req.classroom.name },
+      generatedAt: new Date().toISOString(),
+      aiMode,
+      plan,
+    });
+  })
+);
+
+// POST /api/teacher/class-plan/create-drill — crea borrador de micro-refuerzo desde el plan
+router.post(
+  '/class-plan/create-drill',
+  requireClassroom,
+  validateBody(createDrillSchema),
+  asyncHandler(async (req, res) => {
+    const db = getDb();
+    const { title, concept, description, difficulty, language, mode, targetStudentIds } = req.body;
+    const def = await generateAiExercise({
+      topic: { title, description: description || concept },
+      files: [],
+      mode,
+      difficulty,
+      instructions: description || `Micro-refuerzo sobre ${concept}`,
+      avoidTitles: [],
+      language,
+      uiLanguage: req.user.preferences?.language || 'es',
+      preferTopicTitle: true,
+    });
+    const challenge = await createCustomChallenge(db, {
+      ...def,
+      title: title || def.title,
+      concept: concept || def.concept,
+      createdBy: req.user.id,
+    });
+    res.status(201).json({
+      challenge,
+      suggestedStudentIds: targetStudentIds.map(Number),
+    });
   })
 );
 

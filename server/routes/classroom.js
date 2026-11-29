@@ -4,19 +4,21 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { z } from 'zod';
 import { validateBody } from '../middleware/validate.js';
+import { uiLanguageSchema } from '../services/uiLanguages.js';
 import { findVisibleAssignment, listActivitiesForStudent } from '../repositories/classroomRepo.js';
 import { createCustomChallenge } from '../repositories/challengesRepo.js';
 import { requireClassroom } from '../middleware/classroom.js';
 import { listMembers } from '../repositories/classroomsRepo.js';
 import { avatarUrlFor } from '../services/avatars.js';
 import { generateAiExercise, isAiConfigured } from '../services/aiExerciseGenerator.js';
+import { getStudentLearningMemory } from '../services/analytics.js';
 
 const PRACTICE_PER_HOUR = Number(process.env.PRACTICE_PER_HOUR) || 10;
 const practiceSchema = z.object({
   topicId: z.union([z.number().int().positive(), z.string().regex(/^\d+$/)]),
   difficulty: z.enum(['Básico', 'Intermedio', 'Avanzado']).optional().default('Básico'),
   language: z.enum(['c', 'java', 'python']).optional().default('c'),
-  uiLanguage: z.enum(['es', 'ca', 'en']).optional(),
+  uiLanguage: uiLanguageSchema.optional(),
 });
 
 const router = express.Router();
@@ -29,6 +31,15 @@ router.get(
   asyncHandler(async (req, res) => {
     const activities = await listActivitiesForStudent(getDb(), req.user, req.classroom.id);
     res.json({ activities });
+  })
+);
+
+// GET /api/classroom/memory — mapa de conceptos y errores recurrentes del alumno
+router.get(
+  '/memory',
+  asyncHandler(async (req, res) => {
+    const memory = await getStudentLearningMemory(getDb(), req.user.id);
+    res.json({ memory });
   })
 );
 

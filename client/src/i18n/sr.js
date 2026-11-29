@@ -258,6 +258,9 @@ export default {
   "Sin contraseña": "Bez lozinke",
   "Editar": "Izmeni",
   "Eliminar": "Obriši",
+  "¿Eliminar este mensaje?": "Obrisati ovu poruku?",
+  "Editar mensaje": "Izmeni poruku",
+  "Eliminar mensaje": "Obriši poruku",
   "Las cuentas de otros administradores no se pueden modificar": "Nalozi drugih administratora se ne mogu menjati",
   "Eliminar cuenta": "Obriši nalog",
   "Se borrarán también sus entregas, notas y mensajes. No se puede deshacer.": "Obrisaće se i njegove predaje, ocene i poruke. Ovo se ne može poništiti.",
@@ -924,6 +927,7 @@ export default {
   "Tu partida se guarda en este navegador.": "Tvoja igra se čuva u ovom pregledaču.",
   "Todavía no hay juegos disponibles.": "Još nema dostupnih igara.",
 
+<<<<<<< HEAD
   // Clasificación del modo juego
   "Clasificación de la clase": "Rang-lista odeljenja",
   "ciclos": "ciklusa",
@@ -936,4 +940,31 @@ export default {
   "Récord histórico de dinero": "Rekord u novcu svih vremena",
   "Pétalos Dorados y ciclos completados": "Zlatne latice i završeni ciklusi",
   "✿ dinero actual · ★ récord histórico · 🌼 pétalos de prestigio y ciclos": "✿ tekući novac · ★ rekord svih vremena · 🌼 latice prestiža i ciklusi",
+=======
+  // Copiloto clase de mañana y memoria pedagógica
+  "Iniciar sesión": "Prijavi se",
+  "Plan para mañana": "Plan za sutra",
+  "Plan para la clase de mañana": "Plan za sutrašnji čas",
+  "Generar guión y refuerzo para la clase de mañana": "Generiši scenario i vežbu za sutrašnji čas",
+  "Copiloto pedagógico": "Pedagoški kopilot",
+  "Demo local": "Lokalni demo",
+  "Regenerar": "Generiši ponovo",
+  "Crear borrador de refuerzo": "Napravi nacrt vežbe",
+  "Analizando bloqueos del aula y preparando guión de mañana...": "Analiza zastoja u odeljenju i priprema sutrašnjeg scenarija...",
+  "Diagnóstico de grupo": "Dijagnoza grupe",
+  "Conceptos bloqueantes detectados": "Otkriveni blokirajući koncepti",
+  "clase": "odeljenja",
+  "Guión para los primeros 10 minutos": "Scenario za prvih 10 minuta",
+  "Refuerzo prioritario": "Prioritetna podrška",
+  "Ningún alumno en bloqueo crítico ahora.": "Nijedan učenik trenutno nije u kritičnom zastoju.",
+  "Listos para reto extra": "Spremni za dodatni izazov",
+  "Aún consolidando los retos base.": "Još uvek utvrđuju osnovne izazove.",
+  "Micro-refuerzo sugerido:": "Predložena mikro-vežba:",
+  "Borrador creado:": "Nacrt kreiran:",
+  "Revisar y publicar en Tareas": "Pregledaj i objavi u Zadacima",
+  "Borrador de refuerzo creado en Tareas": "Nacrt vežbe kreiran u Zadacima",
+  "No se pudo generar el plan para mañana.": "Nije moguće generisati plan za sutra.",
+  "No se pudo crear el borrador de refuerzo.": "Nije moguće napraviti nacrt vežbe.",
+  "Tu mapa de conceptos:": "Tvoja mapa koncepata:",
+>>>>>>> 52f7cf367d394f08507812dcf254c3116b5e382b
 };

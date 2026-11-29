@@ -258,6 +258,9 @@ export default {
   "Sin contraseña": "Sense contrasenya",
   "Editar": "Edita",
   "Eliminar": "Elimina",
+  "¿Eliminar este mensaje?": "Vols eliminar aquest missatge?",
+  "Editar mensaje": "Edita el missatge",
+  "Eliminar mensaje": "Elimina el missatge",
   "Las cuentas de otros administradores no se pueden modificar": "Els comptes d'altres administradors no es poden modificar",
   "Eliminar cuenta": "Elimina el compte",
   "Se borrarán también sus entregas, notas y mensajes. No se puede deshacer.": "També s'esborraran els seus lliuraments, notes i missatges. No es pot desfer.",
@@ -924,6 +927,7 @@ export default {
   "Tu partida se guarda en este navegador.": "La teva partida es desa en aquest navegador.",
   "Todavía no hay juegos disponibles.": "Encara no hi ha jocs disponibles.",
 
+<<<<<<< HEAD
   // Clasificación del modo juego
   "Clasificación de la clase": "Classificació de la classe",
   "ciclos": "cicles",
@@ -936,4 +940,31 @@ export default {
   "Récord histórico de dinero": "Rècord històric de diners",
   "Pétalos Dorados y ciclos completados": "Pètals Daurats i cicles completats",
   "✿ dinero actual · ★ récord histórico · 🌼 pétalos de prestigio y ciclos": "✿ diners actuals · ★ rècord històric · 🌼 pètals de prestigi i cicles",
+=======
+  // Copiloto clase de mañana y memoria pedagógica
+  "Iniciar sesión": "Inicia sessió",
+  "Plan para mañana": "Pla per a demà",
+  "Plan para la clase de mañana": "Pla per a la classe de demà",
+  "Generar guión y refuerzo para la clase de mañana": "Genera guió i reforç per a la classe de demà",
+  "Copiloto pedagógico": "Copilot pedagògic",
+  "Demo local": "Demo local",
+  "Regenerar": "Regenera",
+  "Crear borrador de refuerzo": "Crea esborrany de reforç",
+  "Analizando bloqueos del aula y preparando guión de mañana...": "Analitzant bloquejos de l'aula i preparant el guió de demà...",
+  "Diagnóstico de grupo": "Diagnòstic de grup",
+  "Conceptos bloqueantes detectados": "Conceptes bloquejants detectats",
+  "clase": "classe",
+  "Guión para los primeros 10 minutos": "Guió per als primers 10 minuts",
+  "Refuerzo prioritario": "Reforç prioritari",
+  "Ningún alumno en bloqueo crítico ahora.": "Cap alumne en bloqueig crític ara mateix.",
+  "Listos para reto extra": "Llestos per a repte extra",
+  "Aún consolidando los retos base.": "Encara consolidant els reptes base.",
+  "Micro-refuerzo sugerido:": "Micro-reforç suggerit:",
+  "Borrador creado:": "Esborrany creat:",
+  "Revisar y publicar en Tareas": "Revisa i publica a Tasques",
+  "Borrador de refuerzo creado en Tareas": "Esborrany de reforç creat a Tasques",
+  "No se pudo generar el plan para mañana.": "No s'ha pogut generar el pla per a demà.",
+  "No se pudo crear el borrador de refuerzo.": "No s'ha pogut crear l'esborrany de reforç.",
+  "Tu mapa de conceptos:": "El teu mapa de conceptes:",
+>>>>>>> 52f7cf367d394f08507812dcf254c3116b5e382b
 };

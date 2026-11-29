@@ -22,6 +22,7 @@ import { getAiMode } from './services/ai-coach.js';
 import { initWebsocket } from './websocket.js';
 import { asyncHandler } from './utils/asyncHandler.js';
 import { validateBody } from './middleware/validate.js';
+import { uiLanguageSchema } from './services/uiLanguages.js';
 import { logger, requestContextMiddleware } from './utils/logger.js';
 
 import challengesRouter from './routes/challenges.js';
@@ -46,7 +47,7 @@ dotenv.config({ path: path.resolve(__dirname, '../.env') });
 dotenv.config({ path: path.resolve(__dirname, '.env') });
 
 export async function createApp(options = {}) {
-  const { databaseUrl, rateLimitMaxChat, rateLimitMaxSubmissions } = options;
+  const { databaseUrl, rateLimitMaxChat, rateLimitMaxSubmissions, rateLimitMaxAiGeneration } = options;
 
   assertProductionSafety();
   await initDatabase(databaseUrl);
@@ -97,6 +98,22 @@ export async function createApp(options = {}) {
     handler: (req, res) => {
       res.status(429).json({
         error: 'Demasiados envíos en poco tiempo. Espera unos segundos.',
+        requestId: req.id || null,
+      });
+    },
+  });
+
+  // Generar ejercicios con IA cuesta tokens de OpenAI: límite por usuario para evitar abusos.
+  const aiGenerationLimiter = rateLimit({
+    windowMs: 60_000,
+    max: rateLimitMaxAiGeneration ?? (Number(process.env.RATE_LIMIT_AI_GENERATION_MAX) || 10),
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator,
+    validate: false,
+    handler: (req, res) => {
+      res.status(429).json({
+        error: 'Demasiados ejercicios generados en poco tiempo. Espera un minuto.',
         requestId: req.id || null,
       });
     },
@@ -160,7 +177,7 @@ export async function createApp(options = {}) {
 
   // Preferencias de interfaz del usuario (idioma, color principal, tono de fondo y daltonismo)
   const preferencesSchema = z.object({
-    language: z.enum(['es', 'ca', 'en', 'sr']).optional(),
+    language: uiLanguageSchema.optional(),
     accent: z.string().trim().regex(/^[a-z]{2,20}$/).optional(),
     tone: z.string().trim().regex(/^[a-z]{2,20}$/).optional(),
     colorblind: z.enum(['none', 'deuteranopia', 'protanopia', 'tritanopia']).optional(),
@@ -180,6 +197,8 @@ export async function createApp(options = {}) {
   // Rate limiting en endpoints sensibles (tras requireAuth para clave por usuario)
   app.post('/api/chat', requireAuth, chatLimiter);
   app.post('/api/submissions', requireAuth, submissionsLimiter);
+  app.post('/api/classroom/practice', requireAuth, aiGenerationLimiter);
+  app.post('/api/topics/:id/generate', requireAuth, aiGenerationLimiter);
 
   // Rutas principales
   app.post('/api/auth/login', authLimiter);
@@ -209,7 +228,7 @@ export async function createApp(options = {}) {
     });
   });
 
-  // Static SPA serving en producción Docker
+  // Servir el frontend compilado (client/dist) desde la propia API en producción
   const clientDistDir = path.resolve(__dirname, '../client/dist');
   const clientIndexHtml = path.join(clientDistDir, 'index.html');
   const shouldServeStatic =
@@ -231,8 +250,12 @@ export async function createApp(options = {}) {
       path: req.originalUrl,
       error: err.message,
     });
-    res.status(err.status || 500).json({
-      error: err.message || 'Error interno del servidor.',
+    const status = err.status || err.statusCode || 500;
+    // Los errores 4xx llevan mensajes pensados para el usuario. Los 5xx pueden contener detalles
+    // internos (SQL, rutas, proveedores), así que en producción solo se registran en el log.
+    const exposeMessage = status < 500 || !isProd;
+    res.status(status).json({
+      error: (exposeMessage && err.message) || 'Error interno del servidor.',
       requestId: req.id || null,
     });
   });

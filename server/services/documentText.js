@@ -46,7 +46,7 @@ export async function extractDocumentText(filename, buffer) {
   if (!buffer?.length) throw new DocumentError('El archivo está vacío.');
   if (buffer.length > MAX_FILE_BYTES) throw new DocumentError('El archivo supera el máximo de 10 MB.');
 
-  let text = '';
+  let text;
   try {
     if (kind === 'pdf') {
       text = (await pdfParse(buffer)).text;

@@ -93,7 +93,7 @@ export default function RegisterPage() {
     return (
       <AuthLayout wide>
         <div className="glass-panel rounded-2xl p-6 sm:p-8">
-          <h1 className="text-2xl font-bold tracking-tight text-white">Create account</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-white">{tr('Crear cuenta')}</h1>
           <p className="mt-1 text-sm text-slate-400">{tr('¿Qué tipo de cuenta quieres crear?')}</p>
 
           <div className="mt-6 grid gap-3 sm:grid-cols-3">
@@ -122,7 +122,7 @@ export default function RegisterPage() {
           <p className="mt-6 text-center text-xs text-slate-400">
             {tr('¿Ya tienes cuenta?')}{' '}
             <a href="#/login" className="font-semibold text-indigo-300 hover:text-indigo-200">
-              Log in
+              {tr('Iniciar sesión')}
             </a>
           </p>
         </div>

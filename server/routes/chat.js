@@ -7,7 +7,7 @@ import {
 import { requireAuth } from '../middleware/auth.js';
 import { validateBody, chatSchema } from '../middleware/validate.js';
 import { askAiCoach } from '../services/ai-coach.js';
-import { recordChatActivity } from '../services/analytics.js';
+import { getStudentLearningMemory, recordChatActivity } from '../services/analytics.js';
 import { emitChat, emitAnalytics } from '../websocket.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { findByIdOrSlug } from '../repositories/challengesRepo.js';
@@ -119,15 +119,18 @@ router.post(
     emitChat(studentMessage);
     emitAnalytics(analytics);
 
-    const historyRows = await db.all(
-      `SELECT cl.*, u.name AS user_name, c.title AS challenge_title
-       FROM chat_logs cl
-       JOIN users u ON u.id = cl.user_id
-       JOIN challenges c ON c.id = cl.challenge_id
-       WHERE cl.user_id = $1 AND cl.challenge_id = $2
-       ORDER BY cl.created_at ASC, cl.id ASC`,
-      [req.user.id, challenge.id]
-    );
+    const [historyRows, studentMemory] = await Promise.all([
+      db.all(
+        `SELECT cl.*, u.name AS user_name, c.title AS challenge_title
+         FROM chat_logs cl
+         JOIN users u ON u.id = cl.user_id
+         JOIN challenges c ON c.id = cl.challenge_id
+         WHERE cl.user_id = $1 AND cl.challenge_id = $2
+         ORDER BY cl.created_at ASC, cl.id ASC`,
+        [req.user.id, challenge.id]
+      ),
+      getStudentLearningMemory(db, req.user.id, { excludeChallengeId: challenge.id }),
+    ]);
 
     const aiResult = await askAiCoach({
       challenge,
@@ -135,6 +138,7 @@ router.post(
       message: trimmedMsg,
       pedagogyMode: activePedagogyMode,
       chatHistory: historyRows.map(formatChatLogRow),
+      studentMemory,
       userName: req.user.name,
       uiLanguage: req.body.uiLanguage || req.user.preferences?.language || 'es',
     });

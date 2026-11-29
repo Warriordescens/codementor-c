@@ -234,7 +234,7 @@ export default function SettingsPage({ embedded = false, backHref, backLabel }) 
       <header className="mx-auto mb-8 flex max-w-4xl items-center justify-between">
         <BrandMark />
         <a href="#/login" className="text-sm font-medium text-slate-300 hover:text-white">
-          Log in
+          {t('Iniciar sesión')}
         </a>
       </header>
       {content}

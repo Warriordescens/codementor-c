@@ -274,7 +274,7 @@ const DEMO_RESPONSES = {
   },
 };
 
-function buildDemoCoachReply({ challenge, evaluation, message, pedagogyMode }) {
+function buildDemoCoachReply({ challenge, evaluation, message, pedagogyMode, studentMemory = null }) {
   const mode = PEDAGOGY_GUIDELINES[pedagogyMode] ? pedagogyMode : 'socratic';
 
   if (evaluation.passed) {
@@ -311,6 +311,10 @@ function buildDemoCoachReply({ challenge, evaluation, message, pedagogyMode }) {
     }
   } else if (lowerMsg.includes('esta línea') || lowerMsg.includes('linea')) {
     prefix = 'Fijémonos justo en la línea clave donde cambia el comportamiento de tu programa. ';
+  } else if (studentMemory?.recurringMisconceptions?.some((m) => m.errorTag === tag)) {
+    prefix = `Veo que este patrón (${ERROR_LABELS[tag] || tag}) ya te apareció en otro reto anterior: aprovecha lo que aprendiste allí para detectarlo aquí. `;
+  } else if (studentMemory?.masteredConcepts?.length > 0) {
+    prefix = `Ya dominas "${studentMemory.masteredConcepts[0].concept}", así que tienes buena base para este paso. `;
   }
 
   if (entry) {
@@ -378,6 +382,7 @@ export async function askAiCoach({
   message,
   pedagogyMode = 'socratic',
   chatHistory = [],
+  studentMemory = null,
   userName = 'Estudiante',
   uiLanguage = 'es',
 }) {
@@ -391,6 +396,7 @@ export async function askAiCoach({
       evaluation,
       message,
       pedagogyMode: effectiveMode,
+      studentMemory,
     });
   }
 
@@ -414,6 +420,20 @@ export async function askAiCoach({
       .map((m) => `${m.sender === 'student' ? userName : m.sender === 'teacher' ? 'Profesor' : 'Tutor IA'}: ${m.message}`)
       .join('\n');
 
+    const memoryLines = [];
+    if (studentMemory?.masteredConcepts?.length) {
+      memoryLines.push(
+        `Conceptos ya dominados: ${studentMemory.masteredConcepts.map((c) => c.concept).join(', ')}`
+      );
+    }
+    if (studentMemory?.recurringMisconceptions?.length) {
+      memoryLines.push(
+        `Errores previos en otros retos: ${studentMemory.recurringMisconceptions
+          .map((m) => `${ERROR_LABELS[m.errorTag] || m.errorTag} (${m.count}x)`)
+          .join(', ')}`
+      );
+    }
+
     const userPrompt = [
       `Reto: ${challenge.title} (${challenge.concept})`,
       `Objetivo: ${challenge.goalSummary}`,
@@ -424,6 +444,7 @@ export async function askAiCoach({
         .filter((t) => !t.passed)
         .map((t) => `${t.inputLabel} -> esperado ${t.expected}, actual ${t.actual}`)
         .join(' | ') || 'Ninguno'}`,
+      memoryLines.length ? `Memoria pedagógica entre sesiones:\n${memoryLines.join('\n')}` : '',
       recentContext ? `Historial reciente:\n${recentContext}` : '',
       `Pregunta actual del estudiante (${userName}): ${message}`,
     ]
@@ -479,6 +500,7 @@ export async function askAiCoach({
       evaluation,
       message,
       pedagogyMode: effectiveMode,
+      studentMemory,
     });
   }
 }

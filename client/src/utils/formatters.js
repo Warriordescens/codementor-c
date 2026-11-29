@@ -282,7 +282,11 @@ export function getBlockFieldValue(block, key) {
   return '';
 }
 
-/** Texto legible de un bloque con los valores actuales sustituidos en sus huecos {{campo}}. */
+/**
+ * Texto legible de un bloque (lo que el alumno ve en él) con los valores actuales en sus huecos.
+ * Usa la etiqueta y no la plantilla de código: en modo corrección el código C está bloqueado
+ * hasta resolver el ejercicio y no debe filtrarse por el chat.
+ */
 export function describeBlock(block) {
   if (!block) return '';
   const fill = (template) =>
@@ -290,10 +294,7 @@ export function describeBlock(block) {
       .replace(/\{\{(\w+)}}/g, (_, key) => getBlockFieldValue(block, key) || key)
       .replace(/\s+/g, ' ')
       .trim();
-  const label = fill(block.label);
-  const code = fill(block.cTemplate || block.c_template || block.template);
-  if (label && code && label !== code) return `${label} (${code})`;
-  return label || code;
+  return fill(block.label) || fill(block.cTemplate || block.c_template || block.template);
 }
 
 export function updateBlockField(block, key, newValue) {

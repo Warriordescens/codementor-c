@@ -4,6 +4,7 @@ import cLang from 'highlight.js/lib/languages/c';
 import {
   Activity,
   AlertCircle,
+  CalendarCheck2,
   CheckCircle2,
   Code2,
   Loader2,
@@ -29,6 +30,7 @@ import ChatTracker from '../components/dashboard/ChatTracker';
 import ErrorRadar from '../components/dashboard/ErrorRadar';
 import PedagogyControl from '../components/dashboard/PedagogyControl';
 import StudentList from '../components/dashboard/StudentList';
+import TomorrowPlanModal from '../components/dashboard/TomorrowPlanModal';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
@@ -84,6 +86,12 @@ export default function TeacherDashboard() {
   const [showJuryTour, setShowJuryTour] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [resettingDemo, setResettingDemo] = useState(false);
+  const [planModalOpen, setPlanModalOpen] = useState(false);
+  const [classPlanData, setClassPlanData] = useState(null);
+  const [loadingPlan, setLoadingPlan] = useState(false);
+  const [planError, setPlanError] = useState(null);
+  const [creatingDrill, setCreatingDrill] = useState(false);
+  const [drillResult, setDrillResult] = useState(null);
   const [errorMsg, setErrorMsg] = useState(null);
   const [liveTicker, setLiveTicker] = useState(null);
 
@@ -193,9 +201,10 @@ export default function TeacherDashboard() {
   const recentChats = overview?.recentChats || [];
   const globalPedagogyMode = overview?.globalPedagogyMode || 'socratic';
 
+  // Depende de overview (estable entre renders) y no de `students`, que se recrea como [] cada vez.
   const selectedStudent = useMemo(
-    () => students.find((s) => String(s.id) === String(selectedStudentId)) || null,
-    [students, selectedStudentId]
+    () => (overview?.students || []).find((s) => String(s.id) === String(selectedStudentId)) || null,
+    [overview, selectedStudentId]
   );
 
   const handleApplyPedagogy = async ({ target, pedagogyMode }) => {
@@ -247,6 +256,39 @@ export default function TeacherDashboard() {
       setErrorMsg(err.message || tr('No se pudo reiniciar la demo del aula.'));
     } finally {
       setResettingDemo(false);
+    }
+  };
+
+  const fetchTomorrowPlan = useCallback(async () => {
+    setLoadingPlan(true);
+    setPlanError(null);
+    try {
+      const res = await api.getTomorrowClassPlan();
+      setClassPlanData(res);
+    } catch (err) {
+      setPlanError(err.message || tr('No se pudo generar el plan para mañana.'));
+    } finally {
+      setLoadingPlan(false);
+    }
+  }, []);
+
+  const handleOpenTomorrowPlan = () => {
+    setDrillResult(null);
+    setPlanModalOpen(true);
+    fetchTomorrowPlan();
+  };
+
+  const handleCreateDrill = async (suggestedDrill) => {
+    setCreatingDrill(true);
+    setPlanError(null);
+    try {
+      const res = await api.createDrillFromPlan(suggestedDrill);
+      setDrillResult(res);
+      pulseTicker(tr('Borrador de refuerzo creado en Tareas'));
+    } catch (err) {
+      setPlanError(err.message || tr('No se pudo crear el borrador de refuerzo.'));
+    } finally {
+      setCreatingDrill(false);
     }
   };
 
@@ -329,6 +371,15 @@ export default function TeacherDashboard() {
           )}
           <Button
             variant="primary"
+            size="sm"
+            onClick={handleOpenTomorrowPlan}
+            title={tr('Generar guión y refuerzo para la clase de mañana')}
+          >
+            <CalendarCheck2 className="h-3.5 w-3.5" />
+            {tr('Plan para mañana')}
+          </Button>
+          <Button
+            variant="secondary"
             size="sm"
             onClick={() => {
               window.location.hash = '#/profesor/tareas';
@@ -626,6 +677,18 @@ export default function TeacherDashboard() {
           {tr('Se restablecerán los envíos, la telemetría cognitiva, el radar de errores y el historial de chat de los alumnos de demostración para que puedas repetir el flujo en vivo desde cero.')}
         </p>
       </Modal>
+
+      <TomorrowPlanModal
+        open={planModalOpen}
+        onClose={() => setPlanModalOpen(false)}
+        data={classPlanData}
+        loading={loadingPlan}
+        error={planError}
+        creatingDrill={creatingDrill}
+        drillResult={drillResult}
+        onRegenerate={fetchTomorrowPlan}
+        onCreateDrill={handleCreateDrill}
+      />
     </main>
   );
 }
