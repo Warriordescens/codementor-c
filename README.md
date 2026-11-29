@@ -33,25 +33,21 @@ CodeMentor C enseña los fundamentos críticos de **C** (asignación frente a co
 
 ### Alumno (`#/alumno`)
 - **Actividades**, divididas en tres modos y en *por hacer* y *hechas*:
-  - **Modo aprendizaje**: la IA plantea un problema y el alumno lo construye con bloques; se corrige al enviarlo.
-  - **Modo corrección**: un programa en bloques con errores que hay que arreglar. **El código C se muestra al corregirlo.**
-  - **Modo juego**: pantalla de "Próximamente".
-- Cada actividad muestra los **bloques**, el **código C** y el **chat con el tutor de IA**.
-- **Notas**: las que el profesor ha publicado, con su comentario y la nota media.
-- **Compañeros**: alumnos de la clase y profesorado.
-- **Mensajes** en tiempo real con el profesor, con contador de no leídos.
+  - **Modo aprendizaje**: problemas en C, Java o Python montados con bloques visuales y diagrama de flujo interactivo.
+  - **Modo corrección**: programas en bloques con errores conceptuales que hay que depurar con el **Inspector de Memoria RAM/Stack** y el **código real sincronizado**.
+  - **Modo juego**: minijuegos lógicos con diagramas de flujo para practicar condicionales, bucles y variables.
+- **Mapa de conceptos (memoria entre sesiones)**: muestra los conceptos dominados y en progreso del alumno, y el tutor IA socrático los recuerda al guiarle en nuevos retos.
+- **Notas**, **Compañeros** y **Mensajes** en tiempo real con el profesor.
 
 ### Profesor (`#/profesor`)
-- **Aula en vivo**: semáforo conductual (🟢 razonando, 🟡 atascado, 🔴 a voleo), radar de errores, pistas directas y modo pedagógico del tutor.
-- **Alumnos**: lista con progreso, intentos, estado y último acceso.
-- **Tareas**:
-  - Ejercicios **creados a mano** o **generados con IA** (con OpenAI si hay clave; si no, con un banco local). Se guardan como borrador, se revisan y se editan.
-  - Publicación para **un alumno, varios alumnos, una clase o todos**, con fecha de entrega opcional.
-- **Notas**:
-  - Nota automática de 0 a 10: 10 al primer intento, −0,5 por cada intento extra y mínimo 5 si se resuelve.
-  - Se puede ajustar a mano y añadir un comentario.
-  - **Publicar u ocultar** las notas de cada tarea, con un gráfico de distribución.
-- **Mensajes** con los alumnos.
+- **Aula en vivo**: semáforo cognitivo (🟢 razonando, 🟡 atascado, 🔴 a voleo), radar de errores de clase, pistas doradas por WebSocket y modo pedagógico adaptable (Socrático, Analogías, Memoria C).
+- **Copiloto "Plan para la clase de mañana"**: analiza los errores reales del grupo (`X-Classroom-Id`), genera un diagnóstico con % de afectados, un guión de repaso de 10 minutos, agrupación de alumnos (refuerzo vs. reto extra) y crea en **1 clic** un borrador de micro-refuerzo.
+- **Temas, Tareas y Notas**: generación de ejercicios con IA desde apuntes (PDF/DOCX/TXT) o banco local, publicación por clase/alumnos y ajuste manual de notas.
+
+### Multi-clase, Perfiles e Idiomas
+- **Multi-clase**: aulas independientes (`1º DAW`, `1º DAM`) con códigos de unión (`DAW2026`, `DAM2026`) y selector de clase activa.
+- **Perfiles personalizados**: foto de perfil, banner, bio e intereses.
+- **4 idiomas de interfaz**: Castellano, Català, English y Srpski.
 
 ### Administrador (`#/admin`)
 - **Cuentas**: crear cuentas de alumnos, profesores y administradores. Modificar o borrar alumnos y profesores (nombre, rol, clase y contraseña) y la propia cuenta. **Las cuentas de otros administradores no se pueden modificar.**
@@ -223,3 +219,15 @@ codementor-c/
 2. **La Suma Incompleta**: errores *off-by-one* (`<` frente a `<=`) e inicialización de acumuladores.
 3. **El Valor Fantasma**: variables sin inicializar y lectura fuera de los límites de un array.
 4. **El Intercambio Fallido**: punteros (`*` y `&`) y paso por valor frente a paso por referencia.
+
+---
+
+## Proceso de Desarrollo Agéntico (Human-in-the-Loop)
+
+CodeMentor C se construyó combinando **agentes de ingeniería en paralelo** con **revisión y dirección humana continua**:
+
+- **Orquestación por dominio:** Se dividió el trabajo entre backend/IA (`classAdvisor.js`, `ai-coach.js`, `analytics.js`), frontend interactivo (`FlowchartCanvas`, `TomorrowPlanModal`, `TeacherDashboard`), i18n (`es/ca/en/sr`) y QA/testing.
+- **Revisión humana de decisiones clave:**
+  - **Seguridad y aislamiento:** Se añadió scoping estricto por `X-Classroom-Id` en rutas de profesor y una guardia (`assertSafeTestDatabaseUrl`) para impedir que los tests borren la base de datos compartida de Supabase.
+  - **Resiliencia en demo:** Cada capacidad de IA (tutor socrático, generador desde apuntes y copiloto *"Plan para la clase de mañana"*) dispone de un motor determinista local cuando no hay `OPENAI_API_KEY`.
+  - **Bugs reales cazados en verificación:** Corrección de renderizado de objetos en `ErrorRadar.jsx` bajo React 19, ajuste responsive de `Navbar.jsx` a 800 px para demos en pantalla partida, y limpieza de lint a 0 errores y 0 warnings.

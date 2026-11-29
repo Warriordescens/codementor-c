@@ -30,7 +30,7 @@ export default function LoginPage() {
   return (
     <AuthLayout>
       <div className="glass-panel rounded-2xl p-6 sm:p-8">
-        <h1 className="text-2xl font-bold tracking-tight text-white">Log in</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-white">{tr('Iniciar sesión')}</h1>
         <p className="mt-1 text-sm text-slate-400">{tr('Entra con tu usuario y contraseña.')}</p>
 
         <form onSubmit={onSubmit} className="mt-6 space-y-4">
@@ -71,7 +71,7 @@ export default function LoginPage() {
         <p className="mt-6 text-center text-xs text-slate-400">
           {tr('¿No tienes cuenta?')}{' '}
           <a href="#/registro" className="font-semibold text-indigo-300 hover:text-indigo-200">
-            Create account
+            {tr('Crear cuenta')}
           </a>
         </p>
       </div>

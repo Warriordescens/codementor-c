@@ -1,7 +1,7 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../index.js';
-import { loginToken, getClassroomId, clearTokenCache } from './helpers.js';
+import { loginToken, getClassroomId, clearTokenCache, assertSafeTestDatabaseUrl } from './helpers.js';
 import { closeDatabase, resetDemoData } from '../db/database.js';
 
 const TEST_DATABASE_URL =
@@ -13,6 +13,7 @@ describe('API HTTP & RBAC Integration (PostgreSQL, Modo Demo)', () => {
   let baseUrl;
 
   before(async () => {
+    assertSafeTestDatabaseUrl(TEST_DATABASE_URL);
     // Asegurar Modo Demo determinista para el test
     delete process.env.OPENAI_API_KEY;
 

@@ -52,6 +52,18 @@ export const TEST_DATABASE_URL =
   process.env.TEST_DATABASE_URL ||
   'postgresql://codementor:codementor_hack_2026@localhost:5433/codementor_c_test';
 
+/** Evita que los tests borren por accidente la BD compartida de Supabase. */
+export function assertSafeTestDatabaseUrl(url = TEST_DATABASE_URL) {
+  const lower = String(url || '').toLowerCase();
+  if (!lower || lower.includes('supabase.co') || lower.includes('supabase.com')) {
+    throw new Error('SEGURIDAD: Abortando tests porque TEST_DATABASE_URL apunta a Supabase.');
+  }
+  const isLocal = lower.includes('localhost') || lower.includes('127.0.0.1');
+  if (!isLocal && !lower.includes('test')) {
+    throw new Error('SEGURIDAD: TEST_DATABASE_URL debe apuntar a localhost/127.0.0.1 o a una BD de test.');
+  }
+}
+
 function parseBody(text) {
   if (!text) return null;
   try {
@@ -63,6 +75,7 @@ function parseBody(text) {
 
 /** Arranca la app sobre la BD de test (reiniciada) en un puerto libre. */
 export async function startTestServer(options = {}) {
+  assertSafeTestDatabaseUrl(TEST_DATABASE_URL);
   const { createApp } = await import('../index.js');
   // Tras importar (index.js carga el .env): los tests nunca llaman a OpenAI de verdad
   delete process.env.OPENAI_API_KEY;

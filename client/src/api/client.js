@@ -163,6 +163,7 @@ export const api = {
 
   // Aula del alumno
   getActivities: () => apiFetch('/api/classroom/activities'),
+  getLearningMemory: () => apiFetch('/api/classroom/memory'),
   getActivity: (assignmentId) => apiFetch(`/api/classroom/activities/${assignmentId}`),
   getMyGrades: () => apiFetch('/api/classroom/grades'),
   getClassmates: () => apiFetch('/api/classroom/classmates'),
@@ -215,6 +216,10 @@ export const api = {
     apiFetch('/api/dashboard/pedagogy', { method: 'POST', body: payload }),
   sendTeacherHint: (payload) => apiFetch('/api/dashboard/hint', { method: 'POST', body: payload }),
   resetClassroomDemo: () => apiFetch('/api/dashboard/reset-demo', { method: 'POST' }),
+  getTomorrowClassPlan: () =>
+    apiFetch('/api/teacher/class-plan', { method: 'POST', body: { uiLanguage: getUiLanguage() } }),
+  createDrillFromPlan: (payload) =>
+    apiFetch('/api/teacher/class-plan/create-drill', { method: 'POST', body: payload }),
 
   getAdminUsers: () => apiFetch('/api/admin/users'),
   createAdminUser: (payload) => apiFetch('/api/admin/users', { method: 'POST', body: payload }),

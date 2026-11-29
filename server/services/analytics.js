@@ -295,3 +295,56 @@ export function formatAnalyticsRow(row) {
     updatedAt: row.updated_at || null,
   };
 }
+
+/**
+ * Memoria pedagógica persistente entre sesiones para un alumno.
+ * Agrega conceptos dominados, conceptos en progreso y errores recurrentes en otros retos.
+ */
+export async function getStudentLearningMemory(db, userId, { excludeChallengeId = null } = {}) {
+  const [analyticsRows, errorRows] = await Promise.all([
+    db.all(
+      `SELECT a.challenge_id, a.passed, a.attempts, a.last_error_tag, c.title, c.concept
+       FROM analytics a
+       JOIN challenges c ON c.id = a.challenge_id
+       WHERE a.user_id = $1
+       ORDER BY a.updated_at DESC, a.id DESC`,
+      [userId]
+    ),
+    db.all(
+      `SELECT s.error_tag, COUNT(*)::int AS cnt
+       FROM submissions s
+       WHERE s.user_id = $1
+         AND s.error_tag IS NOT NULL
+         AND ($2::int IS NULL OR s.challenge_id <> $2::int)
+       GROUP BY s.error_tag
+       ORDER BY cnt DESC`,
+      [userId, excludeChallengeId ? Number(excludeChallengeId) : null]
+    ),
+  ]);
+
+  const masteredMap = new Map();
+  const inProgressMap = new Map();
+  for (const row of analyticsRows) {
+    const concept = String(row.concept || '').trim();
+    if (!concept) continue;
+    if (row.passed) {
+      if (!masteredMap.has(concept)) masteredMap.set(concept, row.title);
+      inProgressMap.delete(concept);
+    } else if (!masteredMap.has(concept) && Number(row.attempts || 0) > 0) {
+      inProgressMap.set(concept, {
+        concept,
+        title: row.title,
+        lastErrorTag: row.last_error_tag || null,
+      });
+    }
+  }
+
+  return {
+    masteredConcepts: Array.from(masteredMap.entries()).map(([concept, title]) => ({ concept, title })),
+    inProgressConcepts: Array.from(inProgressMap.values()),
+    recurringMisconceptions: errorRows.slice(0, 4).map((r) => ({
+      errorTag: r.error_tag,
+      count: Number(r.cnt || 0),
+    })),
+  };
+}

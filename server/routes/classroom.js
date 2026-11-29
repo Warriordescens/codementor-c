@@ -11,6 +11,7 @@ import { requireClassroom } from '../middleware/classroom.js';
 import { listMembers } from '../repositories/classroomsRepo.js';
 import { avatarUrlFor } from '../services/avatars.js';
 import { generateAiExercise, isAiConfigured } from '../services/aiExerciseGenerator.js';
+import { getStudentLearningMemory } from '../services/analytics.js';
 
 const PRACTICE_PER_HOUR = Number(process.env.PRACTICE_PER_HOUR) || 10;
 const practiceSchema = z.object({
@@ -30,6 +31,15 @@ router.get(
   asyncHandler(async (req, res) => {
     const activities = await listActivitiesForStudent(getDb(), req.user, req.classroom.id);
     res.json({ activities });
+  })
+);
+
+// GET /api/classroom/memory — mapa de conceptos y errores recurrentes del alumno
+router.get(
+  '/memory',
+  asyncHandler(async (req, res) => {
+    const memory = await getStudentLearningMemory(getDb(), req.user.id);
+    res.json({ memory });
   })
 );
 

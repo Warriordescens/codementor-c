@@ -179,14 +179,14 @@ export default function LandingPage() {
             className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white"
           >
             <LogIn className="h-4 w-4" />
-            Log in
+            {tr('Iniciar sesión')}
           </a>
           <a
             href="#/registro"
             className="hidden items-center gap-1.5 rounded-lg border border-indigo-400/60 bg-indigo-500 px-3 py-2 text-sm font-semibold text-slate-950 transition hover:bg-indigo-400 sm:inline-flex"
           >
             <UserPlus className="h-4 w-4" />
-            Create account
+            {tr('Crear cuenta')}
           </a>
         </div>
       </header>
@@ -215,14 +215,14 @@ export default function LandingPage() {
               className="inline-flex items-center justify-center gap-2 rounded-lg border border-indigo-400/60 bg-indigo-500 px-5 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-indigo-400"
             >
               <UserPlus className="h-4 w-4" />
-              Create account
+              {tr('Crear cuenta')}
             </a>
             <a
               href="#/login"
               className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-5 py-2.5 text-sm font-semibold text-slate-100 transition hover:border-slate-600 hover:bg-slate-800"
             >
               <LogIn className="h-4 w-4" />
-              Log in
+              {tr('Iniciar sesión')}
             </a>
           </div>
 

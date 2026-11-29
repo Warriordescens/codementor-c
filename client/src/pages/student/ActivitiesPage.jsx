@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
-import { BookOpenCheck, CalendarClock, CheckCircle2, ChevronRight, Circle, Loader2, Sparkles } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { BookOpenCheck, Brain, CalendarClock, CheckCircle2, ChevronRight, Circle, Loader2, Sparkles } from 'lucide-react';
+import { api } from '../../api/client';
 import PracticePanel from './PracticePanel';
 import GamesPanel from './GamesPanel';
 import { GAMES } from '../../utils/games';
@@ -73,6 +74,20 @@ function ActivityCard({ activity }) {
 
 export default function ActivitiesPage({ activities, loading, error, modeSlug, gameSlug, onPracticeCreated }) {
   const mode = MODE_BY_SLUG[modeSlug] || 'learning';
+  const [memory, setMemory] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getLearningMemory()
+      .then((res) => {
+        if (!cancelled) setMemory(res?.memory || null);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activities.length]);
 
   const counts = useMemo(() => {
     const c = { learning: 0, correction: 0 };
@@ -90,6 +105,25 @@ export default function ActivitiesPage({ activities, loading, error, modeSlug, g
         <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">{tr('Actividades')}</h1>
         <p className="mt-0.5 text-xs text-slate-400">{tr('Elige un modo y resuelve tus tareas.')}</p>
       </div>
+
+      {memory && (memory.masteredConcepts?.length > 0 || memory.inProgressConcepts?.length > 0) && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-800/90 bg-slate-900/60 px-3.5 py-2.5 text-xs">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-slate-300">
+            <Brain className="h-3.5 w-3.5 text-indigo-400" />
+            {tr('Tu mapa de conceptos:')}
+          </span>
+          {memory.masteredConcepts?.slice(0, 4).map((c) => (
+            <Badge key={c.concept} tone="emerald">
+              ✓ {c.concept}
+            </Badge>
+          ))}
+          {memory.inProgressConcepts?.slice(0, 3).map((c) => (
+            <Badge key={c.concept} tone="amber">
+              ◔ {c.concept}
+            </Badge>
+          ))}
+        </div>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-3">
         {Object.entries(ACTIVITY_MODES).map(([key, meta]) => {

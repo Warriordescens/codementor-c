@@ -316,7 +316,7 @@ export default function ProfilePage({ homeHref = '#/', profileUserId = null }) {
   // Banner personalizado
   const [bannerPreviewUrl, setBannerPreviewUrl] = useState(null);
   const [bannerPreset, setBannerPreset] = useState(user?.bannerPreset || 'aurora');
-  const [bannerColor, setBannerColor] = useState(user?.bannerColor || '#4f46e5');
+  const [bannerColor] = useState(user?.bannerColor || '#4f46e5');
   const [bannerBusy, setBannerBusy] = useState(false);
   const [bannerError, setBannerError] = useState(null);
   const [bannerNotice, setBannerNotice] = useState(null);
