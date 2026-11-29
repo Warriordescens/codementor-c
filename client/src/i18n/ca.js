@@ -927,7 +927,6 @@ export default {
   "Tu partida se guarda en este navegador.": "La teva partida es desa en aquest navegador.",
   "Todavía no hay juegos disponibles.": "Encara no hi ha jocs disponibles.",
 
-<<<<<<< HEAD
   // Clasificación del modo juego
   "Clasificación de la clase": "Classificació de la classe",
   "ciclos": "cicles",
@@ -940,7 +939,6 @@ export default {
   "Récord histórico de dinero": "Rècord històric de diners",
   "Pétalos Dorados y ciclos completados": "Pètals Daurats i cicles completats",
   "✿ dinero actual · ★ récord histórico · 🌼 pétalos de prestigio y ciclos": "✿ diners actuals · ★ rècord històric · 🌼 pètals de prestigi i cicles",
-=======
   // Copiloto clase de mañana y memoria pedagógica
   "Iniciar sesión": "Inicia sessió",
   "Plan para mañana": "Pla per a demà",
@@ -966,5 +964,25 @@ export default {
   "No se pudo generar el plan para mañana.": "No s'ha pogut generar el pla per a demà.",
   "No se pudo crear el borrador de refuerzo.": "No s'ha pogut crear l'esborrany de reforç.",
   "Tu mapa de conceptos:": "El teu mapa de conceptes:",
->>>>>>> 52f7cf367d394f08507812dcf254c3116b5e382b
+  // Diagrama de flujo con estilo del juego
+  "Diagrama": "Diagrama",
+  "Declaración": "Declaració",
+  "Condición": "Condició",
+  "Bucle": "Bucle",
+  "Acción": "Acció",
+  "Salida": "Sortida",
+  "SÍ": "SÍ",
+  "NO": "NO",
+  "HAZ": "FES",
+  "FIN": "FI",
+  "Haz clic en un bloque para seleccionarlo y preguntar al mentor. Arrastra los bloques para ordenarlos en el plano y usa sus flechas para cambiar el orden del programa.": "Fes clic en un bloc per seleccionar-lo i preguntar al mentor. Arrossega els blocs per ordenar-los al pla i fes servir les seves fletxes per canviar l'ordre del programa.",
+  "Mantén el clic derecho (o arrastra sobre una zona vacía) para mover el plano. Arrastra un cable para recolocarlo (doble clic lo devuelve a su sitio).": "Mantén premut el clic dret (o arrossega sobre una zona buida) per moure el pla. Arrossega un cable per recol·locar-lo (doble clic el torna al seu lloc).",
+  // Paleta del modo aprendizaje
+  "Quitar bloque del plano": "Treu el bloc del pla",
+  "Construye el programa: pulsa los botones de colores para añadir los bloques del ejercicio y quita los que sobren con ✕.": "Construeix el programa: prem els botons de colors per afegir els blocs de l'exercici i treu els que sobrin amb ✕.",
+  "Añadir un bloque de este tipo al plano": "Afegeix un bloc d'aquest tipus al pla",
+  "No quedan bloques de este tipo": "No queden blocs d'aquest tipus",
+  "✓ Todos los bloques están en el plano": "✓ Tots els blocs són al pla",
+  "Quedan {0} bloques por colocar": "Queden {0} blocs per col·locar",
+  "Te faltan {0} bloques por colocar en el plano. Usa los botones de colores para añadirlos.": "Et falten {0} blocs per col·locar al pla. Fes servir els botons de colors per afegir-los.",
 };

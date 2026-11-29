@@ -42,10 +42,14 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
   const { subscribe } = useSocket();
   const challengeId = activity.challengeId;
   const isCorrection = activity.mode === 'correction';
+  // Modo aprendizaje: el alumno construye el programa sacando al plano los bloques del ejercicio.
+  const isBuilder = activity.mode === 'learning';
   const modeMeta = ACTIVITY_MODES[activity.mode] || ACTIVITY_MODES.learning;
 
   const [challenge, setChallenge] = useState(null);
   const [blocks, setBlocks] = useState([]);
+  // IDs de los bloques colocados en el plano, en orden (solo en modo aprendizaje; null = todos).
+  const [placedIds, setPlacedIds] = useState(null);
   const [changedBlocksCount, setChangedBlocksCount] = useState(0);
   const [activeBlockId, setActiveBlockId] = useState(null);
   const [selectedBlockId, setSelectedBlockId] = useState(null);
@@ -86,6 +90,22 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
   );
   const selectedBlockText = selectedBlock ? describeBlock(selectedBlock) : '';
 
+  const workBlocks = useMemo(() => {
+    if (!placedIds) return blocks;
+    const byId = new Map(blocks.map((b) => [String(b.id), b]));
+    return placedIds.map((id) => byId.get(String(id))).filter(Boolean);
+  }, [blocks, placedIds]);
+
+  // Bloques que aún no están en el plano, agrupados por tipo (para los botones de la paleta).
+  const palette = useMemo(() => {
+    if (!placedIds) return null;
+    const placed = new Set(placedIds.map(String));
+    const counts = {};
+    for (const b of blocks) if (!placed.has(String(b.id))) counts[b.category] = (counts[b.category] || 0) + 1;
+    return counts;
+  }, [blocks, placedIds]);
+  const pendingBlocks = palette ? Object.values(palette).reduce((sum, n) => sum + n, 0) : 0;
+
   const showToast = useCallback((message, tone = 'indigo') => {
     setToast({ message, tone });
     setTimeout(() => setToast(null), 4500);
@@ -107,8 +127,18 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
         if (!active) return;
         const ch = data.challenge;
         setChallenge(ch);
-        const initial = ch?.latestBlocks?.length ? ch.latestBlocks : ch?.initialBlocks || [];
-        setBlocks(cloneBlocks(initial));
+        if (isBuilder) {
+          const base = cloneBlocks(ch?.initialBlocks || []);
+          const latest = cloneBlocks(ch?.latestBlocks || []);
+          const latestById = new Map(latest.map((b) => [String(b.id), b]));
+          const baseIds = new Set(base.map((b) => String(b.id)));
+          setBlocks(base.map((b) => latestById.get(String(b.id)) || b));
+          setPlacedIds(latest.map((b) => b.id).filter((id) => baseIds.has(String(id))));
+        } else {
+          const initial = ch?.latestBlocks?.length ? ch.latestBlocks : ch?.initialBlocks || [];
+          setBlocks(cloneBlocks(initial));
+          setPlacedIds(null);
+        }
         setChatMessages(data.chatHistory || []);
         setAnalytics(ch ? { behaviorStatus: ch.behaviorStatus || null, attempts: ch.attempts ?? 0 } : null);
         if (data.latestSubmission) {
@@ -131,16 +161,16 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
     return () => {
       active = false;
     };
-  }, [challengeId, activity.status, isCorrection]);
+  }, [challengeId, activity.status, isCorrection, isBuilder]);
 
   // Traza de memoria en vivo (solo con el inspector abierto)
   useEffect(() => {
-    if (!showMemory || !blocks.length) return undefined;
+    if (!showMemory || !workBlocks.length) return undefined;
     let cancelled = false;
     setLoadingTrace(true);
     const timer = setTimeout(async () => {
       try {
-        const res = await api.previewTrace({ challengeId, blocks });
+        const res = await api.previewTrace({ challengeId, blocks: workBlocks });
         if (!cancelled) setMemoryTrace(res?.memoryTrace || null);
       } catch {
         // Vista previa no bloqueante
@@ -152,7 +182,7 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [showMemory, challengeId, blocks]);
+  }, [showMemory, challengeId, workBlocks]);
 
   // Pistas del profesor y cambios de enfoque pedagógico en tiempo real
   useEffect(() => {
@@ -184,7 +214,26 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
   }, [subscribe, user?.id, challengeId, showToast]);
 
   const handleReorder = (nextBlocks) => {
-    setBlocks(nextBlocks);
+    if (placedIds) setPlacedIds(nextBlocks.map((b) => b.id));
+    else setBlocks(nextBlocks);
+    setChangedBlocksCount((c) => c + 1);
+  };
+
+  // Paleta del modo aprendizaje: saca al plano el siguiente bloque pendiente de ese tipo.
+  const handleAddBlock = (category) => {
+    if (!placedIds) return;
+    const placed = new Set(placedIds.map(String));
+    const next = blocks.find((b) => b.category === category && !placed.has(String(b.id)));
+    if (!next) return;
+    setPlacedIds((prev) => [...prev, next.id]);
+    setChangedBlocksCount((c) => c + 1);
+  };
+
+  // ✕ en un bloque: lo devuelve a la paleta.
+  const handleRemoveBlock = (blockId) => {
+    if (!placedIds) return;
+    setPlacedIds((prev) => prev.filter((id) => String(id) !== String(blockId)));
+    if (String(selectedBlockId) === String(blockId)) setSelectedBlockId(null);
     setChangedBlocksCount((c) => c + 1);
   };
 
@@ -196,6 +245,7 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
   const handleResetBlocks = () => {
     if (!challenge?.initialBlocks) return;
     setBlocks(cloneBlocks(challenge.initialBlocks));
+    setPlacedIds(isBuilder ? [] : null);
     setChangedBlocksCount(0);
     setEvaluation(null);
   };
@@ -213,12 +263,16 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
 
   const handleSubmitSolution = async () => {
     if (submitting) return;
+    if (pendingBlocks > 0) {
+      setErrorMsg(tr('Te faltan {0} bloques por colocar en el plano. Usa los botones de colores para añadirlos.', [pendingBlocks]));
+      return;
+    }
     setSubmitting(true);
     setErrorMsg(null);
     try {
       const data = await api.submitSolution({
         challengeId,
-        blocks,
+        blocks: workBlocks,
         viewedCCode: showCCode || viewedCCodeSession,
         changedBlocksCount,
       });
@@ -258,7 +312,7 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
       { id: optimisticId, sender: 'student', message: messageText, createdAt: new Date().toISOString() },
     ]);
     try {
-      const data = await api.sendChat({ challengeId, message: messageText, blocks });
+      const data = await api.sendChat({ challengeId, message: messageText, blocks: workBlocks });
       setChatMessages((prev) => {
         const next = prev.filter((m) => m.id !== optimisticId);
         for (const msg of [data.studentMessage, data.aiMessage]) {
@@ -355,7 +409,10 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
           ) : (
             <>
               <BlockEditor
-                blocks={blocks}
+                blocks={workBlocks}
+                palette={palette}
+                onAddBlock={handleAddBlock}
+                onRemoveBlock={isBuilder ? handleRemoveBlock : undefined}
                 activeBlockId={activeBlockId}
                 changedBlocksCount={changedBlocksCount}
                 submitting={submitting}
@@ -371,7 +428,7 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
               {codeUnlocked ? (
                 <CodeViewer
                   challenge={challenge}
-                  blocks={blocks}
+                  blocks={workBlocks}
                   isOpen={showCCode}
                   activeBlockId={activeBlockId}
                   onToggle={handleToggleCode}

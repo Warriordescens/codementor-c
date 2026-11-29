@@ -16,6 +16,9 @@ export default function BlockEditor({
   onHoverBlock,
   selectedBlockId,
   onSelectBlock,
+  palette = null,
+  onAddBlock,
+  onRemoveBlock,
 }) {
   return (
     <div className="glass-panel flex flex-col rounded-2xl">
@@ -54,6 +57,9 @@ export default function BlockEditor({
         onHoverBlock={onHoverBlock}
         selectedBlockId={selectedBlockId}
         onSelectBlock={onSelectBlock}
+        palette={palette}
+        onAddBlock={onAddBlock}
+        onRemoveBlock={onRemoveBlock}
       />
 
       {/* Footer Actions */}

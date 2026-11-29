@@ -927,7 +927,6 @@ export default {
   "Tu partida se guarda en este navegador.": "Tvoja igra se čuva u ovom pregledaču.",
   "Todavía no hay juegos disponibles.": "Još nema dostupnih igara.",
 
-<<<<<<< HEAD
   // Clasificación del modo juego
   "Clasificación de la clase": "Rang-lista odeljenja",
   "ciclos": "ciklusa",
@@ -940,7 +939,6 @@ export default {
   "Récord histórico de dinero": "Rekord u novcu svih vremena",
   "Pétalos Dorados y ciclos completados": "Zlatne latice i završeni ciklusi",
   "✿ dinero actual · ★ récord histórico · 🌼 pétalos de prestigio y ciclos": "✿ tekući novac · ★ rekord svih vremena · 🌼 latice prestiža i ciklusi",
-=======
   // Copiloto clase de mañana y memoria pedagógica
   "Iniciar sesión": "Prijavi se",
   "Plan para mañana": "Plan za sutra",
@@ -966,5 +964,25 @@ export default {
   "No se pudo generar el plan para mañana.": "Nije moguće generisati plan za sutra.",
   "No se pudo crear el borrador de refuerzo.": "Nije moguće napraviti nacrt vežbe.",
   "Tu mapa de conceptos:": "Tvoja mapa koncepata:",
->>>>>>> 52f7cf367d394f08507812dcf254c3116b5e382b
+  // Diagrama de flujo con estilo del juego
+  "Diagrama": "Dijagram",
+  "Declaración": "Deklaracija",
+  "Condición": "Uslov",
+  "Bucle": "Petlja",
+  "Acción": "Akcija",
+  "Salida": "Izlaz",
+  "SÍ": "DA",
+  "NO": "NE",
+  "HAZ": "RADI",
+  "FIN": "KRAJ",
+  "Haz clic en un bloque para seleccionarlo y preguntar al mentor. Arrastra los bloques para ordenarlos en el plano y usa sus flechas para cambiar el orden del programa.": "Klikni na blok da ga izabereš i pitaš mentora. Prevuci blokove da ih rasporediš i koristi njihove strelice da promeniš redosled programa.",
+  "Mantén el clic derecho (o arrastra sobre una zona vacía) para mover el plano. Arrastra un cable para recolocarlo (doble clic lo devuelve a su sitio).": "Drži desni klik (ili prevuci po praznom delu) da pomeraš platno. Prevuci žicu da je premestiš (dvoklik je vraća na mesto).",
+  // Paleta del modo aprendizaje
+  "Quitar bloque del plano": "Ukloni blok sa platna",
+  "Construye el programa: pulsa los botones de colores para añadir los bloques del ejercicio y quita los que sobren con ✕.": "Napravi program: pritisni dugmad u boji da dodaš blokove zadatka i ukloni višak sa ✕.",
+  "Añadir un bloque de este tipo al plano": "Dodaj blok ove vrste na platno",
+  "No quedan bloques de este tipo": "Nema više blokova ove vrste",
+  "✓ Todos los bloques están en el plano": "✓ Svi blokovi su na platnu",
+  "Quedan {0} bloques por colocar": "Preostalo blokova za postavljanje: {0}",
+  "Te faltan {0} bloques por colocar en el plano. Usa los botones de colores para añadirlos.": "Još treba da postaviš {0} blokova na platno. Koristi dugmad u boji da ih dodaš.",
 };

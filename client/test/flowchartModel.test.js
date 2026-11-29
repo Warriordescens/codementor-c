@@ -51,3 +51,18 @@ test('uses a direct start-to-end path for an empty exercise', () => {
   assert.equal(model.nodes.length, 2);
   assert.ok(edge(model, START_ID, END_ID, ''));
 });
+
+test('supports partially built programs that end in a condition or loop (learning-mode builder)', () => {
+  const lonelyCondition = [{ id: 'c', category: 'condition', indent: 0, label: 'Si nota es {{op}} 85' }];
+  const conditionModel = createFlowchartModel(lonelyCondition);
+  assert.equal(conditionModel.nodes.length, 3);
+  assert.ok(conditionModel.edges.some((e) => e.source === 'flow:block:c' && e.target === END_ID));
+
+  const loopAtEnd = [
+    { id: 'i', category: 'init', indent: 0, label: 'int total = 0;' },
+    { id: 'l', category: 'loop', indent: 0, label: 'Mientras i < 10' },
+  ];
+  const loopModel = createFlowchartModel(loopAtEnd);
+  assert.equal(loopModel.nodes.length, 4);
+  assert.ok(loopModel.edges.some((e) => e.source === START_ID));
+});

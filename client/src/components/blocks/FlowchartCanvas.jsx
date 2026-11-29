@@ -1,11 +1,10 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
   Box,
   Flag,
   GitBranch,
-  GripVertical,
   MessageCircleQuestion,
   Minus,
   Play,
@@ -17,247 +16,177 @@ import {
   Zap,
 } from 'lucide-react';
 import { t as tr } from '../../i18n';
-import { BLOCK_CATEGORY_STYLE, getBlockFieldValue, normalizeBlockFields } from '../../utils/formatters';
+import { getBlockFieldValue, normalizeBlockFields } from '../../utils/formatters';
 import { createFlowchartModel } from './flowchartModel';
 
-const NODE_SIZES = {
-  terminal: { width: 190, height: 66 },
-  process: { width: 330, height: 132 },
-  output: { width: 330, height: 132 },
-  decision: { width: 360, height: 174 },
-  branch: { width: 250, height: 76 },
+/*
+ * Plano de los ejercicios con el mismo estilo que el editor del juego SproutFlow
+ * (client/public/juegos/sproutflow.html): papel cuadriculado, nodos pastel redondeados,
+ * puertos de entrada/salida y cables curvos de madera (verde = sí, rosa = no).
+ */
+
+// Paleta del juego en su modo oscuro (la app es oscura).
+const GAME = {
+  cream: '#272320',
+  cream2: '#332e28',
+  paper: '#2d2824',
+  ink: '#f2e9db',
+  inkSoft: '#b7aa99',
+  chipInk: '#34302a',
+  greenSoft: '#36432f',
+  green: '#8fbf7a',
+  greenDark: '#6fa05c',
+  wood: '#a9865c',
+  rose: '#e6a3a3',
+  loop: '#d08a55',
+  grid: 'rgba(127,200,221,.18)',
+  shadow: '0 2px 0 rgba(0,0,0,.25), 0 6px 18px rgba(0,0,0,.35)',
+  font: '"Nunito","Quicksand","Segoe UI",system-ui,sans-serif',
 };
 
-// Grosor del "canto" que da el efecto de relieve (pseudo 3D).
-const DEPTH = 9;
-
-const CATEGORY_THEME = {
-  init: { edge: '#22d3ee', fill: '#083344', Icon: Box },
-  condition: { edge: '#a78bfa', fill: '#2e1065', Icon: GitBranch },
-  loop: { edge: '#fbbf24', fill: '#451a03', Icon: Repeat },
-  action: { edge: '#818cf8', fill: '#1e1b4b', Icon: Zap },
-  output: { edge: '#34d399', fill: '#022c22', Icon: SquareTerminal },
-  branch: { edge: '#f472b6', fill: '#500724', Icon: Split },
+// Colores de los nodos, como los del juego (inicio verde, condición amarilla, acción azul...).
+const NODE_THEME = {
+  start: { bg: '#8fbf7a', Icon: Play },
+  end: { bg: '#e6a3a3', Icon: Flag },
+  init: { bg: '#cfd8e8', Icon: Box },
+  condition: { bg: '#f2d27a', Icon: GitBranch },
+  loop: { bg: '#f0b48a', Icon: Repeat },
+  action: { bg: '#8fb8e0', Icon: Zap },
+  output: { bg: '#b9a7d6', Icon: SquareTerminal },
+  branch: { bg: '#f5e3a8', Icon: Split },
 };
+
+const CATEGORY_TITLE = {
+  init: 'Declaración',
+  condition: 'Condición',
+  loop: 'Bucle',
+  action: 'Acción',
+  output: 'Salida',
+};
+
 
 const EDGE_STYLE = {
-  Sí: { color: '#34d399', marker: 'flowchart-arrow-yes' },
-  No: { color: '#fb7185', marker: 'flowchart-arrow-no' },
-  Repetir: { color: '#fbbf24', marker: 'flowchart-arrow-loop' },
-  default: { color: '#94a3b8', marker: 'flowchart-arrow' },
+  yes: { color: GAME.greenDark, marker: 'flow-arrow-yes' },
+  no: { color: GAME.rose, marker: 'flow-arrow-no' },
+  loop: { color: GAME.loop, marker: 'flow-arrow-loop' },
+  default: { color: GAME.wood, marker: 'flow-arrow' },
 };
 
-/* ---------- Siluetas: cada tipo de bloque tiene su propia forma ---------- */
+// Anchura de la "columna" del modelo de layout (flowchartModel coloca cada nodo por su borde izquierdo).
+const LAYOUT_COLUMN = 330;
+const NODE_HEIGHT = { terminal: 40, branch: 58, process: 76, output: 76, decision: 80 };
+const MIN_WIDTH = { terminal: 150, branch: 190, process: 220, output: 220, decision: 240 };
+const MAX_WIDTH = 900;
+const TEXT_CHAR = 6.9; // 12px negrita
+const SELECT_CHAR = 6.5; // 11px negrita
 
-const SHAPES = {
-  // Pieza de puzle: muesca arriba y pestaña abajo, encaja con el bloque siguiente.
-  puzzle: (w, h) => {
-    const r = 16;
-    return `M ${r} 0 H 28 C 30 0 31 7 36 7 H 50 C 55 7 56 0 58 0 H ${w - r} Q ${w} 0 ${w} ${r} V ${h - r} Q ${w} ${h} ${w - r} ${h} H 58 C 56 ${h} 55 ${h + 7} 50 ${h + 7} H 36 C 31 ${h + 7} 30 ${h} 28 ${h} H ${r} Q 0 ${h} 0 ${h - r} V ${r} Q 0 0 ${r} 0 Z`;
-  },
-  // Hexágono alargado (símbolo clásico de "preparación" / declaración).
-  hexagon: (w, h) => {
-    const k = 28;
-    const c = 6;
-    return `M ${k + c} 0 H ${w - k - c} Q ${w - k} 0 ${w - k + c * 0.6} ${c} L ${w - c * 0.6} ${h / 2 - c} Q ${w} ${h / 2} ${w - c * 0.6} ${h / 2 + c} L ${w - k + c * 0.6} ${h - c} Q ${w - k} ${h} ${w - k - c} ${h} H ${k + c} Q ${k} ${h} ${k - c * 0.6} ${h - c} L ${c * 0.6} ${h / 2 + c} Q 0 ${h / 2} ${c * 0.6} ${h / 2 - c} L ${k - c * 0.6} ${c} Q ${k} 0 ${k + c} 0 Z`;
-  },
-  // Paralelogramo con esquinas suavizadas (entrada / salida).
-  parallelogram: (w, h) => {
-    const s = 34;
-    const c = 10;
-    return `M ${s + c} 0 H ${w - c} Q ${w} 0 ${w - 3} ${c} L ${w - s + 3} ${h - c} Q ${w - s} ${h} ${w - s - c} ${h} H ${c} Q 0 ${h} 3 ${h - c} L ${s - 3} ${c} Q ${s} 0 ${s + c} 0 Z`;
-  },
-  // Rombo con puntas redondeadas (decisión).
-  diamond: (w, h) => {
-    const cx = w / 2;
-    const cy = h / 2;
-    const t = 0.07;
-    const p = (x1, y1, x2, y2, f) => `${x1 + (x2 - x1) * f} ${y1 + (y2 - y1) * f}`;
-    return `M ${p(cx, 0, w, cy, t)} L ${p(cx, 0, w, cy, 1 - t)} Q ${w} ${cy} ${p(w, cy, cx, h, t)} L ${p(w, cy, cx, h, 1 - t)} Q ${cx} ${h} ${p(cx, h, 0, cy, t)} L ${p(cx, h, 0, cy, 1 - t)} Q 0 ${cy} ${p(0, cy, cx, 0, t)} L ${p(0, cy, cx, 0, 1 - t)} Q ${cx} 0 ${p(cx, 0, w, cy, t)} Z`;
-  },
-  // Octógono (bucle): se distingue del rombo de decisión a primera vista.
-  octagon: (w, h) => {
-    const k = 54;
-    const v = 44;
-    return `M ${k} 0 H ${w - k} L ${w} ${v} V ${h - v} L ${w - k} ${h} H ${k} L 0 ${h - v} V ${v} Z`;
-  },
-  // Cápsula (inicio / fin / rama "si no").
-  pill: (w, h) => {
-    const r = h / 2;
-    return `M ${r} 0 H ${w - r} A ${r} ${r} 0 0 1 ${w - r} ${h} H ${r} A ${r} ${r} 0 0 1 ${r} 0 Z`;
-  },
-};
-
-function hexToRgb(hex) {
-  const value = hex.replace('#', '');
-  return [0, 2, 4].map((offset) => parseInt(value.slice(offset, offset + 2), 16));
+function nodeTheme(node) {
+  if (node.kind === 'terminal') return node.label === 'Inicio' ? NODE_THEME.start : NODE_THEME.end;
+  if (node.kind === 'branch') return NODE_THEME.branch;
+  return NODE_THEME[node.block?.category] || NODE_THEME.action;
 }
-
-function mix(a, b, amount) {
-  const [r1, g1, b1] = hexToRgb(a);
-  const [r2, g2, b2] = hexToRgb(b);
-  const channel = (x, y) => Math.round(x * amount + y * (1 - amount));
-  return `rgb(${channel(r1, r2)}, ${channel(g1, g2)}, ${channel(b1, b2)})`;
-}
-
-function palette({ edge, fill }) {
-  return {
-    edge,
-    faceTop: mix(edge, fill, 0.62),
-    faceBottom: mix(edge, fill, 0.22),
-    side: mix(edge, '#000000', 0.42),
-    sideDark: mix(edge, '#000000', 0.22),
-    rim: mix(edge, '#ffffff', 0.7),
-  };
-}
-
-function Shape3D({ shape, width, height, theme, active, selected }) {
-  const id = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const d = SHAPES[shape](width, height);
-  const colors = palette(theme);
-  let glow = active ? `drop-shadow(0 0 16px ${theme.edge}aa)` : `drop-shadow(0 0 6px ${theme.edge}33)`;
-  if (selected) glow = 'drop-shadow(0 0 3px rgba(255,255,255,0.9)) drop-shadow(0 0 18px rgba(255,255,255,0.35))';
-
-  return (
-    <svg
-      aria-hidden="true"
-      className="pointer-events-none absolute left-0 top-0 overflow-visible transition-[filter] duration-200"
-      width={width}
-      height={height + DEPTH}
-      style={{ filter: `drop-shadow(0 ${DEPTH + 6}px 10px rgba(2,6,23,0.55)) ${glow}` }}
-    >
-      <defs>
-        <linearGradient id={`${id}-face`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={colors.faceTop} />
-          <stop offset="1" stopColor={colors.faceBottom} />
-        </linearGradient>
-        <linearGradient id={`${id}-side`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor={colors.sideDark} />
-          <stop offset="0.5" stopColor={colors.side} />
-          <stop offset="1" stopColor={colors.sideDark} />
-        </linearGradient>
-        <linearGradient id={`${id}-gloss`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ffffff" stopOpacity="0.38" />
-          <stop offset="0.5" stopColor="#ffffff" stopOpacity="0.08" />
-          <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
-        </linearGradient>
-        <clipPath id={`${id}-clip`}>
-          <path d={d} />
-        </clipPath>
-      </defs>
-
-      {/* Canto: copias desplazadas hacia abajo que forman el lateral del bloque */}
-      {Array.from({ length: DEPTH }, (_, index) => (
-        <path key={index} d={d} transform={`translate(0 ${DEPTH - index})`} fill={`url(#${id}-side)`} />
-      ))}
-      <path d={d} transform={`translate(0 ${DEPTH})`} fill="none" stroke="rgba(0,0,0,0.35)" strokeWidth="1" />
-
-      {/* Cara superior */}
-      <path d={d} fill={`url(#${id}-face)`} />
-      <g clipPath={`url(#${id}-clip)`}>
-        <rect x="0" y="0" width={width} height={height * 0.55} fill={`url(#${id}-gloss)`} />
-        <path d={d} transform="translate(0 2)" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="2.5" />
-      </g>
-      <path
-        d={d}
-        fill="none"
-        stroke={selected ? "#ffffff" : colors.rim}
-        strokeOpacity={selected || active ? 0.95 : 0.55}
-        strokeWidth={selected ? 3 : 1.5}
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function shapeFor(node) {
-  const category = node.block?.category;
-  if (node.kind === 'terminal' || node.kind === 'branch') return 'pill';
-  if (node.kind === 'decision') return category === 'loop' ? 'octagon' : 'diamond';
-  if (node.kind === 'output') return 'parallelogram';
-  if (category === 'init') return 'hexagon';
-  return 'puzzle';
-}
-
-const CONTENT_LAYOUT = {
-  puzzle: 'pt-4 pb-3 pl-4 pr-3.5',
-  hexagon: 'py-3.5 px-9',
-  parallelogram: 'py-3.5 px-11',
-  diamond: 'justify-center px-[82px] py-7 text-center',
-  octagon: 'justify-center px-12 py-5 text-center',
-  pill: 'justify-center px-7 py-2',
-};
-
-const TEXT_SHADOW = { textShadow: '0 1px 2px rgba(0,0,0,0.65)' };
 
 function blockTemplate(block) {
   return block.label || String(block.cTemplate || block.c_template || block.template || '').trim();
 }
 
-/* ---------- Tamaño dinámico: la figura se ensancha según el texto ---------- */
-
-const CODE_CHAR_WIDTH = 7.4; // font-mono 12px
-const SELECT_CHAR_WIDTH = 6.9; // font-mono 11px semibold
-const MAX_NODE_WIDTH = 1100;
-
-// Espacio horizontal que cada silueta deja sin texto (padding + puntas de la forma).
-const SHAPE_HORIZONTAL_PADDING = {
-  puzzle: 34,
-  hexagon: 76,
-  parallelogram: 92,
-  diamond: 170,
-  octagon: 100,
-  pill: 60,
-};
-
 function estimateContentWidth(node) {
-  if (node.kind === 'branch') return tr(node.label || 'Si no').length * CODE_CHAR_WIDTH;
+  if (node.kind === 'terminal') return tr(node.label).length * TEXT_CHAR + 30;
+  if (node.kind === 'branch') return tr(node.label || 'Si no').length * TEXT_CHAR;
   const block = node.block;
   if (!block) return 0;
   const fieldsByKey = new Map(normalizeBlockFields(block).map((field) => [field.key, field]));
-
   return String(blockTemplate(block)).split(/(\{\{\w+}})/g).reduce((total, part) => {
     const match = part.match(/^\{\{(\w+)}}$/);
-    if (!match) return total + part.length * CODE_CHAR_WIDTH;
+    if (!match) return total + part.length * TEXT_CHAR;
     const field = fieldsByKey.get(match[1]);
     if (field?.options?.length && block.editable !== false) {
       const longest = Math.max(...field.options.map((option) => String(option.label ?? option.value ?? '').length));
-      return total + longest * SELECT_CHAR_WIDTH + 40; // padding + flecha del desplegable + margen
+      return total + longest * SELECT_CHAR + 34;
     }
-    const value = String(getBlockFieldValue(block, match[1]) || match[1]);
-    return total + value.length * CODE_CHAR_WIDTH + 20;
+    return total + String(getBlockFieldValue(block, match[1]) || match[1]).length * TEXT_CHAR + 16;
   }, 0);
 }
 
 function nodeSize(node) {
-  const base = NODE_SIZES[node.kind] || NODE_SIZES.process;
-  if (node.kind === 'terminal') return base;
-  const needed = Math.ceil(estimateContentWidth(node) + SHAPE_HORIZONTAL_PADDING[shapeFor(node)] + 24);
-  return { width: Math.min(MAX_NODE_WIDTH, Math.max(base.width, needed)), height: base.height };
+  const kind = NODE_HEIGHT[node.kind] ? node.kind : 'process';
+  const width = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH[kind], Math.ceil(estimateContentWidth(node) + 40)));
+  return { width, height: NODE_HEIGHT[kind] };
+}
+
+/** Puertos de salida: las decisiones y bucles tienen dos (sí/no o haz/fin), el resto uno. */
+function hasTwoOutputs(node) {
+  return node.kind === 'decision';
+}
+
+function portPoint(node, pos, size, port) {
+  if (port === 'in') return { x: pos.x + size.width / 2, y: pos.y };
+  const pct = port === 'yes' ? 0.26 : port === 'no' ? 0.74 : 0.5;
+  return { x: pos.x + size.width * pct, y: pos.y + size.height };
+}
+
+function edgePort(edge, source) {
+  if (!hasTwoOutputs(source)) return 'out';
+  return edge.label === 'Sí' ? 'yes' : 'no';
+}
+
+function edgeKind(edge, port) {
+  if (edge.label === 'Repetir') return 'loop';
+  if (port === 'yes') return 'yes';
+  if (port === 'no') return 'no';
+  return 'default';
+}
+
+/**
+ * Cable como en el juego: curva suave hacia abajo o, si vuelve hacia arriba, rodeo por la derecha
+ * con esquinas redondeadas. `bend` es el ajuste del usuario al arrastrar el cable.
+ */
+function wirePath(a, b, bend, sideX) {
+  if (b.y > a.y + 30) {
+    const offset = Number.isFinite(bend) ? bend : 0;
+    const dx = offset / 0.75; // el punto medio de la curva se desplaza 0.75·dx
+    const dy = Math.max(35, (b.y - a.y) * 0.45);
+    return {
+      d: `M ${a.x} ${a.y} C ${a.x + dx} ${a.y + dy}, ${b.x + dx} ${b.y - dy}, ${b.x} ${b.y}`,
+      handle: { x: (a.x + b.x) / 2 + offset, y: (a.y + b.y) / 2, value: offset, min: -Infinity },
+      label: { x: (a.x + b.x) / 2 + offset, y: (a.y + b.y) / 2 },
+    };
+  }
+  const side = Number.isFinite(bend) ? bend : sideX;
+  const r = 16;
+  const topY = Math.max(12, b.y - 40);
+  const d = [
+    `M ${a.x} ${a.y}`,
+    `L ${a.x} ${a.y + 24}`,
+    `Q ${a.x} ${a.y + 24 + r} ${a.x + r} ${a.y + 24 + r}`,
+    `L ${side - r} ${a.y + 24 + r}`,
+    `Q ${side} ${a.y + 24 + r} ${side} ${a.y + 24}`,
+    `L ${side} ${topY + r}`,
+    `Q ${side} ${topY} ${side - r} ${topY}`,
+    `L ${b.x + r} ${topY}`,
+    `Q ${b.x} ${topY} ${b.x} ${topY + r}`,
+    `L ${b.x} ${b.y}`,
+  ].join(' ');
+  const midY = (a.y + 24 + topY) / 2;
+  return { d, handle: { x: side, y: midY, value: side, min: 8 }, label: { x: side, y: midY } };
 }
 
 function renderBlockParts(block, onFieldChange, disabled) {
-  const fields = normalizeBlockFields(block);
-  const fieldsByKey = new Map(fields.map((field) => [field.key, field]));
-
+  const fieldsByKey = new Map(normalizeBlockFields(block).map((field) => [field.key, field]));
   return String(blockTemplate(block)).split(/(\{\{\w+}})/g).map((part, index) => {
     const match = part.match(/^\{\{(\w+)}}$/);
     if (!match) return <span key={index} className="whitespace-pre-wrap">{part}</span>;
-
     const key = match[1];
     const field = fieldsByKey.get(key);
     const value = getBlockFieldValue(block, key);
+    const pill = 'mx-0.5 rounded-lg px-1.5 py-[3px] text-[11px] font-extrabold';
     if (!field?.options?.length || block.editable === false) {
       return (
-        <span
-          key={index}
-          className="mx-0.5 rounded-full bg-slate-950/45 px-2 py-0.5 font-semibold text-white shadow-[inset_0_1px_2px_rgba(0,0,0,0.5)]"
-        >
+        <span key={index} className={pill} style={{ background: 'rgba(255,255,255,.88)', color: GAME.chipInk }}>
           {value || key}
         </span>
       );
     }
-
     return (
       <select
         key={index}
@@ -266,10 +195,11 @@ function renderBlockParts(block, onFieldChange, disabled) {
         onChange={(event) => onFieldChange?.(block.id, key, event.target.value)}
         onPointerDown={(event) => event.stopPropagation()}
         disabled={disabled}
-        className="mx-0.5 cursor-pointer rounded-full border border-white/25 bg-slate-950/60 px-2 py-1 text-[11px] font-semibold text-white shadow-[inset_0_1px_3px_rgba(0,0,0,0.55)] outline-none transition hover:bg-slate-950/80 focus:ring-2 focus:ring-white/50 disabled:opacity-60"
+        className={`${pill} cursor-pointer border-none outline-none focus:ring-2 focus:ring-white/70 disabled:opacity-60`}
+        style={{ background: 'rgba(255,255,255,.88)', color: GAME.chipInk, fontFamily: GAME.font }}
       >
         {field.options.map((option) => (
-          <option key={option.value} value={option.value} className="bg-slate-900 text-slate-100">
+          <option key={option.value} value={option.value}>
             {option.label}
           </option>
         ))}
@@ -278,67 +208,25 @@ function renderBlockParts(block, onFieldChange, disabled) {
   });
 }
 
-/**
- * Calcula el recorrido ortogonal de una flecha. Cada recorrido tiene un tramo "arrastrable"
- * (handle): `axis` indica en qué eje se mueve y `bend` es la coordenada que eligió el usuario
- * (si no hay, se usa la automática).
- */
-function edgePath(edge, source, target, bend) {
-  const sourceSize = source.size;
-  const targetSize = target.size;
-  const sourceCenterX = source.x + sourceSize.width / 2;
-  const targetCenterX = target.x + targetSize.width / 2;
-  const pick = (automatic) => (Number.isFinite(bend) ? bend : automatic);
+function Port({ style }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute z-[3] h-[15px] w-[15px] rounded-full bg-white"
+      style={{ border: `2.5px solid ${GAME.inkSoft}`, ...style }}
+    />
+  );
+}
 
-  if (edge.label === 'Repetir') {
-    const startX = source.x + sourceSize.width;
-    const startY = source.y + sourceSize.height / 2;
-    const endX = target.x + targetSize.width;
-    const endY = target.y + targetSize.height / 2;
-    const routeX = pick(Math.max(startX, endX) + 52);
-    return {
-      d: `M ${startX} ${startY} H ${routeX} V ${endY} H ${endX}`,
-      labelX: routeX,
-      labelY: (startY + endY) / 2,
-      handle: { axis: 'x', x: routeX, y: (startY + endY) / 2, value: routeX },
-    };
-  }
-
-  if (edge.label === 'No') {
-    const startX = source.x + sourceSize.width - 22;
-    const startY = source.y + sourceSize.height / 2 + DEPTH;
-    const endY = target.y;
-    const bendY = pick(Math.max(startY + 28, endY - 28));
-    return {
-      d: `M ${startX} ${startY} V ${bendY} H ${targetCenterX} V ${endY}`,
-      labelX: startX + 18,
-      labelY: startY + 22,
-      handle: { axis: 'y', x: (startX + targetCenterX) / 2, y: bendY, value: bendY },
-    };
-  }
-
-  const startX = sourceCenterX;
-  // Las flechas salen por debajo del canto, no de la cara superior.
-  const startY = source.y + sourceSize.height + DEPTH;
-  const endY = target.y;
-  if (Math.abs(sourceCenterX - targetCenterX) < 2) {
-    // Flecha recta: al arrastrarla de lado se convierte en un desvío rodeando lo que estorbe.
-    const detourX = pick(startX);
-    const midY = (startY + endY) / 2;
-    const d =
-      Math.abs(detourX - startX) < 2
-        ? `M ${startX} ${startY} V ${endY}`
-        : `M ${startX} ${startY} V ${startY + 14} H ${detourX} V ${endY - 14} H ${startX} V ${endY}`;
-    return { d, labelX: detourX + 18, labelY: midY, handle: { axis: 'x', x: detourX, y: midY, value: detourX } };
-  }
-
-  const middleY = pick((startY + endY) / 2);
-  return {
-    d: `M ${startX} ${startY} V ${middleY} H ${targetCenterX} V ${endY}`,
-    labelX: (startX + targetCenterX) / 2,
-    labelY: middleY - 8,
-    handle: { axis: 'y', x: (startX + targetCenterX) / 2, y: middleY, value: middleY },
-  };
+function PortLabel({ left, children }) {
+  return (
+    <span
+      className="pointer-events-none absolute text-[9px] font-extrabold uppercase"
+      style={{ left, bottom: -23, color: GAME.inkSoft }}
+    >
+      {children}
+    </span>
+  );
 }
 
 function FlowNode({
@@ -352,93 +240,31 @@ function FlowNode({
   disabled,
   onFieldChange,
   onMoveBlock,
-  onMoveNode,
+  onDragStart,
+  onKeyMove,
   onHoverBlock,
   onSelectBlock,
+  onRemoveBlock,
+  consumeDragClick,
 }) {
-  const shape = shapeFor(node);
+  const theme = nodeTheme(node);
+  const Icon = theme.Icon;
+  const isTerminal = node.kind === 'terminal';
+  const isStart = isTerminal && node.label === 'Inicio';
+  const isLoop = node.block?.category === 'loop';
+  const title = isTerminal
+    ? tr(node.label)
+    : node.kind === 'branch'
+      ? tr('Si no')
+      : tr(CATEGORY_TITLE[node.block?.category] || 'Acción');
 
-  if (node.kind === 'terminal') {
-    const isStart = node.label === 'Inicio';
-    const TerminalIcon = isStart ? Play : Flag;
-    const theme = isStart ? { edge: '#34d399', fill: '#022c22' } : { edge: '#f472b6', fill: '#500724' };
-    return (
-      <div
-        data-flow-node
-        className="absolute z-10 transition-transform duration-200 hover:-translate-y-1"
-        style={{ left: position.x, top: position.y, width: size.width, height: size.height }}
-      >
-        <Shape3D shape="pill" width={size.width} height={size.height} theme={theme} />
-        <div
-          className="relative flex h-full items-center justify-center gap-2.5 text-sm font-extrabold uppercase tracking-[0.2em] text-white"
-          style={TEXT_SHADOW}
-        >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_2px_4px_rgba(0,0,0,0.35)]">
-            <TerminalIcon className="h-4 w-4" fill={isStart ? 'currentColor' : 'none'} />
-          </span>
-          {tr(node.label)}
-        </div>
-      </div>
-    );
-  }
+  let ring = GAME.shadow;
+  if (active) ring = `0 0 0 4px rgba(255,236,160,.9), 0 0 22px rgba(255,214,102,.9), ${GAME.shadow}`;
+  if (selected) ring = `0 0 0 3px ${GAME.green}, 0 0 0 7px rgba(143,191,122,.35), ${GAME.shadow}`;
 
-  const isBranch = node.kind === 'branch';
-  const theme = CATEGORY_THEME[isBranch ? 'branch' : node.block?.category] || CATEGORY_THEME.action;
-  const centered = shape === 'diamond' || shape === 'octagon';
-  const categoryLabel = isBranch ? tr('RAMA SI NO') : BLOCK_CATEGORY_STYLE[node.block?.category]?.label || '';
-  const CategoryIcon = theme.Icon;
-  const displayLabel = isBranch ? node.label || tr('Si no') : node.label;
-
-  // En el rombo y el octógono los controles van abajo, centrados, para no salirse de la forma.
-  const controls = (
-          <div
-            className={`flex shrink-0 items-center gap-0.5 opacity-70 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 ${
-              centered ? 'justify-center' : 'ml-auto'
-            }`}
-          >
-            <button
-              type="button"
-              aria-label={tr('Mover bloque arriba')}
-              title={tr('Mover bloque arriba')}
-              disabled={disabled || blockIndex <= 0}
-              onClick={() => onMoveBlock(blockIndex, -1)}
-              className="rounded-full p-1 text-white/80 hover:bg-black/25 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
-            >
-              <ArrowUp className="h-3 w-3" />
-            </button>
-            <button
-              type="button"
-              aria-label={tr('Mover bloque abajo')}
-              title={tr('Mover bloque abajo')}
-              disabled={disabled || blockIndex >= blockCount - 1}
-              onClick={() => onMoveBlock(blockIndex, 1)}
-              className="rounded-full p-1 text-white/80 hover:bg-black/25 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
-            >
-              <ArrowDown className="h-3 w-3" />
-            </button>
-            <button
-              type="button"
-              aria-label={tr('Arrastra para mover este bloque en el plano')}
-              title={tr('Arrastra para mover este bloque en el plano')}
-              onPointerDown={(event) => onMoveNode(event, node.id)}
-              onPointerMove={onMoveNode}
-              onPointerUp={onMoveNode}
-              onPointerCancel={onMoveNode}
-              onKeyDown={(event) => {
-                const delta = { ArrowUp: [0, -18], ArrowDown: [0, 18], ArrowLeft: [-18, 0], ArrowRight: [18, 0] }[event.key];
-                if (!delta) return;
-                event.preventDefault();
-                onMoveNode(event, node.id, delta);
-              }}
-              className="flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-full text-white/80 hover:bg-black/25 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white active:cursor-grabbing"
-            >
-              <GripVertical className="h-3.5 w-3.5" />
-            </button>
-          </div>
-  );
-
-  const toggleSelection = (event) => {
-    // Los botones y desplegables del bloque hacen su propia acción; no seleccionan.
+  const selectable = Boolean(node.block);
+  const handleClick = (event) => {
+    if (!selectable || consumeDragClick()) return;
     if (event.target.closest('button, select')) return;
     onSelectBlock?.(selected ? null : node.block.id);
   };
@@ -446,55 +272,117 @@ function FlowNode({
   return (
     <div
       data-flow-node
-      role="button"
-      tabIndex={0}
-      aria-pressed={selected}
-      aria-label={tr('Seleccionar bloque para preguntar al mentor')}
-      className={`group absolute cursor-pointer outline-none transition-transform duration-200 hover:-translate-y-1 focus-visible:-translate-y-1 ${
-        active || selected ? 'z-20 -translate-y-1' : 'z-10'
-      }`}
-      style={{ left: position.x, top: position.y, width: size.width, height: size.height }}
-      onClick={toggleSelection}
+      role={selectable ? 'button' : undefined}
+      tabIndex={selectable ? 0 : undefined}
+      aria-pressed={selectable ? selected : undefined}
+      aria-label={selectable ? tr('Seleccionar bloque para preguntar al mentor') : undefined}
+      className={`group absolute select-none rounded-[14px] outline-none transition-[transform,box-shadow] duration-150 hover:-translate-y-px ${
+        active || selected ? 'z-20' : 'z-10'
+      } ${selectable ? 'cursor-pointer' : ''}`}
+      style={{
+        left: position.x,
+        top: position.y,
+        width: size.width,
+        height: size.height,
+        background: theme.bg,
+        color: GAME.chipInk,
+        border: '2px solid rgba(255,255,255,.65)',
+        boxShadow: ring,
+        fontFamily: GAME.font,
+      }}
+      onClick={handleClick}
+      onPointerDown={(event) => onDragStart(event, node.id)}
       onKeyDown={(event) => {
-        if ((event.key === 'Enter' || event.key === ' ') && event.target === event.currentTarget) {
+        if (event.target !== event.currentTarget) return;
+        const delta = { ArrowUp: [0, -18], ArrowDown: [0, 18], ArrowLeft: [-18, 0], ArrowRight: [18, 0] }[event.key];
+        if (delta) {
+          event.preventDefault();
+          onKeyMove(node.id, delta);
+        } else if (selectable && (event.key === 'Enter' || event.key === ' ')) {
           event.preventDefault();
           onSelectBlock?.(selected ? null : node.block.id);
         }
       }}
-      onMouseEnter={() => onHoverBlock?.(node.block.id)}
-      onMouseLeave={() => onHoverBlock?.(null)}
-      onFocus={() => onHoverBlock?.(node.block.id)}
+      onMouseEnter={() => node.block && onHoverBlock?.(node.block.id)}
+      onMouseLeave={() => node.block && onHoverBlock?.(null)}
     >
-      <Shape3D shape={shape} width={size.width} height={size.height} theme={theme} active={active} selected={selected} />
       {selected && (
-        <span className="pointer-events-none absolute -top-3.5 left-1/2 z-30 inline-flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-white/70 bg-slate-950 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-lg">
+        <span
+          className="pointer-events-none absolute -top-3 left-1/2 z-30 inline-flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-extrabold text-white"
+          style={{ background: GAME.greenDark, boxShadow: GAME.shadow }}
+        >
           <MessageCircleQuestion className="h-3 w-3" />
           {tr('Seleccionado · pregunta en el chat')}
         </span>
       )}
 
-      <div className={`relative flex h-full flex-col text-white ${CONTENT_LAYOUT[shape]}`} style={TEXT_SHADOW}>
-        <div className={`flex min-w-0 items-center gap-2 ${centered ? 'justify-center' : ''}`}>
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_2px_4px_rgba(0,0,0,0.35)]">
-            <CategoryIcon className="h-3.5 w-3.5" />
-          </span>
-          <span className="truncate text-[10px] font-extrabold tracking-[0.14em] text-white/90">{categoryLabel}</span>
-          {!centered && controls}
+      <div className={`flex h-full flex-col ${isTerminal ? 'justify-center px-3' : 'px-[9px] pb-[9px] pt-[7px]'}`}>
+        <div className={`flex min-w-0 items-center gap-[5px] ${isTerminal ? 'justify-center' : ''} cursor-grab active:cursor-grabbing`}>
+          <Icon className="h-3.5 w-3.5 shrink-0" fill={isStart ? 'currentColor' : 'none'} />
+          <span className={`truncate font-extrabold ${isTerminal ? 'text-[12.5px]' : 'flex-1 text-[11.5px]'}`}>{title}</span>
+          {!isTerminal && blockIndex >= 0 && (
+            <span className="flex shrink-0 items-center opacity-45 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+              <button
+                type="button"
+                aria-label={tr('Mover bloque arriba')}
+                title={tr('Mover bloque arriba')}
+                disabled={disabled || blockIndex <= 0}
+                onClick={() => onMoveBlock(blockIndex, -1)}
+                className="rounded p-0.5 hover:bg-black/10 disabled:cursor-not-allowed disabled:opacity-30"
+              >
+                <ArrowUp className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                aria-label={tr('Mover bloque abajo')}
+                title={tr('Mover bloque abajo')}
+                disabled={disabled || blockIndex >= blockCount - 1}
+                onClick={() => onMoveBlock(blockIndex, 1)}
+                className="rounded p-0.5 hover:bg-black/10 disabled:cursor-not-allowed disabled:opacity-30"
+              >
+                <ArrowDown className="h-3 w-3" />
+              </button>
+              {onRemoveBlock && (
+                <button
+                  type="button"
+                  aria-label={tr('Quitar bloque del plano')}
+                  title={tr('Quitar bloque del plano')}
+                  disabled={disabled}
+                  onClick={() => onRemoveBlock(node.block.id)}
+                  className="rounded px-1 text-[11px] font-extrabold hover:bg-black/10 disabled:opacity-30"
+                >
+                  ✕
+                </button>
+              )}
+            </span>
+          )}
         </div>
-        <div
-          className={`flex min-h-0 min-w-0 flex-1 items-center justify-center font-mono text-[12px] font-medium leading-relaxed ${
-            isBranch ? 'mt-0.5' : 'my-1.5'
-          }`}
-        >
-          <div className="flex flex-wrap items-center justify-center gap-y-1.5 break-words">
-            {isBranch ? displayLabel : renderBlockParts(node.block, onFieldChange, disabled)}
+        {!isTerminal && (
+          <div className="mt-1 flex min-h-0 flex-1 flex-wrap items-center gap-y-1 text-[12px] font-bold leading-snug">
+            {node.kind === 'branch' ? tr(node.label || 'Si no') : renderBlockParts(node.block, onFieldChange, disabled)}
           </div>
-        </div>
-        {centered && controls}
+        )}
       </div>
+
+      {/* Puertos como en el juego: entrada arriba, salida(s) abajo */}
+      {!isStart && <Port style={{ top: -9, left: '50%', marginLeft: -7 }} />}
+      {node.label !== 'Fin' &&
+        (hasTwoOutputs(node) ? (
+          <>
+            <Port style={{ bottom: -9, left: '26%', marginLeft: -7 }} />
+            <Port style={{ bottom: -9, left: '74%', marginLeft: -7 }} />
+            <PortLabel left="calc(26% + 10px)">{isLoop ? tr('HAZ') : tr('SÍ')}</PortLabel>
+            <PortLabel left="calc(74% + 10px)">{isLoop ? tr('FIN') : tr('NO')}</PortLabel>
+          </>
+        ) : (
+          <Port style={{ bottom: -9, left: '50%', marginLeft: -7 }} />
+        ))}
     </div>
   );
 }
+
+const pillButton =
+  'inline-flex items-center gap-1 rounded-full px-3 py-[6px] text-[12px] font-bold transition hover:-translate-y-px hover:brightness-110 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40';
 
 export default function FlowchartCanvas({
   blocks = [],
@@ -505,29 +393,32 @@ export default function FlowchartCanvas({
   onHoverBlock,
   selectedBlockId = null,
   onSelectBlock,
+  palette = null,
+  onAddBlock,
+  onRemoveBlock,
 }) {
   const model = useMemo(() => createFlowchartModel(blocks), [blocks]);
   const [positions, setPositions] = useState({});
   const [zoom, setZoom] = useState(1);
   const [panning, setPanning] = useState(false);
-  // Recolocación manual de flechas: coordenada elegida por el usuario para el tramo arrastrable.
   const [edgeBends, setEdgeBends] = useState({});
   const [hoveredEdgeId, setHoveredEdgeId] = useState(null);
   const [draggingEdgeId, setDraggingEdgeId] = useState(null);
-  const edgeDragRef = useRef(null);
   const dragRef = useRef(null);
+  const draggedRef = useRef(false);
+  const edgeDragRef = useRef(null);
   const panRef = useRef(null);
   const scrollRef = useRef(null);
+
   const sizeById = useMemo(() => new Map(model.nodes.map((node) => [node.id, nodeSize(node)])), [model.nodes]);
-  // Posición por defecto: si la figura se ensancha, crece hacia los dos lados para mantener su centro
-  // (así las flechas verticales siguen rectas).
+  // Todos los nodos de una misma sangría comparten centro, así los cables rectos bajan en vertical.
   const defaultPositions = useMemo(
     () =>
       Object.fromEntries(
         model.nodes.map((node) => {
-          const base = NODE_SIZES[node.kind] || NODE_SIZES.process;
-          const extra = sizeById.get(node.id).width - base.width;
-          return [node.id, { x: Math.max(12, node.x - extra / 2), y: node.y }];
+          const left = node.kind === 'terminal' ? node.x - 55 : node.x;
+          const center = left + LAYOUT_COLUMN / 2;
+          return [node.id, { x: Math.max(12, center - sizeById.get(node.id).width / 2), y: node.y }];
         })
       ),
     [model.nodes, sizeById]
@@ -536,52 +427,87 @@ export default function FlowchartCanvas({
     () => Object.fromEntries(model.nodes.map((node) => [node.id, positions[node.id] || defaultPositions[node.id]])),
     [model.nodes, positions, defaultPositions]
   );
-  const boardWidth = Math.max(
-    model.width,
-    ...model.nodes.map((node) => visiblePositions[node.id].x + sizeById.get(node.id).width + 120)
-  );
+  const nodeById = new Map(model.nodes.map((node) => [node.id, node]));
+  const indexById = new Map(blocks.map((block, index) => [`flow:block:${String(block.id ?? index)}`, index]));
+  const rightEdge = Math.max(0, ...model.nodes.map((node) => visiblePositions[node.id].x + sizeById.get(node.id).width));
+
+  // Recorrido de cada cable (también se usa para el agarre al arrastrarlo).
+  let backEdgeCount = 0;
+  let farthestSide = rightEdge;
+  const edgeRoutes = model.edges.flatMap((edge) => {
+    const source = nodeById.get(edge.source);
+    const target = nodeById.get(edge.target);
+    if (!source || !target) return [];
+    const port = edgePort(edge, source);
+    const a = portPoint(source, visiblePositions[source.id], sizeById.get(source.id), port);
+    const b = portPoint(target, visiblePositions[target.id], sizeById.get(target.id), 'in');
+    let sideX = 0;
+    if (!(b.y > a.y + 30)) {
+      // Cable de vuelta: rodea por la derecha solo los bloques que quedan entre origen y destino.
+      const between = model.nodes.filter((node) => {
+        const top = visiblePositions[node.id].y;
+        return top + sizeById.get(node.id).height >= b.y - 40 && top <= a.y + 40;
+      });
+      const right = Math.max(...between.map((node) => visiblePositions[node.id].x + sizeById.get(node.id).width));
+      sideX = right + 45 + backEdgeCount++ * 22;
+      farthestSide = Math.max(farthestSide, Number.isFinite(edgeBends[edge.id]) ? edgeBends[edge.id] : sideX);
+    }
+    return [{ edge, kind: edgeKind(edge, port), route: wirePath(a, b, edgeBends[edge.id], sideX) }];
+  });
+
+  const boardWidth = Math.max(model.width, rightEdge + 160, farthestSide + 120);
   const boardHeight = Math.max(
     model.height,
     ...model.nodes.map((node) => visiblePositions[node.id].y + sizeById.get(node.id).height + 100)
   );
-  const nodeById = new Map(model.nodes.map((node) => [node.id, node]));
-  const indexById = new Map(blocks.map((block, index) => [`flow:block:${String(block.id ?? index)}`, index]));
 
-  const handleNodeMove = (event, nodeId, keyboardDelta) => {
-    if (keyboardDelta) {
-      setPositions((current) => {
-        const position = current[nodeId] || defaultPositions[nodeId];
-        return { ...current, [nodeId]: { x: Math.max(12, position.x + keyboardDelta[0]), y: Math.max(12, position.y + keyboardDelta[1]) } };
-      });
-      return;
-    }
-
-    if (event.type === 'pointerdown') {
-      // Solo el botón izquierdo arrastra nodos; el derecho/central sube al contenedor para mover el fondo.
-      if (event.button !== 0) return;
-      event.preventDefault();
-      event.stopPropagation();
-      event.currentTarget.setPointerCapture(event.pointerId);
-      const position = visiblePositions[nodeId];
-      dragRef.current = { nodeId, pointerId: event.pointerId, x: event.clientX, y: event.clientY, position };
-      return;
-    }
-
-    if (event.type === 'pointermove' && dragRef.current?.pointerId === event.pointerId) {
+  // --- Arrastrar nodos (desde cualquier punto del nodo, como en el juego) ---
+  const handleDragStart = (event, nodeId) => {
+    if (event.button !== 0 || event.target.closest('button, select')) return;
+    event.stopPropagation();
+    dragRef.current = { nodeId, pointerId: event.pointerId, x: event.clientX, y: event.clientY, position: visiblePositions[nodeId], moved: false };
+    draggedRef.current = false;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const target = event.currentTarget;
+    const move = (ev) => {
       const drag = dragRef.current;
-      const dx = (event.clientX - drag.x) / zoom;
-      const dy = (event.clientY - drag.y) / zoom;
+      if (!drag || drag.pointerId !== ev.pointerId) return;
+      const dx = (ev.clientX - drag.x) / zoom;
+      const dy = (ev.clientY - drag.y) / zoom;
+      if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+      drag.moved = true;
       setPositions((current) => ({
         ...current,
         [drag.nodeId]: { x: Math.max(12, drag.position.x + dx), y: Math.max(12, drag.position.y + dy) },
       }));
-      return;
-    }
-
-    if (event.type === 'pointerup' || event.type === 'pointercancel') dragRef.current = null;
+    };
+    const up = (ev) => {
+      if (dragRef.current?.pointerId !== ev.pointerId) return;
+      draggedRef.current = dragRef.current.moved;
+      dragRef.current = null;
+      target.removeEventListener('pointermove', move);
+      target.removeEventListener('pointerup', up);
+      target.removeEventListener('pointercancel', up);
+    };
+    target.addEventListener('pointermove', move);
+    target.addEventListener('pointerup', up);
+    target.addEventListener('pointercancel', up);
   };
 
-  // Mover el fondo: clic derecho o central en cualquier punto, o clic izquierdo sobre una zona vacía.
+  // Tras arrastrar un nodo, el clic que llega al soltar no debe seleccionarlo.
+  const consumeDragClick = () => {
+    const dragged = draggedRef.current;
+    draggedRef.current = false;
+    return dragged;
+  };
+
+  const handleKeyMove = (nodeId, delta) =>
+    setPositions((current) => {
+      const position = current[nodeId] || defaultPositions[nodeId];
+      return { ...current, [nodeId]: { x: Math.max(12, position.x + delta[0]), y: Math.max(12, position.y + delta[1]) } };
+    });
+
+  // --- Mover el fondo: clic derecho/central en cualquier punto o izquierdo en zona vacía ---
   const handlePanStart = (event) => {
     const onEmptyArea = event.button === 0 && !event.target.closest('[data-flow-node], [data-flow-edge]');
     if (event.button !== 2 && event.button !== 1 && !onEmptyArea) return;
@@ -604,35 +530,34 @@ export default function FlowchartCanvas({
   const handlePanMove = (event) => {
     const pan = panRef.current;
     if (!pan || pan.pointerId !== event.pointerId) return;
-    const container = scrollRef.current;
     if (Math.abs(event.clientX - pan.x) + Math.abs(event.clientY - pan.y) > 4) pan.moved = true;
-    container.scrollLeft = pan.scrollLeft - (event.clientX - pan.x);
-    container.scrollTop = pan.scrollTop - (event.clientY - pan.y);
+    scrollRef.current.scrollLeft = pan.scrollLeft - (event.clientX - pan.x);
+    scrollRef.current.scrollTop = pan.scrollTop - (event.clientY - pan.y);
   };
 
   const handlePanEnd = (event) => {
     const pan = panRef.current;
     if (!pan || pan.pointerId !== event.pointerId) return;
-    // Un clic simple (sin arrastrar) en una zona vacía quita la selección del bloque.
     if (pan.onEmptyArea && !pan.moved && event.type === 'pointerup') onSelectBlock?.(null);
     panRef.current = null;
     setPanning(false);
   };
 
+  // --- Recolocar cables arrastrándolos ---
   const handleEdgePointerDown = (event, edgeId, handle) => {
     if (event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
-    edgeDragRef.current = { edgeId, axis: handle.axis, start: handle.value, pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+    edgeDragRef.current = { edgeId, start: handle.value, min: handle.min, pointerId: event.pointerId, x: event.clientX };
     setDraggingEdgeId(edgeId);
   };
 
   const handleEdgePointerMove = (event) => {
     const drag = edgeDragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
-    const delta = drag.axis === 'x' ? (event.clientX - drag.x) / zoom : (event.clientY - drag.y) / zoom;
-    setEdgeBends((current) => ({ ...current, [drag.edgeId]: Math.max(8, Math.round(drag.start + delta)) }));
+    const next = Math.round(drag.start + (event.clientX - drag.x) / zoom);
+    setEdgeBends((current) => ({ ...current, [drag.edgeId]: Math.max(drag.min, next) }));
   };
 
   const handleEdgePointerUp = (event) => {
@@ -656,19 +581,7 @@ export default function FlowchartCanvas({
     onReorder?.(reordered);
   };
 
-  // Recorridos de todas las flechas: se usan en la capa de líneas (debajo) y en la de etiquetas (encima).
-  const edgeRoutes = model.edges.flatMap((edge) => {
-    const source = nodeById.get(edge.source);
-    const target = nodeById.get(edge.target);
-    if (!source || !target) return [];
-    const route = edgePath(
-      edge,
-      { ...source, ...visiblePositions[source.id], size: sizeById.get(source.id) },
-      { ...target, ...visiblePositions[target.id], size: sizeById.get(target.id) },
-      edgeBends[edge.id]
-    );
-    return [{ edge, route }];
-  });
+  const pending = palette ? Object.values(palette).reduce((sum, n) => sum + n, 0) : 0;
 
   const resetLayout = () => {
     setPositions({});
@@ -677,194 +590,227 @@ export default function FlowchartCanvas({
   };
 
   return (
-    <section className="space-y-3 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-700/70 bg-slate-950/45 px-3 py-2">
-        <div className="max-w-3xl space-y-0.5 text-[11px] leading-relaxed text-slate-400">
-          <p>{tr('El rombo representa una decisión y las flechas muestran el recorrido. Arrastra los nodos para organizarlos; usa las flechas del bloque para cambiar el orden del programa.')}</p>
-          <p className="text-slate-500">{tr('Mantén el clic derecho (o arrastra sobre una zona vacía) para mover el plano.')}</p>
-          <p className="text-slate-500">
-            {tr('Haz clic en un bloque para seleccionarlo y preguntar al mentor. Arrastra una flecha para recolocarla (doble clic la devuelve a su sitio).')}
-          </p>
-        </div>
-        <div className="flex items-center gap-1.5">
+    <section className="p-4" style={{ fontFamily: GAME.font }}>
+      <div className="overflow-hidden rounded-2xl" style={{ background: GAME.cream, color: GAME.ink, boxShadow: GAME.shadow }}>
+        {/* Barra superior (como la barra de programa del juego) */}
+        <div
+          className="flex flex-wrap items-center gap-[7px] px-3 py-[9px]"
+          style={{ background: GAME.cream2, borderBottom: '1px solid rgba(201,166,123,.3)' }}
+        >
+          <span className="text-[12px] font-extrabold" style={{ color: GAME.inkSoft }}>
+            {tr('Diagrama')}
+          </span>
+          <span className="flex-1" />
           <button
             type="button"
             aria-label={tr('Alejar diagrama')}
             title={tr('Alejar diagrama')}
             onClick={() => setZoom((value) => Math.max(0.55, Number((value - 0.1).toFixed(2))))}
             disabled={zoom <= 0.55}
-            className="rounded-lg border border-slate-700 p-1.5 text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+            className={pillButton}
+            style={{ background: GAME.paper, color: GAME.ink, boxShadow: GAME.shadow }}
           >
-            <Minus className="h-4 w-4" />
+            <Minus className="h-3.5 w-3.5" />
           </button>
-          <span className="w-12 text-center text-[10px] font-semibold tabular-nums text-slate-400">{Math.round(zoom * 100)}%</span>
+          <span className="w-11 text-center text-[11px] font-extrabold tabular-nums" style={{ color: GAME.inkSoft }}>
+            {Math.round(zoom * 100)}%
+          </span>
           <button
             type="button"
             aria-label={tr('Acercar diagrama')}
             title={tr('Acercar diagrama')}
             onClick={() => setZoom((value) => Math.min(1.35, Number((value + 0.1).toFixed(2))))}
             disabled={zoom >= 1.35}
-            className="rounded-lg border border-slate-700 p-1.5 text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+            className={pillButton}
+            style={{ background: GAME.paper, color: GAME.ink, boxShadow: GAME.shadow }}
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
             onClick={resetLayout}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2 py-1.5 text-[10px] font-medium text-slate-300 hover:bg-slate-800"
+            className={pillButton}
+            style={{ background: GAME.green, color: '#2f4326', boxShadow: GAME.shadow }}
           >
             <RotateCcw className="h-3.5 w-3.5" /> {tr('Restablecer plano')}
           </button>
         </div>
-      </div>
 
-      <div
-        ref={scrollRef}
-        className={`max-h-[70vh] select-none overflow-auto rounded-2xl border border-slate-700/80 bg-slate-950/65 shadow-inner ${
-          panning ? 'cursor-grabbing' : 'cursor-grab'
-        }`}
-        onPointerDown={handlePanStart}
-        onPointerMove={handlePanMove}
-        onPointerUp={handlePanEnd}
-        onPointerCancel={handlePanEnd}
-        onContextMenu={(event) => event.preventDefault()}
-      >
-        <div style={{ width: boardWidth * zoom, height: boardHeight * zoom }}>
-          <div
-            className="relative origin-top-left bg-ide-grid"
-            style={{ width: boardWidth, height: boardHeight, transform: `scale(${zoom})` }}
-          >
-            <svg
-              aria-label={tr('Conexiones del diagrama de flujo')}
-              role="img"
-              className="pointer-events-none absolute inset-0 z-0 overflow-visible"
-              width={boardWidth}
-              height={boardHeight}
-              viewBox={`0 0 ${boardWidth} ${boardHeight}`}
-            >
-              <defs>
-                {Object.values(EDGE_STYLE).map(({ color, marker }) => (
-                  <marker key={marker} id={marker} markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto">
-                    <path d="M 1 1 L 9 5 L 1 9 L 3 5 z" fill={color} />
-                  </marker>
-                ))}
-              </defs>
-              {edgeRoutes.map(({ edge, route }) => {
-                const highlighted = hoveredEdgeId === edge.id || draggingEdgeId === edge.id;
-                const cursor = route.handle.axis === 'x' ? 'ew-resize' : 'ns-resize';
-                const edgeHandlers = {
-                  'data-flow-edge': true,
-                  onPointerDown: (event) => handleEdgePointerDown(event, edge.id, route.handle),
-                  onPointerMove: handleEdgePointerMove,
-                  onPointerUp: handleEdgePointerUp,
-                  onPointerCancel: handleEdgePointerUp,
-                  onPointerEnter: () => setHoveredEdgeId(edge.id),
-                  onPointerLeave: () => setHoveredEdgeId((current) => (current === edge.id ? null : current)),
-                  onDoubleClick: () => resetEdge(edge.id),
-                };
-                const isLoop = edge.label === 'Repetir';
-                const style = EDGE_STYLE[edge.label] || EDGE_STYLE.default;
+        {/* Pista y leyenda (como el aviso y la paleta de nodos del juego) */}
+        <div className="space-y-2 px-3 py-[9px]" style={{ background: GAME.cream2 }}>
+          <div className="rounded-xl px-[11px] py-[9px] text-[12px] font-semibold leading-relaxed" style={{ background: GAME.greenSoft, color: GAME.ink }}>
+            {palette && (
+              <>
+                <strong>{tr('Construye el programa: pulsa los botones de colores para añadir los bloques del ejercicio y quita los que sobren con ✕.')}</strong>{' '}
+              </>
+            )}
+            {tr('Haz clic en un bloque para seleccionarlo y preguntar al mentor. Arrastra los bloques para ordenarlos en el plano y usa sus flechas para cambiar el orden del programa.')}{' '}
+            <span style={{ color: GAME.inkSoft }}>
+              {tr('Mantén el clic derecho (o arrastra sobre una zona vacía) para mover el plano. Arrastra un cable para recolocarlo (doble clic lo devuelve a su sitio).')}
+            </span>
+          </div>
+          {/* Paleta (solo modo aprendizaje): cada botón saca al plano el siguiente bloque de ese tipo.
+              En corrección no se muestra: allí los bloques ya están todos y solo se arreglan. */}
+          {palette && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {Object.entries(CATEGORY_TITLE).map(([key, label]) => {
+                const { bg, Icon } = NODE_THEME[key];
+                const left = palette[key] || 0;
                 return (
-                  <g key={edge.id}>
-                    <path
-                      d={route.d}
-                      fill="none"
-                      stroke={style.color}
-                      strokeOpacity={highlighted ? 0.4 : 0.18}
-                      strokeWidth={highlighted ? 10 : 7}
-                      strokeLinejoin="round"
-                    />
-                    <path
-                      d={route.d}
-                      fill="none"
-                      stroke={style.color}
-                      strokeWidth={(isLoop ? 2.5 : 2) + (highlighted ? 1 : 0)}
-                      strokeLinejoin="round"
-                      strokeDasharray={isLoop ? '7 5' : undefined}
-                      markerEnd={`url(#${style.marker})`}
-                    />
-                    {/* Zona de agarre invisible, más ancha que la línea para que sea fácil cogerla */}
-                    <path
-                      {...edgeHandlers}
-                      d={route.d}
-                      fill="none"
-                      stroke="transparent"
-                      strokeWidth="16"
-                      style={{ pointerEvents: 'stroke', cursor }}
-                    >
-                      <title>{tr('Arrastra para recolocar la flecha · doble clic para restablecerla')}</title>
-                    </path>
-                    {highlighted && (
-                      <circle
-                        {...edgeHandlers}
-                        cx={route.handle.x}
-                        cy={route.handle.y}
-                        r="7"
-                        fill="#f8fafc"
-                        stroke={style.color}
-                        strokeWidth="3"
-                        style={{ pointerEvents: 'all', cursor }}
-                      />
-                    )}
-                  </g>
+                  <button
+                    key={key}
+                    type="button"
+                    disabled={left === 0 || submitting}
+                    onClick={() => onAddBlock?.(key)}
+                    title={left ? tr('Añadir un bloque de este tipo al plano') : tr('No quedan bloques de este tipo')}
+                    className="inline-flex items-center gap-1 rounded-full px-[11px] py-[5px] text-[11.5px] font-extrabold transition hover:-translate-y-px hover:brightness-105 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-[.38] disabled:grayscale-[.6] disabled:hover:translate-y-0"
+                    style={{ background: bg, color: GAME.chipInk, border: '2px solid rgba(255,255,255,.6)', boxShadow: GAME.shadow }}
+                  >
+                    <Plus className="h-3 w-3" />
+                    <Icon className="h-3 w-3" /> {tr(label)}
+                    <span className="ml-0.5 rounded-full px-1.5 text-[10px]" style={{ background: 'rgba(255,255,255,.7)' }}>
+                      {left}
+                    </span>
+                  </button>
                 );
               })}
-            </svg>
+              <span className="ml-1 text-[11px] font-bold" style={{ color: GAME.inkSoft }}>
+                {pending === 0
+                  ? tr('✓ Todos los bloques están en el plano')
+                  : tr('Quedan {0} bloques por colocar', [pending])}
+              </span>
+            </div>
+          )}
+        </div>
 
-            {model.nodes.map((node) => (
-              <FlowNode
-                key={node.id}
-                node={node}
-                position={visiblePositions[node.id]}
-                size={sizeById.get(node.id)}
-                blockIndex={indexById.get(node.id) ?? -1}
-                blockCount={blocks.length}
-                active={node.block?.id === activeBlockId}
-                selected={node.block != null && String(node.block.id) === String(selectedBlockId)}
-                disabled={submitting}
-                onFieldChange={onFieldChange}
-                onMoveBlock={moveBlock}
-                onMoveNode={handleNodeMove}
-                onHoverBlock={onHoverBlock}
-                onSelectBlock={onSelectBlock}
-              />
-            ))}
-
-            {/* Etiquetas de las flechas (Sí / No / Repetir) en una capa por encima de los bloques
-                para que nunca queden tapadas. No capturan el ratón. */}
-            <svg
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 z-40 overflow-visible"
-              width={boardWidth}
-              height={boardHeight}
-              viewBox={`0 0 ${boardWidth} ${boardHeight}`}
-            >
-              {edgeRoutes
-                .filter(({ edge }) => edge.label)
-                .map(({ edge, route }) => {
-                  const style = EDGE_STYLE[edge.label] || EDGE_STYLE.default;
-                  const labelText = tr(edge.label);
-                  const labelWidth = labelText.length * 7 + 18;
+        {/* Lienzo: papel cuadriculado */}
+        <div
+          ref={scrollRef}
+          className={`max-h-[70vh] select-none overflow-auto ${panning ? 'cursor-grabbing' : 'cursor-grab'}`}
+          style={{
+            backgroundColor: GAME.paper,
+            backgroundImage: `linear-gradient(${GAME.grid} 1px, transparent 1px), linear-gradient(90deg, ${GAME.grid} 1px, transparent 1px)`,
+            backgroundSize: `${24 * zoom}px ${24 * zoom}px`,
+          }}
+          onPointerDown={handlePanStart}
+          onPointerMove={handlePanMove}
+          onPointerUp={handlePanEnd}
+          onPointerCancel={handlePanEnd}
+          onContextMenu={(event) => event.preventDefault()}
+        >
+          <div style={{ width: boardWidth * zoom, height: boardHeight * zoom }}>
+            <div className="relative origin-top-left" style={{ width: boardWidth, height: boardHeight, transform: `scale(${zoom})` }}>
+              <svg
+                aria-label={tr('Conexiones del diagrama de flujo')}
+                role="img"
+                className="pointer-events-none absolute inset-0 z-0 overflow-visible"
+                width={boardWidth}
+                height={boardHeight}
+                viewBox={`0 0 ${boardWidth} ${boardHeight}`}
+              >
+                <defs>
+                  {Object.values(EDGE_STYLE).map(({ color, marker }) => (
+                    <marker key={marker} id={marker} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                      <path d="M0,1 L9,5 L0,9 z" fill={color} />
+                    </marker>
+                  ))}
+                </defs>
+                {edgeRoutes.map(({ edge, kind, route }) => {
+                  const style = EDGE_STYLE[kind];
                   const highlighted = hoveredEdgeId === edge.id || draggingEdgeId === edge.id;
+                  const handlers = {
+                    'data-flow-edge': true,
+                    onPointerDown: (event) => handleEdgePointerDown(event, edge.id, route.handle),
+                    onPointerMove: handleEdgePointerMove,
+                    onPointerUp: handleEdgePointerUp,
+                    onPointerCancel: handleEdgePointerUp,
+                    onPointerEnter: () => setHoveredEdgeId(edge.id),
+                    onPointerLeave: () => setHoveredEdgeId((current) => (current === edge.id ? null : current)),
+                    onDoubleClick: () => resetEdge(edge.id),
+                  };
                   return (
-                    <g key={edge.id} style={{ filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.6))' }}>
-                      <rect
-                        x={route.labelX - labelWidth / 2}
-                        y={route.labelY - 11}
-                        width={labelWidth}
-                        height={20}
-                        rx={10}
-                        fill="#020617"
+                    <g key={edge.id}>
+                      <path
+                        d={route.d}
+                        fill="none"
                         stroke={style.color}
-                        strokeWidth={highlighted ? 2 : 1.25}
+                        strokeWidth={highlighted ? 3.5 : 2.5}
+                        strokeLinecap="round"
+                        markerEnd={`url(#${style.marker})`}
                       />
-                      <text x={route.labelX} y={route.labelY + 3} textAnchor="middle" fill={style.color} className="text-[11px] font-bold">
-                        {labelText}
-                      </text>
+                      <path
+                        {...handlers}
+                        d={route.d}
+                        fill="none"
+                        stroke="transparent"
+                        strokeWidth="16"
+                        style={{ pointerEvents: 'stroke', cursor: 'ew-resize' }}
+                      >
+                        <title>{tr('Arrastra para recolocar la flecha · doble clic para restablecerla')}</title>
+                      </path>
+                      {highlighted && (
+                        <circle
+                          {...handlers}
+                          cx={route.handle.x}
+                          cy={route.handle.y}
+                          r="7"
+                          fill="#fff"
+                          stroke={style.color}
+                          strokeWidth="3"
+                          style={{ pointerEvents: 'all', cursor: 'ew-resize' }}
+                        />
+                      )}
                     </g>
                   );
                 })}
-            </svg>
+              </svg>
+
+              {model.nodes.map((node) => (
+                <FlowNode
+                  key={node.id}
+                  node={node}
+                  position={visiblePositions[node.id]}
+                  size={sizeById.get(node.id)}
+                  blockIndex={indexById.get(node.id) ?? -1}
+                  blockCount={blocks.length}
+                  active={node.block != null && node.block.id === activeBlockId}
+                  selected={node.block != null && String(node.block.id) === String(selectedBlockId)}
+                  disabled={submitting}
+                  onFieldChange={onFieldChange}
+                  onMoveBlock={moveBlock}
+                  onDragStart={handleDragStart}
+                  onKeyMove={handleKeyMove}
+                  onHoverBlock={onHoverBlock}
+                  onSelectBlock={onSelectBlock}
+                  onRemoveBlock={onRemoveBlock}
+                  consumeDragClick={consumeDragClick}
+                />
+              ))}
+
+              {/* Etiqueta de los cables de repetición, por encima de los nodos */}
+              <svg
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 z-40 overflow-visible"
+                width={boardWidth}
+                height={boardHeight}
+                viewBox={`0 0 ${boardWidth} ${boardHeight}`}
+              >
+                {edgeRoutes
+                  .filter(({ kind }) => kind === 'loop')
+                  .map(({ edge, route }) => {
+                    const text = `↻ ${tr('Repetir')}`;
+                    const width = text.length * 6.6 + 18;
+                    return (
+                      <g key={edge.id}>
+                        <rect x={route.label.x - width / 2} y={route.label.y - 11} width={width} height={22} rx={11} fill={GAME.loop} stroke="rgba(255,255,255,.6)" strokeWidth="2" />
+                        <text x={route.label.x} y={route.label.y + 4} textAnchor="middle" fill={GAME.chipInk} fontSize="11" fontWeight="800" fontFamily={GAME.font}>
+                          {text}
+                        </text>
+                      </g>
+                    );
+                  })}
+              </svg>
+            </div>
           </div>
         </div>
       </div>

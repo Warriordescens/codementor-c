@@ -1,21 +1,26 @@
 const START_ID = 'flow:start';
 const END_ID = 'flow:end';
 
+// Las funciones aceptan `undefined` (p. ej. el bloque "siguiente" al último de un programa a medias).
 function blockCode(block) {
+  if (!block) return '';
   return String(block.cTemplate || block.c_template || block.code || block.template || block.label || '')
     .replace(/\{\{\w+\}\}/g, '')
     .trim();
 }
 
 function isElseHeader(block) {
+  if (!block) return false;
   return /\belse\b/i.test(blockCode(block)) || /^(si no|else)\b/i.test(String(block.label || '').trim());
 }
 
 function isClosingBlock(block) {
+  if (!block) return false;
   return /^\}\s*;?$/.test(blockCode(block)) || /^\}\s*;?$/.test(String(block.label || '').trim());
 }
 
 function isControlHeader(block) {
+  if (!block) return false;
   return ['condition', 'loop'].includes(block.category) && !isElseHeader(block) && !isClosingBlock(block);
 }
 

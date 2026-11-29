@@ -927,7 +927,6 @@ export default {
   "Tu partida se guarda en este navegador.": "Your game is saved in this browser.",
   "Todavía no hay juegos disponibles.": "No games available yet.",
 
-<<<<<<< HEAD
   // Clasificación del modo juego
   "Clasificación de la clase": "Class leaderboard",
   "ciclos": "cycles",
@@ -940,7 +939,6 @@ export default {
   "Récord histórico de dinero": "All-time money record",
   "Pétalos Dorados y ciclos completados": "Golden Petals and completed cycles",
   "✿ dinero actual · ★ récord histórico · 🌼 pétalos de prestigio y ciclos": "✿ current money · ★ all-time record · 🌼 prestige petals and cycles",
-=======
   // Copiloto clase de mañana y memoria pedagógica
   "Iniciar sesión": "Log in",
   "Plan para mañana": "Tomorrow's plan",
@@ -966,5 +964,25 @@ export default {
   "No se pudo generar el plan para mañana.": "Could not generate tomorrow's plan.",
   "No se pudo crear el borrador de refuerzo.": "Could not create the reinforcement draft.",
   "Tu mapa de conceptos:": "Your concept map:",
->>>>>>> 52f7cf367d394f08507812dcf254c3116b5e382b
+  // Diagrama de flujo con estilo del juego
+  "Diagrama": "Flowchart",
+  "Declaración": "Declaration",
+  "Condición": "Condition",
+  "Bucle": "Loop",
+  "Acción": "Action",
+  "Salida": "Output",
+  "SÍ": "YES",
+  "NO": "NO",
+  "HAZ": "DO",
+  "FIN": "DONE",
+  "Haz clic en un bloque para seleccionarlo y preguntar al mentor. Arrastra los bloques para ordenarlos en el plano y usa sus flechas para cambiar el orden del programa.": "Click a block to select it and ask the mentor. Drag blocks to arrange them on the canvas and use their arrows to change the program order.",
+  "Mantén el clic derecho (o arrastra sobre una zona vacía) para mover el plano. Arrastra un cable para recolocarlo (doble clic lo devuelve a su sitio).": "Hold right-click (or drag on an empty area) to pan the canvas. Drag a wire to reposition it (double-click puts it back).",
+  // Paleta del modo aprendizaje
+  "Quitar bloque del plano": "Remove block from canvas",
+  "Construye el programa: pulsa los botones de colores para añadir los bloques del ejercicio y quita los que sobren con ✕.": "Build the program: press the coloured buttons to add the exercise blocks and remove extra ones with ✕.",
+  "Añadir un bloque de este tipo al plano": "Add a block of this type to the canvas",
+  "No quedan bloques de este tipo": "No blocks of this type left",
+  "✓ Todos los bloques están en el plano": "✓ All blocks are on the canvas",
+  "Quedan {0} bloques por colocar": "{0} blocks left to place",
+  "Te faltan {0} bloques por colocar en el plano. Usa los botones de colores para añadirlos.": "You still have {0} blocks to place on the canvas. Use the coloured buttons to add them.",
 };
