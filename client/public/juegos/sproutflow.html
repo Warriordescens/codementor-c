@@ -1179,17 +1179,25 @@ function actWater(slot){
   pl.outOfRange = 0;                       // atenderla la salva: deja de marchitarse
   return true;
 }
-function actFertilize(slot){
+/* Avisos de "sin existencias" de los robots: uno solo hasta que vuelva a haber, para no llenar la pantalla */
+const botStockWarned = {};
+function warnNoStock(key, msg, fromBot){
+  if(fromBot){ if(botStockWarned[key]) return; botStockWarned[key] = true; }
+  toast(msg, 'warn');
+}
+function actFertilize(slot, fromBot){
   const pl = slot.plant; if(!pl || pl.dead) return false;
-  if(R().inv.fertilizer <= 0){ toast(t('sNoFertilizer'), 'warn'); return false; }
+  if(R().inv.fertilizer <= 0){ warnNoStock('fertilizer', t('sNoFertilizer'), fromBot); return false; }
+  botStockWarned.fertilizer = false;
   R().inv.fertilizer--;
   pl.boostUntil = R().time + CONFIG.fertilizeBoostSec;   // acelera, no regala crecimiento
   pl.outOfRange = 0;
   return true;
 }
-function actSpray(slot){
+function actSpray(slot, fromBot){
   const pl = slot.plant; if(!pl || !pl.pest) return false;
-  if(R().inv.insecticide <= 0){ toast(t('sNoInsecticide'), 'warn'); return false; }
+  if(R().inv.insecticide <= 0){ warnNoStock('insecticide', t('sNoInsecticide'), fromBot); return false; }
+  botStockWarned.insecticide = false;
   R().inv.insecticide--; pl.pest = false; return true;
 }
 const ripeCount = pl => (Number(pl.ripe) || 0) + (Number(pl.ripeGold) || 0);
@@ -1302,9 +1310,9 @@ function runNode(slot, g, node, now, ex){
     case 'action': {
       const a = node.cfg.action;
       if(a === 'water')     actWater(slot);
-      if(a === 'fertilize') actFertilize(slot);
+      if(a === 'fertilize') actFertilize(slot, true);
       if(a === 'harvest')   actHarvest(slot, true);
-      if(a === 'spray')     actSpray(slot);
+      if(a === 'spray')     actSpray(slot, true);
       if(a === 'plant')     actPlant(slot, node.cfg.seed || null);
       if(a === 'sell')      sellAllCrops();
       return gEdge(g,node.id,'out')?.to || null;
