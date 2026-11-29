@@ -1002,4 +1002,8 @@ export default {
   "Mensajes con la IA": "Missatges amb la IA",
   "Mensajes directos": "Missatges directes",
   "Puntuaciones del juego": "Puntuacions del joc",
+  // Restablecer plano en modo aprendizaje
+  "¿Vaciar el plano? Todos los bloques volverán a la paleta.": "Vols buidar el pla? Tots els blocs tornaran a la paleta.",
+  "Vacía el plano y devuelve los bloques a la paleta": "Buida el pla i torna els blocs a la paleta",
+  "Devuelve los bloques a su sitio y quita el zoom": "Torna els blocs al seu lloc i treu el zoom",
 };

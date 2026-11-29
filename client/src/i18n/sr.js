@@ -1002,4 +1002,8 @@ export default {
   "Mensajes con la IA": "Poruke sa AI",
   "Mensajes directos": "Direktne poruke",
   "Puntuaciones del juego": "Rezultati igre",
+  // Restablecer plano en modo aprendizaje
+  "¿Vaciar el plano? Todos los bloques volverán a la paleta.": "Isprazniti platno? Svi blokovi će se vratiti u paletu.",
+  "Vacía el plano y devuelve los bloques a la paleta": "Prazni platno i vraća blokove u paletu",
+  "Devuelve los bloques a su sitio y quita el zoom": "Vraća blokove na mesto i poništava zum",
 };

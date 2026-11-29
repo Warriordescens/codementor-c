@@ -396,6 +396,7 @@ export default function FlowchartCanvas({
   palette = null,
   onAddBlock,
   onRemoveBlock,
+  onClearBlocks,
 }) {
   const model = useMemo(() => createFlowchartModel(blocks), [blocks]);
   const [positions, setPositions] = useState({});
@@ -584,6 +585,12 @@ export default function FlowchartCanvas({
   const pending = palette ? Object.values(palette).reduce((sum, n) => sum + n, 0) : 0;
 
   const resetLayout = () => {
+    // En modo aprendizaje (con paleta) además vacía el plano: los bloques vuelven a la paleta.
+    if (palette && onClearBlocks && blocks.length > 0) {
+      if (!window.confirm(tr('¿Vaciar el plano? Todos los bloques volverán a la paleta.'))) return;
+      onClearBlocks();
+      onSelectBlock?.(null);
+    }
     setPositions({});
     setEdgeBends({});
     setZoom(1);
@@ -629,6 +636,8 @@ export default function FlowchartCanvas({
           <button
             type="button"
             onClick={resetLayout}
+            disabled={submitting}
+            title={palette ? tr('Vacía el plano y devuelve los bloques a la paleta') : tr('Devuelve los bloques a su sitio y quita el zoom')}
             className={pillButton}
             style={{ background: GAME.green, color: '#2f4326', boxShadow: GAME.shadow }}
           >

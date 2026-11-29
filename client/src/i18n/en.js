@@ -1002,4 +1002,8 @@ export default {
   "Mensajes con la IA": "AI messages",
   "Mensajes directos": "Direct messages",
   "Puntuaciones del juego": "Game scores",
+  // Restablecer plano en modo aprendizaje
+  "¿Vaciar el plano? Todos los bloques volverán a la paleta.": "Clear the canvas? All blocks will go back to the palette.",
+  "Vacía el plano y devuelve los bloques a la paleta": "Clears the canvas and returns the blocks to the palette",
+  "Devuelve los bloques a su sitio y quita el zoom": "Puts the blocks back in place and resets the zoom",
 };

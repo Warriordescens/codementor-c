@@ -237,6 +237,14 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
     setChangedBlocksCount((c) => c + 1);
   };
 
+  // «Restablecer plano» en modo aprendizaje: todos los bloques vuelven a la paleta (se conservan sus valores).
+  const handleClearBlocks = () => {
+    if (!placedIds) return;
+    setPlacedIds([]);
+    setSelectedBlockId(null);
+    setChangedBlocksCount((c) => c + 1);
+  };
+
   // ✕ en un bloque: lo devuelve a la paleta.
   const handleRemoveBlock = (blockId) => {
     if (!placedIds) return;
@@ -421,6 +429,7 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
                 palette={palette}
                 onAddBlock={handleAddBlock}
                 onRemoveBlock={isBuilder ? handleRemoveBlock : undefined}
+                onClearBlocks={isBuilder ? handleClearBlocks : undefined}
                 activeBlockId={activeBlockId}
                 changedBlocksCount={changedBlocksCount}
                 submitting={submitting}
