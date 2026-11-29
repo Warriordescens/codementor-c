@@ -1,7 +1,9 @@
 import express from 'express';
+import { z } from 'zod';
 import { getDb } from '../db/database.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
 import { requireClassroom } from '../middleware/classroom.js';
+import { validateBody } from '../middleware/validate.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { avatarUrlFor } from '../services/avatars.js';
 
@@ -11,6 +13,15 @@ const router = express.Router();
 const GAME_IDS = new Set(['sproutflow']);
 const MAX_SCORE = 1e15;          // techo defensivo: la puntuación llega del navegador
 const BOARD_LIMIT = 25;
+
+// La puntuación llega del navegador: se valida el formato y se acota (no se confía en ella).
+const scoreNumber = (max) => z.coerce.number().finite().min(0).max(max).transform(Math.floor);
+export const gameScoreSchema = z.object({
+  score: scoreNumber(MAX_SCORE).default(0),
+  best: scoreNumber(MAX_SCORE).default(0),
+  petals: scoreNumber(1e6).default(0),
+  cycles: scoreNumber(1e6).default(0),
+});
 
 const cleanNumber = (value, max = MAX_SCORE) => {
   const n = Number(value);
@@ -26,7 +37,9 @@ router.use(requireAuth);
  */
 router.post(
   '/:gameId/score',
+  requireRole('student'),
   requireClassroom,
+  validateBody(gameScoreSchema),
   asyncHandler(async (req, res) => {
     const gameId = String(req.params.gameId || '');
     if (!GAME_IDS.has(gameId)) {
@@ -78,11 +91,11 @@ router.get(
     const db = getDb();
     const rows = await db.all(
       `SELECT g.user_id, g.score, g.best_score, g.petals, g.cycles, g.updated_at,
-              u.name, u.avatar_version
+              u.name, u.avatar_color, u.avatar_version
        FROM game_scores g
        JOIN users u ON u.id = g.user_id
        JOIN classroom_members m ON m.user_id = g.user_id AND m.classroom_id = g.classroom_id
-       WHERE g.classroom_id = $1 AND g.game_id = $2
+       WHERE g.classroom_id = $1 AND g.game_id = $2 AND u.role = 'student'
        ORDER BY ${orderSql}, g.updated_at ASC
        LIMIT $3`,
       [req.classroom.id, gameId, BOARD_LIMIT]
@@ -92,6 +105,7 @@ router.get(
       rank: i + 1,
       userId: Number(row.user_id),
       name: row.name,
+      avatarColor: row.avatar_color || null,
       avatarUrl: avatarUrlFor(row.user_id, row.avatar_version),
       score: Number(row.score),
       bestScore: Number(row.best_score),

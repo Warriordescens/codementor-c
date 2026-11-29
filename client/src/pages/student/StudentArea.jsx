@@ -85,14 +85,16 @@ export default function StudentArea({ segments, navigate }) {
   const [loadingActivities, setLoadingActivities] = useState(true);
   const [activitiesError, setActivitiesError] = useState(null);
 
-  const loadActivities = useCallback(async () => {
+  // `silent`: refresco en segundo plano (tras un envío o un evento en vivo). No muestra el spinner,
+  // así ActivityWorkspace no se desmonta y no se pierden el toast, el inspector ni el zoom del diagrama.
+  const loadActivities = useCallback(async ({ silent = false } = {}) => {
     if (!activeClassroomId) {
       setActivities([]);
       setActivitiesError(null);
       setLoadingActivities(false);
       return;
     }
-    setLoadingActivities(true);
+    if (!silent) setLoadingActivities(true);
     try {
       const data = await api.getActivities();
       setActivities(data.activities || []);
@@ -130,7 +132,7 @@ export default function StudentArea({ segments, navigate }) {
   // Nuevas tareas o notas publicadas por el profesor
   useEffect(() => {
     if (!activeClassroomId) return undefined;
-    return subscribe('classroom:updated', () => loadActivities());
+    return subscribe('classroom:updated', () => loadActivities({ silent: true }));
   }, [subscribe, activeClassroomId, loadActivities]);
 
   const tabs = [
@@ -163,7 +165,7 @@ export default function StudentArea({ segments, navigate }) {
           key={`${activeClassroomId}-${activity.assignmentId}`}
           activity={activity}
           activities={activities}
-          onActivityUpdated={loadActivities}
+          onActivityUpdated={() => loadActivities({ silent: true })}
         />
       ) : (
         <div className="glass-panel rounded-2xl px-6 py-14 text-center text-sm text-slate-400">

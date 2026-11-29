@@ -487,7 +487,7 @@ export async function resetDemoData(db = getDb()) {
   try {
     await client.query('BEGIN');
     await client.query(
-      'TRUNCATE TABLE chat_logs, submissions, analytics, grades, assignment_students, assignments, topic_files, topics, classroom_members, classrooms, direct_messages, users RESTART IDENTITY CASCADE'
+      'TRUNCATE TABLE game_scores, chat_logs, submissions, analytics, grades, assignment_students, assignments, topic_files, topics, classroom_members, classrooms, direct_messages, users RESTART IDENTITY CASCADE'
     );
     await client.query('DELETE FROM challenges WHERE eval_spec_json IS NOT NULL');
     await client.query("DELETE FROM settings WHERE key IN ('global_pedagogy_mode', 'classroom_seeded')");

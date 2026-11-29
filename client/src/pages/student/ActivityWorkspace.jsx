@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, ArrowLeft, Bell, CheckCircle2, Code2, Loader2, Lock } from 'lucide-react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
@@ -27,10 +27,10 @@ function LockedCode({ langName }) {
       </div>
       <div>
         <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-200">
-          <Code2 className="h-4 w-4 text-indigo-300" /> {tr('Código')} {langName} bloqueado
+          <Code2 className="h-4 w-4 text-indigo-300" /> {tr('Código {0} bloqueado', [langName])}
         </div>
         <p className="text-xs text-slate-400">
-          {tr('En modo corrección verás el código')} {langName} cuando arregles el programa y pase todas las pruebas.
+          {tr('En modo corrección verás el código {0} cuando arregles el programa y pase todas las pruebas.', [langName])}
         </p>
       </div>
     </div>
@@ -111,15 +111,23 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
     setTimeout(() => setToast(null), 4500);
   }, []);
 
+  // El estado de la actividad se lee al abrirla. Si después cambia (p. ej. a "hecha" tras un envío
+  // correcto) NO se recarga el reto: eso volvería a mostrar el spinner y borraría el estado de la página.
+  const initialStatusRef = useRef(activity.status);
+  useEffect(() => {
+    if (activity.status === 'done') setSolved(true);
+  }, [activity.status]);
+
   useEffect(() => {
     let active = true;
+    const doneOnOpen = initialStatusRef.current === 'done';
     setLoading(true);
     setErrorMsg(null);
     setChangedBlocksCount(0);
     setActiveBlockId(null);
     setViewedCCodeSession(false);
-    setSolved(activity.status === 'done');
-    setShowCCode(activity.status === 'done' && isCorrection);
+    setSolved(doneOnOpen);
+    setShowCCode(doneOnOpen && isCorrection);
 
     api
       .getChallenge(challengeId)
@@ -161,7 +169,7 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
     return () => {
       active = false;
     };
-  }, [challengeId, activity.status, isCorrection, isBuilder]);
+  }, [challengeId, isCorrection, isBuilder]);
 
   // Traza de memoria en vivo (solo con el inspector abierto)
   useEffect(() => {
@@ -193,7 +201,7 @@ export default function ActivityWorkspace({ activity, activities, onActivityUpda
         return;
       }
       setChatMessages((prev) => (msg.id && prev.some((m) => String(m.id) === String(msg.id)) ? prev : [...prev, msg]));
-      if (msg.sender === 'teacher') showToast('¡Nueva pista del profesor en el chat!', 'amber');
+      if (msg.sender === 'teacher') showToast(tr('¡Nueva pista del profesor en el chat!'), 'amber');
     });
     const unsubPedagogy = subscribe('pedagogy:updated', (payload) => {
       if (!payload) return;

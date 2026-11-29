@@ -181,9 +181,10 @@ describe('P0 + P1 + P2: HTTP Integration (PostgreSQL)', () => {
     await closeDatabase();
   });
 
-  async function api(urlPath, { method = 'GET', user = null, body = null } = {}) {
+  async function api(urlPath, { method = 'GET', user = null, body = null, classroomId = null } = {}) {
     const headers = { 'Content-Type': 'application/json' };
     if (user) headers.Authorization = `Bearer ${await loginToken(baseUrl, user)}`;
+    if (classroomId) headers['X-Classroom-Id'] = String(classroomId);
     const res = await fetch(`${baseUrl}${urlPath}`, {
       method,
       headers,
@@ -333,9 +334,29 @@ describe('P0 + P1 + P2: HTTP Integration (PostgreSQL)', () => {
     assert.equal(evalFail.errorTag, 'assignment_in_if');
     assert.ok(evalFail.memoryTrace.hasMemoryHazard);
 
-    // Corregir bloque b1 a '>=' y enviar vía API
+    // Sin publicar, el alumno no puede enviar soluciones a un reto ajeno (IDOR cerrado)
     const fixedBlocks = structuredClone(customCh.initialBlocks);
     fixedBlocks[0].fields.op.value = '>=';
+    const blocked = await api('/api/submissions', {
+      method: 'POST',
+      user: 'alumno1',
+      body: { challengeId: customCh.id, blocks: fixedBlocks },
+    });
+    assert.equal(blocked.status, 404);
+
+    // El profesor lo publica en su clase (1º DAW) y entonces sí puede enviarlo
+    const mine = await api('/api/classrooms/mine', { user: 'profe' });
+    const daw = mine.data.classrooms.find((c) => c.name === '1º DAW');
+    assert.ok(daw);
+    const published = await api('/api/teacher/assignments', {
+      method: 'POST',
+      user: 'profe',
+      classroomId: daw.id,
+      body: { challengeId: customCh.id, audienceType: 'class' },
+    });
+    assert.equal(published.status, 201);
+
+    // Corregir bloque b1 a '>=' y enviar vía API
     const subPass = await api('/api/submissions', {
       method: 'POST',
       user: 'alumno1',

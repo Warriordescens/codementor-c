@@ -11,6 +11,7 @@ import { getStudentLearningMemory, recordChatActivity } from '../services/analyt
 import { emitChat, emitAnalytics } from '../websocket.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { findByIdOrSlug } from '../repositories/challengesRepo.js';
+import { canStudentAccessChallenge } from '../repositories/classroomRepo.js';
 
 const router = express.Router();
 
@@ -49,7 +50,8 @@ router.get(
   asyncHandler(async (req, res) => {
     const db = getDb();
     const challenge = await findByIdOrSlug(db, req.params.challengeId);
-    if (!challenge) {
+    // Un alumno solo puede usar retos que le han asignado (mismo 404 para no revelar que existe).
+    if (!challenge || !(await canStudentAccessChallenge(db, req.user, challenge.id))) {
       return res.status(404).json({ error: 'Reto no encontrado.' });
     }
 
@@ -80,7 +82,8 @@ router.post(
 
     const db = getDb();
     const challenge = await findByIdOrSlug(db, challengeId);
-    if (!challenge) {
+    // Un alumno solo puede usar retos que le han asignado (mismo 404 para no revelar que existe).
+    if (!challenge || !(await canStudentAccessChallenge(db, req.user, challenge.id))) {
       return res.status(404).json({ error: 'Reto no encontrado.' });
     }
 

@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronRight, Gamepad2, Maximize2, Medal, Loader2 } from 'lu
 import { api } from '../../api/client';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
+import UserAvatar from '../../components/ui/UserAvatar';
 import { GAMES, GAME_BY_ID } from '../../utils/games';
 import { getUiLanguage, t as tr } from '../../i18n';
 
@@ -111,7 +112,7 @@ function Leaderboard({ gameId, refreshKey }) {
               <span className="w-6 shrink-0 text-center font-mono font-bold text-slate-400">
                 {e.rank}
               </span>
-              <img src={e.avatarUrl} alt="" className="h-6 w-6 shrink-0 rounded-full" />
+              <UserAvatar name={e.name} avatarColor={e.avatarColor} avatarUrl={e.avatarUrl} size="sm" />
               <span className="min-w-0 flex-1 truncate font-semibold text-slate-100">{e.name}</span>
               <span
                 className="font-mono text-[11px] text-slate-400"
@@ -162,6 +163,8 @@ function GamePlayer({ game }) {
   useEffect(() => {
     const onMessage = (event) => {
       if (event.origin !== window.location.origin) return;
+      // Solo se aceptan puntuaciones del iframe del juego, no de otras ventanas o pestañas.
+      if (event.source !== frameRef.current?.contentWindow) return;
       const data = event.data;
       if (!data || data.type !== 'sproutflow:score') return;
       latestRef.current = {

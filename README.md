@@ -33,9 +33,10 @@ CodeMentor C enseña los fundamentos críticos de **C** (asignación frente a co
 
 ### Alumno (`#/alumno`)
 - **Actividades**, divididas en tres modos y en *por hacer* y *hechas*:
-  - **Modo aprendizaje**: problemas en C, Java o Python montados con bloques visuales y diagrama de flujo interactivo.
-  - **Modo corrección**: programas en bloques con errores conceptuales que hay que depurar con el **Inspector de Memoria RAM/Stack** y el **código real sincronizado**.
-  - **Modo juego**: minijuegos lógicos con diagramas de flujo para practicar condicionales, bucles y variables.
+  - **Modo aprendizaje**: problemas en C, Java o Python que el alumno **construye desde cero**: el plano empieza con Inicio y Fin y una **paleta de bloques** (Declaración, Condición, Bucle, Acción, Salida, con contador de los que quedan) saca al plano cada bloque del ejercicio; con ✕ se devuelve a la paleta.
+  - **Modo corrección**: programas en bloques con errores conceptuales que hay que depurar con el **Inspector de Memoria RAM/Stack** y el **código real sincronizado** (aquí no hay paleta: todos los bloques ya están en el plano).
+  - **Modo juego**: minijuegos lógicos con diagramas de flujo (SproutFlow) para practicar condicionales, bucles y variables, con **clasificación por clase** (dinero y prestigio). La partida se guarda en el navegador y el resumen del ranking en la tabla `game_scores` (migración `009_game_scores.sql`).
+- **Diagrama de flujo interactivo** con el estilo del editor de SproutFlow: papel cuadriculado, nodos pastel con puertos de entrada/salida (SÍ/NO, HAZ/FIN), cables curvos que se pueden recolocar arrastrándolos, zoom, mover el plano con clic derecho y selección de un bloque para **preguntar al mentor sobre él** en el chat.
 - **Mapa de conceptos (memoria entre sesiones)**: muestra los conceptos dominados y en progreso del alumno, y el tutor IA socrático los recuerda al guiarle en nuevos retos.
 - **Notas**, **Compañeros** y **Mensajes** en tiempo real con el profesor.
 
@@ -177,14 +178,18 @@ Sin `OPENAI_API_KEY`, el tutor funciona en **Modo Demo IA** (reglas pedagógicas
 - `admin.test.js`: reglas de cuentas, clases, limpieza y reinicio.
 - `ai.test.js`: generador de ejercicios con IA (temas, apuntes, práctica del alumno) con respuestas simuladas.
 - `profile-classrooms.test.js`: perfiles, avatares y varias clases por usuario.
-- `client/test/flowchartModel.test.js`: modelo del diagrama de flujo (decisiones, bucles y ramas).
+- `security-isolation.test.js`: ranking del juego, acceso de alumnos solo a retos asignados (IDOR), aislamiento de ejercicios entre profesores, reinicio de la demo y plan de clase.
+- `websocket.test.js` (sin BD): CORS del WebSocket alineado con la API.
+- `client/test/flowchartModel.test.js`: modelo del diagrama de flujo (decisiones, bucles, ramas y programas a medio construir).
+- `client/test/i18n.test.js`: comprueba que todos los textos de la interfaz están traducidos en català, English y Srpski.
 - `evaluator.test.js`, `analytics.test.js`, `api.test.js`, `p0-p2.test.js`, `ai-coach.test.js`: evaluador de C, semáforo, RBAC y tutor.
 
 ### Despliegue
 
 - **Healthchecks**: `/api/health/live` y `/api/health/ready` (comprueba PostgreSQL).
 - **Producción**: `npm run build` y luego `NODE_ENV=production npm --prefix server start`. La API sirve también el frontend compilado (`client/dist`). En producción exige `DATABASE_URL` y `SESSION_SECRET`, y los errores internos (5xx) no se muestran al usuario.
-- **Límites de uso**: chat con la IA, envíos, login/registro y generación de ejercicios con IA tienen límite por minuto (`RATE_LIMIT_CHAT_MAX`, `RATE_LIMIT_SUBMISSIONS_MAX`, `RATE_LIMIT_AUTH_MAX`, `RATE_LIMIT_AI_GENERATION_MAX`).
+- **Límites de uso**: chat con la IA, envíos, login/registro, generación con IA (temas, práctica, editor del profesor y plan de clase) y puntuaciones del juego tienen límite por minuto (`RATE_LIMIT_CHAT_MAX`, `RATE_LIMIT_SUBMISSIONS_MAX`, `RATE_LIMIT_AUTH_MAX`, `RATE_LIMIT_AI_GENERATION_MAX`, `RATE_LIMIT_GAME_SCORE_MAX`).
+- **Aislamiento**: un alumno solo puede abrir, enviar o chatear sobre retos que le han asignado; cada profesor ve el catálogo y sus propios ejercicios; los eventos en tiempo real solo llegan a la clase a la que pertenecen.
 - **CI** (`.github/workflows/ci.yml`): lint, tests con PostgreSQL 16 y build en cada push o pull request a `main`.
 
 > Guía de presentación de 3 minutos en [`PITCH_DEMO_GUIDE.md`](PITCH_DEMO_GUIDE.md).

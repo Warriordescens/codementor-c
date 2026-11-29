@@ -3,6 +3,7 @@ import { getDb, parseJsonCol } from '../db/database.js';
 import { requireAuth } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { findByIdOrSlug, listForUser } from '../repositories/challengesRepo.js';
+import { canStudentAccessChallenge, listAccessibleChallengeIds } from '../repositories/classroomRepo.js';
 import { findLatestForUserChallenge } from '../repositories/submissionsRepo.js';
 import { findByUserAndChallenge } from '../repositories/analyticsRepo.js';
 
@@ -49,7 +50,12 @@ router.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const db = getDb();
-    const challenges = await listForUser(db, req.user.id);
+    let challenges = await listForUser(db, req.user.id);
+    // Los alumnos solo ven los retos que les han asignado (no borradores ni retos de otras clases)
+    if (req.user.role === 'student') {
+      const allowed = await listAccessibleChallengeIds(db, req.user);
+      challenges = challenges.filter((c) => allowed.has(Number(c.id)));
+    }
     res.json({ challenges: challenges.map((c) => forViewer(c, req.user)) });
   })
 );
@@ -61,7 +67,8 @@ router.get(
   asyncHandler(async (req, res) => {
     const db = getDb();
     const formatted = await findByIdOrSlug(db, req.params.id);
-    if (!formatted) {
+    // Un alumno solo puede usar retos que le han asignado (mismo 404 para no revelar que existe).
+    if (!formatted || !(await canStudentAccessChallenge(db, req.user, formatted.id))) {
       return res.status(404).json({ error: 'Reto no encontrado.' });
     }
 

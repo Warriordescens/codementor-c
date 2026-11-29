@@ -47,7 +47,8 @@ dotenv.config({ path: path.resolve(__dirname, '../.env') });
 dotenv.config({ path: path.resolve(__dirname, '.env') });
 
 export async function createApp(options = {}) {
-  const { databaseUrl, rateLimitMaxChat, rateLimitMaxSubmissions, rateLimitMaxAiGeneration } = options;
+  const { databaseUrl, rateLimitMaxChat, rateLimitMaxSubmissions, rateLimitMaxAiGeneration, rateLimitMaxGameScore } =
+    options;
 
   assertProductionSafety();
   await initDatabase(databaseUrl);
@@ -69,6 +70,8 @@ export async function createApp(options = {}) {
   );
   // Subida de apuntes (base64): límite mayor solo en /api/topics
   app.use('/api/topics', express.json({ limit: '15mb' }));
+  // Generar con IA desde el editor del profesor también puede llevar apuntes en base64
+  app.use('/api/teacher/exercises/ai', express.json({ limit: '15mb' }));
   app.use(express.json({ limit: '1mb' }));
 
   const keyGenerator = (req) => (req.user?.id ? `u:${req.user.id}` : req.ip);
@@ -116,6 +119,19 @@ export async function createApp(options = {}) {
         error: 'Demasiados ejercicios generados en poco tiempo. Espera un minuto.',
         requestId: req.id || null,
       });
+    },
+  });
+
+  // Puntuaciones del modo juego: el cliente las envía cada 20 s; esto frena abusos sin molestar.
+  const gameScoreLimiter = rateLimit({
+    windowMs: 60_000,
+    max: rateLimitMaxGameScore ?? (Number(process.env.RATE_LIMIT_GAME_SCORE_MAX) || 20),
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator,
+    validate: false,
+    handler: (req, res) => {
+      res.status(429).json({ error: 'Demasiadas puntuaciones enviadas. Espera un minuto.', requestId: req.id || null });
     },
   });
 
@@ -199,6 +215,10 @@ export async function createApp(options = {}) {
   app.post('/api/submissions', requireAuth, submissionsLimiter);
   app.post('/api/classroom/practice', requireAuth, aiGenerationLimiter);
   app.post('/api/topics/:id/generate', requireAuth, aiGenerationLimiter);
+  app.post('/api/teacher/exercises/ai', requireAuth, aiGenerationLimiter);
+  app.post('/api/teacher/class-plan', requireAuth, aiGenerationLimiter);
+  app.post('/api/teacher/class-plan/create-drill', requireAuth, aiGenerationLimiter);
+  app.post('/api/games/:gameId/score', requireAuth, gameScoreLimiter);
 
   // Rutas principales
   app.post('/api/auth/login', authLimiter);

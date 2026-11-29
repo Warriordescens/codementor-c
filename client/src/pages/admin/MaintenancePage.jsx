@@ -56,6 +56,11 @@ const ACTIONS = [
     text: tr('Elimina entregas, progreso de actividades y notas ajustadas. Las tareas se mantienen.'),
   },
   {
+    id: 'game-scores',
+    title: tr('Borrar la clasificación del juego'),
+    text: tr('Elimina las puntuaciones del ranking del modo juego de todas las clases. Las partidas guardadas en cada navegador no se tocan.'),
+  },
+  {
     id: 'reset',
     title: tr('Reiniciar datos de demo'),
     text: tr('Vuelve al estado inicial: usuarios de demo, tareas iniciales y actividad simulada. Borra las cuentas creadas.'),
@@ -228,7 +233,7 @@ export default function MaintenancePage() {
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {data.counts.map((c) => (
                 <div key={c.table} className="rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2">
-                  <div className="text-[11px] text-slate-400">{c.label}</div>
+                  <div className="text-[11px] text-slate-400">{tr(c.label)}</div>
                   <div className="text-lg font-bold text-white">{c.count}</div>
                 </div>
               ))}

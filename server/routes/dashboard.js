@@ -490,6 +490,10 @@ router.post(
 router.post(
   '/reset-demo',
   asyncHandler(async (req, res) => {
+    // El reinicio borra los datos de TODAS las clases: solo el admin o la cuenta demo `profe`.
+    if (req.user.role !== 'admin' && req.user.username !== 'profe') {
+      return res.status(403).json({ error: 'Solo un administrador puede reiniciar los datos de demostración.' });
+    }
     const db = getDb();
     const result = await resetDemoData(db);
 

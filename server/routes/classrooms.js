@@ -12,7 +12,7 @@ import {
   listMembers,
   uniqueJoinCode,
 } from '../repositories/classroomsRepo.js';
-import { emitClassroomUpdate } from '../websocket.js';
+import { emitClassroomUpdate, joinClassroomRoom } from '../websocket.js';
 
 const router = express.Router();
 router.use(requireAuth);
@@ -63,6 +63,7 @@ router.post(
        VALUES ($1, $2, $3, $4, $5) RETURNING id`,
       [`c-${code.toLowerCase()}`, req.body.name, req.body.description, req.user.id, code]
     );
+    joinClassroomRoom(req.user.id, insert.lastInsertRowid, { staff: true });
     res.status(201).json({ classroom: formatClassroom(await findClassroom(db, insert.lastInsertRowid), { includeCode: true }) });
   })
 );
@@ -80,6 +81,7 @@ router.post(
       'INSERT INTO classroom_members (classroom_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING classroom_id',
       [cls.id, req.user.id]
     );
+    joinClassroomRoom(req.user.id, cls.id);
     emitClassroomUpdate({ type: 'member:joined', classroomId: Number(cls.id), userId: req.user.id });
     res.status(inserted.rowCount ? 201 : 200).json({
       classroom: formatClassroom(await findClassroom(db, cls.id)),
@@ -170,6 +172,7 @@ router.post(
     const student = await db.get("SELECT id FROM users WHERE lower(username) = lower($1) AND role = 'student'", [req.body.username]);
     if (!student) return res.status(404).json({ error: 'No hay ningún alumno con ese usuario.', field: 'username' });
     await db.run('INSERT INTO classroom_members (classroom_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [cls.id, student.id]);
+    joinClassroomRoom(student.id, cls.id);
     res.status(201).json({ members: await listMembers(db, cls.id) });
   })
 );

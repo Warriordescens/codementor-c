@@ -12,7 +12,7 @@ import { requireAuth, requireRole, getAuthMode } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { getAiMode } from '../services/ai-coach.js';
 import { hashPassword } from '../services/accounts.js';
-import { emitPedagogy, emitClassroomUpdate } from '../websocket.js';
+import { emitPedagogy, emitClassroomUpdate, joinClassroomRoom } from '../websocket.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { listAll as listAllUsers, findById as findUserById } from '../repositories/usersRepo.js';
 import { uniqueJoinCode, findClassroom, formatClassroom } from '../repositories/classroomsRepo.js';
@@ -116,6 +116,7 @@ async function syncStudentMemberships(db, userId, classroomIds) {
       'INSERT INTO classroom_members (classroom_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
       [Number(cid), Number(userId)]
     );
+    joinClassroomRoom(Number(userId), Number(cid));
   }
 }
 
@@ -353,6 +354,7 @@ const COUNTED_TABLES = [
   ['grades', 'Notas ajustadas'],
   ['chat_logs', 'Mensajes con la IA'],
   ['direct_messages', 'Mensajes directos'],
+  ['game_scores', 'Puntuaciones del juego'],
 ];
 
 // GET /api/admin/maintenance — estado del sistema y volumen de datos
@@ -428,6 +430,7 @@ router.post(
       [finalCode, name, description, teacherId, joinCode]
     );
     const created = await findClassroom(db, insert.lastInsertRowid);
+    if (teacherId) joinClassroomRoom(teacherId, created.id, { staff: true });
     emitClassroomUpdate({ type: 'classroom:created', classroomId: Number(created.id) });
     res.status(201).json({
       ok: true,
@@ -477,6 +480,7 @@ const PURGE_ACTIONS = {
     sql: ['DELETE FROM submissions', 'DELETE FROM analytics', 'DELETE FROM grades'],
     message: 'Entregas, progreso y notas ajustadas borrados.',
   },
+  'game-scores': { sql: ['DELETE FROM game_scores'], message: 'Clasificación del modo juego borrada.' },
 };
 
 // POST /api/admin/maintenance/purge/:action — limpieza de datos

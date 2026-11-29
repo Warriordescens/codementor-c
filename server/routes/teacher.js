@@ -221,12 +221,16 @@ router.get(
 router.get(
   '/exercises',
   asyncHandler(async (req, res) => {
+    // Un profesor ve el catálogo, los suyos y los compartidos sin autor; nunca los de otro profesor.
+    const isTeacher = req.user.role === 'teacher';
     const rows = await getDb().all(
       `SELECT c.*, u.name AS author_name,
               (SELECT COUNT(*) FROM assignments a WHERE a.challenge_id = c.id) AS assignment_count
        FROM challenges c LEFT JOIN users u ON u.id = c.created_by
        WHERE c.is_practice = 0
-       ORDER BY c.order_index DESC`
+         ${isTeacher ? 'AND (c.eval_spec_json IS NULL OR c.created_by = $1 OR c.created_by IS NULL)' : ''}
+       ORDER BY c.order_index DESC`,
+      isTeacher ? [req.user.id] : []
     );
     res.json({
       aiMode: getAiMode(),

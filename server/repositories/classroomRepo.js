@@ -91,3 +91,41 @@ export async function listAssignmentStudents(db, assignment) {
     [assignment.id]
   );
 }
+
+/**
+ * ¿Puede este usuario abrir el reto? Profesores y admins sí. Un alumno solo si el reto le llega
+ * como tarea visible (toda la clase o él en concreto) en alguna de las clases de las que es miembro.
+ * Así no puede leer borradores sin publicar, prácticas privadas de otros ni retos de otras clases.
+ */
+export async function canStudentAccessChallenge(db, user, challengeId) {
+  if (!user) return false;
+  if (user.role === 'teacher' || user.role === 'admin') return true;
+  const id = Number(challengeId);
+  if (!Number.isInteger(id) || id <= 0) return false;
+  const row = await db.get(
+    `SELECT 1 AS ok
+     FROM assignments a
+     JOIN classroom_members m ON m.classroom_id = a.classroom_id AND m.user_id = $1
+     WHERE a.challenge_id = $2
+       AND (a.audience_type IN ('all', 'class')
+            OR (a.audience_type = 'students' AND EXISTS (
+                  SELECT 1 FROM assignment_students s WHERE s.assignment_id = a.id AND s.user_id = $1)))
+     LIMIT 1`,
+    [user.id, id]
+  );
+  return Boolean(row);
+}
+
+/** IDs de los retos que un alumno puede abrir (misma regla que canStudentAccessChallenge). */
+export async function listAccessibleChallengeIds(db, user) {
+  const rows = await db.all(
+    `SELECT DISTINCT a.challenge_id
+     FROM assignments a
+     JOIN classroom_members m ON m.classroom_id = a.classroom_id AND m.user_id = $1
+     WHERE a.audience_type IN ('all', 'class')
+        OR (a.audience_type = 'students' AND EXISTS (
+              SELECT 1 FROM assignment_students s WHERE s.assignment_id = a.id AND s.user_id = $1))`,
+    [user.id]
+  );
+  return new Set(rows.map((row) => Number(row.challenge_id)));
+}

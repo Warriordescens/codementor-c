@@ -46,7 +46,7 @@ function ActivityCard({ activity }) {
               <Sparkles className="h-3 w-3" /> {tr('Práctica IA')}
             </Badge>
           )}
-          {activity.status === 'in_progress' && <Badge tone="amber">{tr('En curso ·')} {activity.attempts} intentos</Badge>}
+          {activity.status === 'in_progress' && <Badge tone="amber">{tr('En curso · {0} intentos', [activity.attempts])}</Badge>}
           {activity.grade !== null && activity.grade !== undefined && (
             <Badge tone={activity.grade >= 5 ? 'emerald' : 'rose'}>{tr('Nota:')} {activity.grade}</Badge>
           )}

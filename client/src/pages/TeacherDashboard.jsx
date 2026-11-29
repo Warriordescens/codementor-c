@@ -163,7 +163,7 @@ export default function TeacherDashboard() {
         const who = payload?.userName || payload?.studentName || tr('Un alumno');
         const passed = payload?.passed ?? payload?.evaluation?.passed;
         refreshAll(
-          tr('{0} envió una solución ({1})', [who, passed ? '✅ Superado' : tr('⚠️ Con errores')])
+          tr('{0} envió una solución ({1})', [who, passed ? tr('✅ Superado') : tr('⚠️ Con errores')])
         );
       }),
       subscribe('analytics:updated', (payload) => {
@@ -354,7 +354,7 @@ export default function TeacherDashboard() {
             </h1>
             <Badge tone={connected ? 'emerald' : 'amber'} dot pulse={connected}>
               <Radio className="h-3 w-3" />
-              {connected ? tr('WebSocket En Vivo') : 'Reconectando'}
+              {connected ? tr('WebSocket En Vivo') : tr('Reconectando')}
             </Badge>
           </div>
           <p className="mt-0.5 text-xs text-slate-400">
