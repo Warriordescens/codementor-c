@@ -923,4 +923,17 @@ export default {
   "Pantalla completa": "Fullscreen",
   "Tu partida se guarda en este navegador.": "Your game is saved in this browser.",
   "Todavía no hay juegos disponibles.": "No games available yet.",
+
+  // Clasificación del modo juego
+  "Clasificación de la clase": "Class leaderboard",
+  "ciclos": "cycles",
+  "Nadie de la clase ha jugado todavía. Sé el primero.": "Nobody in the class has played yet. Be the first.",
+  "★ es tu récord histórico; ✿ es el dinero de tu partida actual.": "★ is your all-time record; ✿ is the money in your current run.",
+
+  "Dinero": "Money",
+  "Prestigio": "Prestige",
+  "Dinero de la partida actual": "Money in the current run",
+  "Récord histórico de dinero": "All-time money record",
+  "Pétalos Dorados y ciclos completados": "Golden Petals and completed cycles",
+  "✿ dinero actual · ★ récord histórico · 🌼 pétalos de prestigio y ciclos": "✿ current money · ★ all-time record · 🌼 prestige petals and cycles",
 };

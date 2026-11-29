@@ -923,4 +923,17 @@ export default {
   "Pantalla completa": "Pantalla completa",
   "Tu partida se guarda en este navegador.": "La teva partida es desa en aquest navegador.",
   "Todavía no hay juegos disponibles.": "Encara no hi ha jocs disponibles.",
+
+  // Clasificación del modo juego
+  "Clasificación de la clase": "Classificació de la classe",
+  "ciclos": "cicles",
+  "Nadie de la clase ha jugado todavía. Sé el primero.": "Encara no ha jugat ningú de la classe. Sigues el primer.",
+  "★ es tu récord histórico; ✿ es el dinero de tu partida actual.": "★ és el teu rècord històric; ✿ són els diners de la partida actual.",
+
+  "Dinero": "Diners",
+  "Prestigio": "Prestigi",
+  "Dinero de la partida actual": "Diners de la partida actual",
+  "Récord histórico de dinero": "Rècord històric de diners",
+  "Pétalos Dorados y ciclos completados": "Pètals Daurats i cicles completats",
+  "✿ dinero actual · ★ récord histórico · 🌼 pétalos de prestigio y ciclos": "✿ diners actuals · ★ rècord històric · 🌼 pètals de prestigi i cicles",
 };

@@ -170,6 +170,12 @@ export const api = {
   createPractice: (payload) =>
     apiFetch('/api/classroom/practice', { method: 'POST', body: { uiLanguage: getUiLanguage(), ...payload } }),
 
+  // Modo juego: puntuación y clasificación de la clase
+  sendGameScore: (gameId, payload) =>
+    apiFetch(`/api/games/${gameId}/score`, { method: 'POST', body: payload }),
+  getGameLeaderboard: (gameId, order = 'money') =>
+    apiFetch(`/api/games/${gameId}/leaderboard?order=${order}`),
+
   // Temas y apuntes (profesor)
   getTopics: () => apiFetch('/api/topics'),
   getTopic: (id) => apiFetch(`/api/topics/${id}`),

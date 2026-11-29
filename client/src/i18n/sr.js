@@ -923,4 +923,17 @@ export default {
   "Pantalla completa": "Ceo ekran",
   "Tu partida se guarda en este navegador.": "Tvoja igra se čuva u ovom pregledaču.",
   "Todavía no hay juegos disponibles.": "Još nema dostupnih igara.",
+
+  // Clasificación del modo juego
+  "Clasificación de la clase": "Rang-lista odeljenja",
+  "ciclos": "ciklusa",
+  "Nadie de la clase ha jugado todavía. Sé el primero.": "Niko iz odeljenja još nije igrao. Budi prvi.",
+  "★ es tu récord histórico; ✿ es el dinero de tu partida actual.": "★ je tvoj rekord svih vremena; ✿ je novac u tekućoj partiji.",
+
+  "Dinero": "Novac",
+  "Prestigio": "Prestiž",
+  "Dinero de la partida actual": "Novac u tekućoj partiji",
+  "Récord histórico de dinero": "Rekord u novcu svih vremena",
+  "Pétalos Dorados y ciclos completados": "Zlatne latice i završeni ciklusi",
+  "✿ dinero actual · ★ récord histórico · 🌼 pétalos de prestigio y ciclos": "✿ tekući novac · ★ rekord svih vremena · 🌼 latice prestiža i ciklusi",
 };

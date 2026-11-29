@@ -69,6 +69,9 @@ button:disabled{opacity:.42; cursor:not-allowed; transform:none}
 .counter{display:flex; align-items:center; gap:6px; font-weight:800; font-size:14px;
   background:var(--green-soft); padding:6px 12px; border-radius:999px; box-shadow:var(--shadow)}
 .counter.gold{background:#faf0d2}
+.gain{margin-left:4px; font-size:11px; color:#4a3a10; opacity:.8}
+.pause-flag{font-size:10.5px; font-weight:800; letter-spacing:.6px; color:#b5793f;
+  background:#f7e7d2; border-radius:999px; padding:3px 9px}
 .counter .num{font-variant-numeric:tabular-nums}
 .pop{animation:pop .35s ease}
 @keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.16)}100%{transform:scale(1)}}
@@ -140,12 +143,15 @@ button:disabled{opacity:.42; cursor:not-allowed; transform:none}
 .rar{color:#3a342c; font-size:9.5px; font-weight:800; padding:2px 7px; border-radius:999px}
 .r0{background:#e8e2d6} .r1{background:#d9ecd2} .r2{background:#d3e6f5}
 .r3{background:#e6dcf5} .r4{background:#faecc8}
+.rar.golden{background:linear-gradient(90deg,#f6e3a5,#e8c35c); color:#4a3a10}
 
 /* ---------- 4) Editor ---------- */
 #prog-bar{display:flex; gap:7px; align-items:center; padding:9px 12px; flex-wrap:wrap;
   background:var(--cream-2); border-bottom:1px solid rgba(201,166,123,.3)}
-#prog-bar select{font-family:inherit; font-weight:800; font-size:12px; padding:6px 9px;
+#prog-bar select, .prog-name{font-family:inherit; font-weight:800; font-size:12px; padding:6px 9px;
   border-radius:10px; border:2px solid rgba(201,166,123,.5); background:#fff; color:var(--ink)}
+.prog-name{outline:none; border-color:var(--green)}
+html.dark .prog-name{background:#3a342c; color:var(--ink)}
 #run-bar{display:flex; gap:7px; align-items:center; padding:9px 12px; flex-wrap:wrap;
   background:var(--green-soft)}
 #palette{display:flex; gap:6px; padding:9px 12px; flex-wrap:wrap; background:var(--cream-2)}
@@ -238,7 +244,7 @@ button:disabled{opacity:.42; cursor:not-allowed; transform:none}
   <button id="btn-seeds">🌱 <span data-i="seedShop">Semillas</span></button>
   <button id="btn-sell">💰 <span data-i="sellShop">Vender</span></button>
   <button id="btn-shop">🛒 <span data-i="shop">Mejoras</span></button>
-  <button id="btn-prestige" class="btn-gold">🌼 <span data-i="prestige">Prestigio</span></button>
+  <button id="btn-prestige" class="btn-gold">🌼 <span data-i="prestige">Prestigio</span><span id="pet-gain" class="gain"></span></button>
   <button id="btn-settings">⚙️</button>
 </div>
 
@@ -255,6 +261,7 @@ button:disabled{opacity:.42; cursor:not-allowed; transform:none}
     <div id="prog-bar">
       <span style="font-size:11px;font-weight:800;color:var(--ink-soft)" data-i="program">Programa</span>
       <select id="sel-prog"></select>
+      <input id="prog-name" class="prog-name" maxlength="28" style="display:none">
       <button id="btn-prog-new">＋</button>
       <button id="btn-prog-dup">⧉</button>
       <button id="btn-prog-ren">✎</button>
@@ -263,6 +270,7 @@ button:disabled{opacity:.42; cursor:not-allowed; transform:none}
     <div id="run-bar">
       <button id="btn-play" class="btn-green">▶</button>
       <button id="btn-speed" class="btn-water">1x</button>
+      <span id="pause-flag" class="pause-flag" data-i="paused">PAUSA</span>
       <div class="spacer"></div>
       <button id="btn-clear-links" class="btn-ghost">✂ <span data-i="clearLinks">Flechas</span></button>
       <button id="btn-clear" class="btn-ghost">🧽 <span data-i="clearBoard">Limpiar</span></button>
@@ -301,13 +309,26 @@ button:disabled{opacity:.42; cursor:not-allowed; transform:none}
    ========================================================================= */
 const CONFIG = {
   /* Ritmo base (por segundo de juego a 1x) */
-  humidityLossPerSec: 0.7,
+  humidityLossPerSec: 0.35,     // el agua baja despacio: una maceta aguanta minutos
   growthPerSec: 1.0,            // % de la barra por segundo (se divide por growSec de la planta)
+  paceMultiplier: 1.8,          // sube esto para alargar todavía más las partidas
   waterAmount: 40,
-  fertilizeAmount: 15,
   dayNightSec: 240,             // un ciclo día/noche completo
-  outOfRangeGraceSec: 15,       // segundos de agonía antes de morir (barra roja)
-  witherAfterSec: 90,           // una cosecha madura sin recoger acaba perdiéndose
+
+  /* Abono: ya no da crecimiento de golpe, acelera durante un rato */
+  fertilizeBoostMul: 2.2,       // x2,2 de velocidad de crecimiento mientras dura
+  fertilizeBoostSec: 45,
+  fertilizerPrice: 10,          // precio de un lote en la tienda
+  supplyPack: 5,                // unidades por lote (abono e insecticida)
+
+  /* Marchitado: cada planta aguanta un tiempo distinto, nunca menos de 30 s */
+  witherMinSec: 30,
+  witherPerTierSec: 20,
+  witherAfterSec: 150,          // una cosecha madura sin recoger acaba perdiéndose
+
+  /* Plantas doradas: valen el doble */
+  goldenChanceBase: 0.01,
+  goldenValueMul: 2,
   pestChancePerMinute: 0.07,    // probabilidad por planta y minuto (x1,5 por rareza)
   pestGrowthMul: 0.35,          // con plaga, el crecimiento cae al 35 %
   pestFreeSec: 180,             // los primeros minutos de cada ciclo no hay plagas
@@ -348,6 +369,7 @@ const CONFIG = {
   },
   botSpeedPrices: [250, 900, 3500, 14000, 60000],
   insecticidePrice: 25,
+  bankruptcyCheck: true,          // pantalla de derrota al quedarte sin recursos
 
   /* Rarezas: multiplicadores y tiempos por nivel (0 común … 4 legendaria) */
   tiers: [
@@ -369,6 +391,7 @@ const CONFIG = {
     cheapSeeds:   { max:10, costBase:2, step:'-3 %',  label:'puSeeds' },
     startCapital: { max:10, costBase:2, step:'+250',  label:'puCapital' },
     botSpeed:     { max:10, costBase:4, step:'-4 %',  label:'puBot' },
+    goldenLuck:   { max:10, costBase:3, step:'+0,5 %', label:'puGolden' },
     rarity:       { max:4,  costs:[6,18,50,140],      label:'puRarity' }
   },
   saveKey:'sproutflow_v2'
@@ -447,7 +470,9 @@ Object.keys(VARIETIES).forEach(fam => {
       id: fam + i, fam, tier, hue: v[1],
       names: { es:names[0], ca:names[1], en:names[2] },
       container: tier === 4 ? 'mystic' : F.container,
-      growSec: Math.round(T.growSec * F.growMul),
+      growSec: Math.round(T.growSec * F.growMul * CONFIG.paceMultiplier),
+      // cada planta se marchita a su ritmo: las raras aguantan más
+      witherSec: Math.round(CONFIG.witherMinSec + tier * CONFIG.witherPerTierSec + (F.harvests - 1) * 6),
       harvests: harv,
       hum: squeeze(F.hum),
       light: squeeze(F.light),
@@ -676,6 +701,15 @@ sr:{ seedResale:'seme se preprodaje po 35 %',
   sellD:'Prodaje sve sačuvane plodove. Luksuz kraja igre.' }};
 Object.keys(EXTRA).forEach(k => Object.assign(I18N[k], EXTRA[k]));
 
+/* Textos del reequilibrio: abono, doradas, bancarrota y pausa */
+const EXTRA2 = {
+  es:{ seedOf:'Semillas de {n}', golden:'Dorada', fertilizer:'Abono', fertilizerD:'Acelera el crecimiento mientras dura; no lo regala.', insecticideD:'Quita una plaga de una planta.', sNoFertilizer:'Te has quedado sin abono.', sFertilized:'Abono aplicado', puGolden:'Suerte dorada', puGoldenD:'Más probabilidad de que una planta salga dorada y valga el doble.', lostTitle:'Has perdido', lostText:'Sin Esencia, sin semillas, sin cosechas y sin plantas vivas: ya no puedes hacer nada.', lostNewCycle:'Empezar nuevo ciclo', lostRestart:'Volver a empezar', lostRestartD:'Reinicia el invernadero sin cobrar pétalos. Conservas las mejoras permanentes.', paused:'PAUSA · los robots están parados, el invernadero no', prestigeHint:'Reinicia el invernadero y cobra Pétalos Dorados: mejoras permanentes para todas las partidas.' },
+  ca:{ seedOf:'Llavors de {n}', golden:'Daurada', fertilizer:'Adob', fertilizerD:'Accelera el creixement mentre dura; no el regala.', insecticideD:'Treu una plaga d\'una planta.', sNoFertilizer:'T\'has quedat sense adob.', sFertilized:'Adob aplicat', puGolden:'Sort daurada', puGoldenD:'Més probabilitat que una planta surti daurada i valgui el doble.', lostTitle:'Has perdut', lostText:'Sense essència, sense llavors, sense collites i sense plantes vives: ja no pots fer res.', lostNewCycle:'Comença un cicle nou', lostRestart:'Torna a començar', lostRestartD:'Reinicia l\'hivernacle sense cobrar pètals. Conserves les millores permanents.', paused:'PAUSA · els robots estan aturats, l\'hivernacle no', prestigeHint:'Reinicia l\'hivernacle i cobra Pètals Daurats: millores permanents per a totes les partides.' },
+  en:{ seedOf:'{n} seeds', golden:'Golden', fertilizer:'Fertilizer', fertilizerD:'Speeds growth up while it lasts; it does not gift growth.', insecticideD:'Clears pests from one plant.', sNoFertilizer:'You ran out of fertilizer.', sFertilized:'Fertilizer applied', puGolden:'Golden luck', puGoldenD:'Better odds of a golden plant, worth double.', lostTitle:'You lost', lostText:'No essence, no seeds, no crops and no living plants: there is nothing left to do.', lostNewCycle:'Start a new cycle', lostRestart:'Start over', lostRestartD:'Resets the greenhouse without earning petals. Permanent upgrades are kept.', paused:'PAUSED · the robots are stopped, the greenhouse is not', prestigeHint:'Reset the greenhouse and collect Golden Petals: permanent upgrades for every run.' },
+  sr:{ seedOf:'Seme: {n}', golden:'Zlatna', fertilizer:'Đubrivo', fertilizerD:'Ubrzava rast dok traje; ne poklanja rast.', insecticideD:'Uklanja štetočine sa jedne biljke.', sNoFertilizer:'Ostao si bez đubriva.', sFertilized:'Đubrivo primenjeno', puGolden:'Zlatna sreća', puGoldenD:'Veća šansa da biljka bude zlatna i vredi duplo.', lostTitle:'Izgubio si', lostText:'Bez esencije, bez semena, bez plodova i bez živih biljaka: nema više šta da se radi.', lostNewCycle:'Počni novi ciklus', lostRestart:'Počni iz početka', lostRestartD:'Resetuje staklenik bez osvajanja latica. Trajna unapređenja ostaju.', paused:'PAUZA · roboti stoje, staklenik ne', prestigeHint:'Resetuj staklenik i osvoji Zlatne latice: trajna unapređenja za svaku partiju.' },
+};
+Object.keys(EXTRA2).forEach(k => Object.assign(I18N[k], EXTRA2[k]));
+
 let L = I18N.es;
 const t = k => (L[k] !== undefined ? L[k] : I18N.es[k]);
 /* Nombres de planta en serbio (el resto salen del catálogo) */
@@ -691,9 +725,11 @@ const NAMES_SR = {
   cactus0:'opuncija', cactus1:'ježasti kaktus', cactus2:'aloja', cactus3:'dugmasti kaktus', cactus4:'San Pedro', cactus5:'zvezdasti kaktus', cactus6:'ledeni kaktus', cactus7:'sunčani kaktus',
   vine0:'pasulj', vine1:'krastavac', vine2:'hmelj', vine3:'grožđe', vine4:'kivi', vine5:'marakuja', vine6:'žad loza', vine7:'zvezdana lijana'
 };
-const plantName = p => (G && G.lang === 'sr')
+const seedName = p => t('seedOf').replace('{n}', plantNameRaw(p));
+const plantNameRaw = p => (G && G.lang === 'sr')
   ? (NAMES_SR[p.id] || p.names.es)
   : (p.names[G && G.lang ? G.lang : 'es'] || p.names.es);
+const plantName = p => plantNameRaw(p);
 
 /* =========================================================================
    4. DIBUJO (SVG paramétrico)
@@ -749,11 +785,13 @@ function containerSVG(kind){
 }
 
 /* --- Plantas, por familia --- */
-function plantSVG(p, growth, ripe, dead){
+function plantSVG(p, growth, ripe, dead, golden){
   const g = Math.max(0, Math.min(1, growth / 100));
   const leaf = dead ? '#9b9183' : FAMILIES[p.fam].leaf;
   const leafD = dead ? '#857c70' : 'hsl(' + 100 + ',25%,38%)';
-  const c  = h => dead ? '#a79d90' : h;
+  // Las doradas se tiñen de oro: valen el doble y se ven desde lejos
+  const c  = h => dead ? '#a79d90' : (golden ? goldTint(h) : h);
+  function goldTint(){ return 'hsl(' + (42 + (p.hue % 12)) + ',78%,58%)'; }
   const base = 74;                      // línea de tierra
   const H = 52 * g;                     // altura actual
   let s = '';
@@ -886,9 +924,10 @@ function plantSVG(p, growth, ripe, dead){
 }
 
 /* --- Iconos: cada objeto del juego tiene el suyo, dibujado en SVG --- */
-function plantIcon(p){
+function plantIcon(p, golden){
   return '<svg class="ico" viewBox="20 12 60 68">' +
-    plantSVG(p, 100, Math.min(p.harvests, 3), false) + '</svg>';
+    (golden ? '<circle cx="50" cy="48" r="30" fill="rgba(232,195,92,.35)"/>' : '') +
+    plantSVG(p, 100, Math.min(p.harvests, 3), false, golden) + '</svg>';
 }
 function containerIcon(k){ return '<svg class="ico" viewBox="4 54 92 50">' + containerSVG(k) + '</svg>'; }
 function badgeIcon(color, glyph){
@@ -914,7 +953,10 @@ function slotArtSVG(slot){
   let s = '<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMax meet">';
   if(pl){
     const p = PLANT_BY_ID[pl.id];
-    s += plantSVG(p, pl.growth, pl.ripe, pl.dead);
+    if(pl.golden && !pl.dead)
+      s += '<circle cx="50" cy="52" r="34" fill="rgba(232,195,92,.22)"><animate attributeName="r" ' +
+           'values="32;36;32" dur="3s" repeatCount="indefinite"/></circle>';
+    s += plantSVG(p, pl.growth, pl.ripe + pl.ripeGold, pl.dead, pl.golden);
   }
   s += containerSVG(slot.container);
   if(pl && pl.pest && !pl.dead){
@@ -950,26 +992,28 @@ function makeSlot(i, container){
   return { id:i, container, ups:{autowater:false,rich:false,fast:false},
            plant:null, programId:null, exec:newExec() };
 }
+function goldenChance(){ return CONFIG.goldenChanceBase + 0.005 * up('goldenLuck'); }
 function makePlantInstance(plantId){
   const p = PLANT_BY_ID[plantId];
-  return { id:plantId, humidity:65, growth:0, ripe:0, harvestsLeft:p.harvests,
-           pest:false, outOfRange:0, ripeTime:0, dead:false };
+  return { id:plantId, humidity:65, growth:0, ripe:0, ripeGold:0, harvestsLeft:p.harvests,
+           pest:false, outOfRange:0, ripeTime:0, dead:false, boostUntil:0,
+           golden: Math.random() < goldenChance() };   // 1 de cada 100, más con prestigio
 }
 
 let G = null;
 function freshMeta(){
-  return { petals:0, runs:0, up:{ yieldBonus:0, doubleCrop:0, growthSpeed:0, cheapSeeds:0,
-                                  startCapital:0, botSpeed:0, rarity:0 } };
+  return { petals:0, runs:0, bestEssence:0, up:{ yieldBonus:0, doubleCrop:0, growthSpeed:0, cheapSeeds:0,
+                                  startCapital:0, botSpeed:0, goldenLuck:0, rarity:0 } };
 }
 function freshRun(){
   const startEss = G && G.meta ? G.meta.up.startCapital * 250 : 0;
   return {
     essence: startEss, totalEarned: 0, space: CONFIG.startSpace, spaceBought: 0,
     slots: [ makeSlot(0,'pot'), makeSlot(1,'pot') ],
-    inv: { seeds:{ flower0: 3 }, crops:{}, insecticide: 3 },
+    inv: { seeds:{ flower0: 3 }, crops:{}, gold:{}, insecticide: 3, fertilizer: 3 },
     unlocked: { condition:false, harvest:false, fertilize:false, repeat:false,
                 spray:false, setvar:false, plantNode:false, sellNode:false },
-    botSpeedLevel: 0, time: 0
+    botSpeedLevel: 0, time: 0, lost: false
   };
 }
 function freshGame(){
@@ -993,7 +1037,23 @@ function load(){
     const d = JSON.parse(localStorage.getItem(CONFIG.saveKey) || 'null');
     if(!d || !d.G || !d.G.run) return false;
     G = d.G; uid = d.uid || 500; G.running = false;
-    R().slots.forEach(s => s.exec = newExec());
+    // Compatibilidad con partidas guardadas antes de estos cambios
+    const inv = R().inv;
+    if(inv.gold === undefined) inv.gold = {};
+    if(inv.fertilizer === undefined) inv.fertilizer = 3;
+    if(R().lost === undefined) R().lost = false;
+    if(G.meta.up.goldenLuck === undefined) G.meta.up.goldenLuck = 0;
+    R().slots.forEach(s => {
+      s.exec = newExec();
+      if(s.plant){
+        if(s.plant.ripeGold === undefined) s.plant.ripeGold = 0;
+        // Partidas guardadas con una planta crecida y sin tandas: libera la maceta
+        if(s.plant.growth >= 100 && s.plant.harvestsLeft <= 0 && ripeCount(s.plant) === 0 && !s.plant.dead)
+          s.plant.harvestsLeft = 1;
+        if(s.plant.golden === undefined) s.plant.golden = false;
+        if(s.plant.boostUntil === undefined) s.plant.boostUntil = 0;
+      }
+    });
     return true;
   }catch(e){ return false; }
 }
@@ -1012,6 +1072,7 @@ function toast(msg, kind){
 function addEssence(n){
   R().essence += n;
   if(n > 0) R().totalEarned += n;
+  if(R().essence > (G.meta.bestEssence || 0)) G.meta.bestEssence = Math.floor(R().essence);
   const el = $('#ess-num');
   el.textContent = fmt(R().essence);
   el.parentElement.classList.remove('pop'); void el.parentElement.offsetWidth;
@@ -1062,33 +1123,33 @@ function simulate(dt){
     let rate = (100 / p.growSec) * CONFIG.growthPerSec;
     rate *= CONFIG.containers[slot.container].grow;
     if(slot.ups.fast) rate *= 1.25;
+    if(pl.boostUntil > R().time) rate *= CONFIG.fertilizeBoostMul;   // abono: acelera un rato
     rate *= (1 + 0.03 * up('growthSpeed'));
     if(pl.pest) rate *= CONFIG.pestGrowthMul;
-    if(pl.humidity <= 0 || !lightOk) rate = 0;
+    const humOk = inRange(pl.humidity, p.hum);
+    if(pl.humidity <= 0 || !lightOk || !humOk) rate = 0;
     if(pl.growth < 100 && pl.harvestsLeft > 0) pl.growth = clamp(pl.growth + rate * dt, 0, 100);
 
     // Maduración: al llegar a 100 se produce una unidad y, si quedan tandas, vuelve a crecer
-    if(pl.growth >= 100 && pl.harvestsLeft > 0){
-      pl.ripe += 1 + (Math.random() < 0.04 * up('doubleCrop') ? 1 : 0)
-                   + (slot.ups.rich && Math.random() < 0.35 ? 1 : 0);
-      pl.harvestsLeft--;
-      pl.ripeTime = 0;
-      pl.growth = pl.harvestsLeft > 0 ? 35 : 100;
-    }
+    if(pl.growth >= 100 && pl.harvestsLeft > 0) ripenNow(slot);
 
-    // Humedad fuera de rango: la planta acaba muriendo (con tolerancia)
-    const humOk = inRange(pl.humidity, p.hum);
-    pl.outOfRange = humOk ? 0 : pl.outOfRange + dt;
-    if(pl.outOfRange >= CONFIG.outOfRangeGraceSec){
+    // Una planta agotada no bloquea la maceta para siempre
+    if(pl.growth >= 100 && pl.harvestsLeft <= 0 && ripeCount(pl) === 0){ slot.plant = null; return; }
+
+    // Solo la sequía mata; pasarse de agua como mucho frena el crecimiento
+    const tooDry = p.hum ? pl.humidity < p.hum[0] : pl.humidity <= 0;
+    pl.outOfRange = tooDry ? pl.outOfRange + dt : 0;
+    if(pl.outOfRange >= p.witherSec){
       pl.dead = true; toast(t('sOutOfRange') + ' (' + plantName(p) + ')', 'bad'); return;
     }
 
     // Cosecha madura sin recoger: se va perdiendo
-    if(pl.ripe > 0){
+    if(ripeCount(pl) > 0){
       pl.ripeTime += dt;
       if(pl.ripeTime >= CONFIG.witherAfterSec){
-        pl.ripe--; pl.ripeTime = 0; toast(t('sWithered'), 'warn');
-        if(pl.ripe === 0 && pl.harvestsLeft === 0){ slot.plant = null; }
+        if(pl.ripe > 0) pl.ripe--; else pl.ripeGold--;
+        pl.ripeTime = 0; toast(t('sWithered'), 'warn');
+        if(ripeCount(pl) === 0 && pl.harvestsLeft === 0){ slot.plant = null; }
       }
     }
   });
@@ -1099,23 +1160,53 @@ function simulate(dt){
    ========================================================================= */
 function actWater(slot){
   const pl = slot.plant; if(!pl || pl.dead) return false;
-  pl.humidity = clamp(pl.humidity + CONFIG.waterAmount, 0, 100); return true;
+  const p = PLANT_BY_ID[pl.id];
+  const top = p.hum ? p.hum[1] : 100;      // el riego llena hasta su punto justo, nunca más
+  pl.humidity = Math.max(pl.humidity, Math.min(pl.humidity + CONFIG.waterAmount, top));
+  pl.outOfRange = 0;                       // atenderla la salva: deja de marchitarse
+  return true;
 }
 function actFertilize(slot){
-  const pl = slot.plant; if(!pl || pl.dead || pl.growth >= 100) return false;
-  pl.growth = clamp(pl.growth + CONFIG.fertilizeAmount, 0, 100); return true;
+  const pl = slot.plant; if(!pl || pl.dead) return false;
+  if(R().inv.fertilizer <= 0){ toast(t('sNoFertilizer'), 'warn'); return false; }
+  R().inv.fertilizer--;
+  pl.boostUntil = R().time + CONFIG.fertilizeBoostSec;   // acelera, no regala crecimiento
+  pl.outOfRange = 0;
+  return true;
 }
 function actSpray(slot){
   const pl = slot.plant; if(!pl || !pl.pest) return false;
   if(R().inv.insecticide <= 0){ toast(t('sNoInsecticide'), 'warn'); return false; }
   R().inv.insecticide--; pl.pest = false; return true;
 }
+const ripeCount = pl => (Number(pl.ripe) || 0) + (Number(pl.ripeGold) || 0);
+
+/** Convierte el 100 % de crecimiento en unidades maduras listas para recoger. */
+function ripenNow(slot){
+  const pl = slot.plant;
+  if(!pl || pl.dead || pl.growth < 100 || pl.harvestsLeft <= 0) return false;
+  const units = 1 + (Math.random() < 0.04 * up('doubleCrop') ? 1 : 0)
+                  + (slot.ups.rich && Math.random() < 0.35 ? 1 : 0);
+  if(pl.golden) pl.ripeGold += units; else pl.ripe += units;
+  pl.harvestsLeft--;
+  pl.ripeTime = 0;
+  pl.growth = pl.harvestsLeft > 0 ? 35 : 100;
+  return true;
+}
+/** ¿Hay algo que recoger, ahora o en cuanto se madure? */
+const canHarvest = pl => !!pl && !pl.dead && (ripeCount(pl) > 0 || (pl.growth >= 100 && pl.harvestsLeft > 0));
 function actHarvest(slot, silent){
-  const pl = slot.plant; if(!pl || pl.dead || pl.ripe <= 0) return false;
-  const inv = R().inv.crops;
-  inv[pl.id] = (inv[pl.id] || 0) + pl.ripe;
-  if(!silent) toast(t('sHarvested') + ' +' + pl.ripe + ' ' + plantName(PLANT_BY_ID[pl.id]), 'good');
-  pl.ripe = 0; pl.ripeTime = 0;
+  const pl = slot.plant;
+  if(!pl || pl.dead) return false;
+  if(ripeCount(pl) === 0) ripenNow(slot);      // crecida al 100 %: se recoge igualmente
+  if(ripeCount(pl) <= 0) return false;
+  pl.ripe = Number(pl.ripe) || 0; pl.ripeGold = Number(pl.ripeGold) || 0;
+  const inv = R().inv;
+  if(pl.ripe > 0)     inv.crops[pl.id] = (inv.crops[pl.id] || 0) + pl.ripe;
+  if(pl.ripeGold > 0) inv.gold[pl.id]  = (inv.gold[pl.id]  || 0) + pl.ripeGold;
+  if(!silent) toast(t('sHarvested') + ' +' + (pl.ripe + pl.ripeGold) + ' ' +
+    plantName(PLANT_BY_ID[pl.id]) + (pl.ripeGold ? ' ✨' : ''), 'good');
+  pl.ripe = 0; pl.ripeGold = 0; pl.ripeTime = 0;
   if(pl.harvestsLeft <= 0) slot.plant = null;     // la planta se agota
   return true;
 }
@@ -1134,19 +1225,20 @@ function actPlant(slot, plantId){
   slot.plant = makePlantInstance(plantId);
   return true;
 }
-function sellCrop(plantId, qty){
-  const inv = R().inv.crops;
+function sellCrop(plantId, qty, golden){
+  const inv = golden ? R().inv.gold : R().inv.crops;
   const have = inv[plantId] || 0;
   qty = Math.min(qty, have);
   if(qty <= 0) return 0;
-  const gain = cropPrice(PLANT_BY_ID[plantId]) * qty;
+  const gain = cropPrice(PLANT_BY_ID[plantId]) * (golden ? CONFIG.goldenValueMul : 1) * qty;
   inv[plantId] -= qty; if(inv[plantId] <= 0) delete inv[plantId];
   addEssence(gain);
   return gain;
 }
 function sellAllCrops(){
   let total = 0;
-  Object.keys(R().inv.crops).forEach(id => total += sellCrop(id, R().inv.crops[id]));
+  Object.keys(R().inv.crops).forEach(id => total += sellCrop(id, R().inv.crops[id], false));
+  Object.keys(R().inv.gold).forEach(id => total += sellCrop(id, R().inv.gold[id], true));
   return total;
 }
 
@@ -1169,7 +1261,7 @@ function readSource(slot, ex, cfg){
     case 'light':    return lightNow();
     case 'var':      return ex.vars[cfg.vname || 'A'] || 0;
     case 'pest':     return (pl && pl.pest) ? 1 : 0;
-    case 'ready':    return (pl && pl.ripe > 0) ? 1 : 0;
+    case 'ready':    return canHarvest(pl) ? 1 : 0;
     case 'empty':    return (!pl || pl.dead) ? 1 : 0;
     case 'value':    return Number(cfg.value) || 0;
   }
@@ -1204,7 +1296,7 @@ function runNode(slot, g, node, now, ex){
       return gEdge(g,node.id,'out')?.to || null;
     }
     case 'wait': {
-      const secs = Math.max(0.2, Number(node.cfg.seconds) || 1);
+      const secs = Math.max(1, Number(node.cfg.seconds) || 1);   // nunca menos de 1 s
       ex.waitUntil = now + secs * 1000 / G.speed;
       return gEdge(g,node.id,'out')?.to || null;
     }
@@ -1257,10 +1349,9 @@ let lastT = performance.now(), lastPaint = 0;
 function loop(now){
   const dt = Math.min((now - lastT)/1000, 0.5);
   lastT = now;
-  if(G.running){
-    simulate(dt * G.speed);
-    R().slots.forEach(s => tickBot(s, now));
-  }
+  // El invernadero vive siempre; el botón de pausa solo detiene a los autómatas
+  if(!R().lost) simulate(dt * G.speed);
+  if(G.running) R().slots.forEach(s => tickBot(s, now));
   if(now - lastPaint > 120){ lastPaint = now; paintLive(); }
   requestAnimationFrame(loop);
 }
@@ -1271,8 +1362,10 @@ function loop(now){
 let leftSig = '';
 function leftSignature(){
   return G.tab + '|' + G.lang + '|' + R().slots.map(s =>
-    s.container + (s.plant ? s.plant.id + (s.plant.dead?'D':'') + s.plant.ripe + (s.plant.pest?'P':'')
-    + (s.plant.harvestsLeft) : '-') + (s.programId||'') + Object.values(s.ups).join('')
+    s.container + (s.plant ? s.plant.id + (s.plant.dead?'D':'') + ripeCount(s.plant) +
+    (canHarvest(s.plant) ? '!' : '') +
+    (s.plant.pest?'P':'') + (s.plant.golden?'G':'') + s.plant.harvestsLeft : '-') +
+    (s.programId||'') + Object.values(s.ups).join('')
   ).join(',') + '|' + JSON.stringify(R().inv) + '|' + R().space + '|' + G.activeSlot;
 }
 
@@ -1302,7 +1395,7 @@ function greenhouseHTML(){
     h += '<div class="art" data-art="' + slot.id + '">' + slotArtSVG(slot) + '</div>';
 
     if(pl && pl.pest && !pl.dead) h += '<div class="badge pest" title="' + t('pest') + '">🐛</div>';
-    else if(pl && pl.ripe > 0)    h += '<div class="badge">✨</div>';
+    else if(pl && canHarvest(pl)) h += '<div class="badge">✨</div>';
 
     if(!pl){
       h += '<div class="empty-slot"><div>' + t('emptyHint') + '</div>' +
@@ -1313,7 +1406,8 @@ function greenhouseHTML(){
            '<div class="acts"><button data-clear="' + slot.id + '">🧹 ' + t('empty') + '</button></div>';
     } else {
       h += '<div class="pname">' + plantName(p) +
-           ' <span class="rar r' + p.tier + '">' + t('rarity')[p.tier] + '</span></div>';
+           ' <span class="rar r' + p.tier + '">' + t('rarity')[p.tier] + '</span>' +
+           (pl.golden ? ' <span class="rar golden">✨ ' + t('golden') + '</span>' : '') + '</div>';
       const hr = p.hum ? 'rng" style="--rmin:' + p.hum[0] + '%;--rmax:' + (100-p.hum[1]) + '%"' : '"';
       h += '<div class="mini"><span>💧</span><span class="mbar hum ' + hr + '><i data-bar="hum" data-slot="' +
            slot.id + '"></i></span><span data-val="hum" data-slot="' + slot.id + '">0%</span></div>';
@@ -1322,13 +1416,18 @@ function greenhouseHTML(){
       h += '<div class="mini danger" data-danger="' + slot.id + '" style="display:none">' +
            '<span>⚠</span><span class="mbar dan"><i data-bar="dan" data-slot="' + slot.id +
            '"></i></span><span data-val="dan" data-slot="' + slot.id + '"></span></div>';
+      const ripeTotal = ripeCount(pl);
       h += '<div class="tagline">' + (p.light ? '☀ ' + p.light[0] + '-' + p.light[1] + '% · ' : '') +
-           '✂ ' + pl.harvestsLeft + ' · ' + (pl.ripe > 0 ? '✨ ' + pl.ripe + ' ' + t('ready') : '') + '</div>';
+           '✂ ' + pl.harvestsLeft +
+           (ripeTotal > 0 ? ' · ✨ ' + ripeTotal + ' ' + t('ready')
+                          : (canHarvest(pl) ? ' · ✨ ' + t('ready') : '')) +
+           (pl.boostUntil > R().time ? ' · 🧪 ' + Math.ceil(pl.boostUntil - R().time) + 's' : '') + '</div>';
       h += '<div class="acts">' +
            '<button class="btn-water" data-act="water" data-slot="' + slot.id + '">💧</button>' +
            '<button class="btn-green" data-act="harvest" data-slot="' + slot.id + '"' +
-             (pl.ripe > 0 ? '' : ' disabled') + '>✂</button>' +
-           '<button data-act="fert" data-slot="' + slot.id + '">🧪</button>' +
+             (canHarvest(pl) ? '' : ' disabled') + '>✂</button>' +
+           '<button data-act="fert" data-slot="' + slot.id + '" title="' + t('fertilizer') +
+             ': ' + R().inv.fertilizer + '"' + (R().inv.fertilizer > 0 ? '' : ' disabled') + '>🧪</button>' +
            (pl.pest ? '<button data-act="spray" data-slot="' + slot.id + '">🧯</button>' : '') +
            '</div>';
     }
@@ -1351,7 +1450,7 @@ function wireGreenhouse(){
     const slot = R().slots[+b.dataset.slot];
     const a = b.dataset.act;
     if(a === 'water') actWater(slot);
-    if(a === 'fert')  actFertilize(slot);
+    if(a === 'fert')  { if(actFertilize(slot)) toast(t('sFertilized'), 'good'); }
     if(a === 'harvest') actHarvest(slot);
     if(a === 'spray') { if(actSpray(slot)) toast(t('sPestGone'),'good'); }
     renderLeft(); save();
@@ -1388,25 +1487,33 @@ function inventoryHTML(){
 
   h += '<div class="inv-group"><div class="panel-title">' + t('crops') + '</div>';
   const cropIds = Object.keys(inv.crops).filter(k => inv.crops[k] > 0);
-  h += cropIds.length ? cropIds.map(id => invRow(PLANT_BY_ID[id], inv.crops[id], 'crop')).join('')
-                      : '<div class="inv-empty">—</div>';
+  const goldIds = Object.keys(inv.gold || {}).filter(k => inv.gold[k] > 0);
+  h += (cropIds.length || goldIds.length)
+    ? goldIds.map(id => invRow(PLANT_BY_ID[id], inv.gold[id], 'crop', true)).join('') +
+      cropIds.map(id => invRow(PLANT_BY_ID[id], inv.crops[id], 'crop')).join('')
+    : '<div class="inv-empty">—</div>';
   h += '</div>';
 
   h += '<div class="inv-group"><div class="panel-title">' + t('supplies') + '</div>' +
        '<div class="inv-row"><span class="sw">' + sprayIcon() + '</span>' +
-       '<span class="spacer">🧯 ' + t('insecticide') + '</span><span class="q">x' + inv.insecticide + '</span></div></div>';
+       '<span class="spacer">' + t('insecticide') + '</span><span class="q">x' + inv.insecticide + '</span></div>' +
+       '<div class="inv-row"><span class="sw">' + badgeIcon('#dceadf','🧪') + '</span>' +
+       '<span class="spacer">' + t('fertilizer') + '</span><span class="q">x' + inv.fertilizer + '</span></div></div>';
   return h;
 }
-function invRow(p, qty, kind){
-  return '<div class="inv-row"><span class="sw">' + plantIcon(p) + '</span>' +
-    '<span class="spacer">' + plantName(p) + ' <span class="rar r' + p.tier + '">' + t('rarity')[p.tier] +
-    '</span></span>' + (kind === 'crop' ? '<span style="font-size:11px">✿' + fmt(cropPrice(p)) + '</span>' : '') +
+function invRow(p, qty, kind, golden){
+  const unit = cropPrice(p) * (golden ? CONFIG.goldenValueMul : 1);
+  return '<div class="inv-row"><span class="sw">' + plantIcon(p, golden) + '</span>' +
+    '<span class="spacer">' + (kind === 'seed' ? seedName(p) : plantName(p)) +
+    ' <span class="rar r' + p.tier + '">' + t('rarity')[p.tier] + '</span>' +
+    (golden ? ' <span class="rar golden">✨</span>' : '') + '</span>' +
+    (kind === 'crop' ? '<span style="font-size:11px">✿' + fmt(unit) + '</span>' : '') +
     '<span class="q">x' + qty + '</span></div>';
 }
 function wireInventory(){}
 
 /* --- Refresco ligero (barras, reloj, arte) --- */
-let artTick = 0;
+let artTick = 0, bankTick = 0;
 function paintLive(){
   if(leftSignature() !== leftSig){ renderLeft(); }
   $('#ess-num').textContent = fmt(R().essence);
@@ -1415,6 +1522,11 @@ function paintLive(){
   const light = lightNow();
   const isDay = light > 50;
   $('#clock-txt').textContent = (isDay ? t('day') : t('night')) + ' · ' + t('light') + ' ' + Math.round(light) + '%';
+  const gain = petalsOnReset();
+  $('#btn-prestige').title = t('prestigeHint');
+  $('#pet-gain').textContent = gain > 0 ? '+' + gain : '';
+  $('#pause-flag').style.display = G.running ? 'none' : '';
+
   $('#clock-dot').style.background = isDay ? 'var(--yellow)' : '#8495b5';
   const sky = isDay ? 'hsl(' + (200 - light*0.15) + ',' + (30 + light*0.35) + '%,' + (58 + light*0.3) + '%)'
                     : 'hsl(' + (225 - light*0.1) + ',' + (22 + light*0.3) + '%,' + (14 + light*0.5) + '%)';
@@ -1425,6 +1537,7 @@ function paintLive(){
   if(!dark && light < 38) root.classList.add('dark');
   if(dark  && light > 46) root.classList.remove('dark');
 
+  if(bankTick++ % 16 === 0) checkBankruptcy();
   if(G.tab !== 'green') return;
   document.querySelectorAll('[data-bar]').forEach(el => {
     const pl = R().slots[+el.dataset.slot].plant;
@@ -1438,12 +1551,13 @@ function paintLive(){
     const slot = R().slots[+row.dataset.danger], pl = slot.plant;
     const bar = row.querySelector('[data-bar="dan"]'), lbl = row.querySelector('[data-val="dan"]');
     if(pl && !pl.dead && pl.outOfRange > 0){          // agonía: la planta se está marchitando
-      const left = Math.max(0, CONFIG.outOfRangeGraceSec - pl.outOfRange);
+      const total = PLANT_BY_ID[pl.id].witherSec;
+      const left = Math.max(0, total - pl.outOfRange);
       row.style.display = ''; row.classList.remove('soft');
       row.querySelector('.mbar').classList.remove('soft');
-      bar.style.width = (left / CONFIG.outOfRangeGraceSec * 100).toFixed(1) + '%';
+      bar.style.width = (left / total * 100).toFixed(1) + '%';
       lbl.textContent = left.toFixed(0) + 's';
-    } else if(pl && !pl.dead && pl.ripe > 0){         // la cosecha madura también se echa a perder
+    } else if(pl && !pl.dead && ripeCount(pl) > 0){   // la cosecha madura se echa a perder
       const left = Math.max(0, CONFIG.witherAfterSec - pl.ripeTime);
       row.style.display = '';
       row.querySelector('.mbar').classList.add('soft');
@@ -1482,15 +1596,19 @@ function renderModal(){
     names.push('🧯 ' + t('supplies'));
     tabs(names);
     if(MO.tab === names.length-1){
-      B.innerHTML = shopRow(sprayIcon(), t('insecticide'), t('owned') + ': ' + R().inv.insecticide +
-        ' · +5', CONFIG.insecticidePrice, 'insect');
+      B.innerHTML =
+        shopRow(sprayIcon(), t('insecticide'), t('insecticideD') + ' · ' + t('owned') + ': ' +
+          R().inv.insecticide + ' · +' + CONFIG.supplyPack, CONFIG.insecticidePrice, 'insect') +
+        shopRow(badgeIcon('#dceadf','🧪'), t('fertilizer'), t('fertilizerD') + ' · ' + t('owned') + ': ' +
+          R().inv.fertilizer + ' · +' + CONFIG.supplyPack, CONFIG.fertilizerPrice, 'fert');
     } else {
       const list = PLANTS.filter(p => p.tier === MO.tab);
       B.innerHTML = list.map(p => {
         const d = t('needs') + ' ' + t('c'+p.container.charAt(0).toUpperCase()+p.container.slice(1)) +
           ' · 💧' + p.hum[0] + '-' + p.hum[1] + '%' + (p.light ? ' · ☀' + p.light[0] + '-' + p.light[1] + '%' : '') +
-          ' · ✂' + p.harvests + ' · ⏱' + Math.round(p.growSec) + 's · ✿' + fmt(p.sell) + '/ud';
-        return shopRow(plantIcon(p), plantName(p), d, seedPrice(p), 'seed:' + p.id, null,
+          ' · ✂' + p.harvests + ' · ⏱' + Math.round(p.growSec) + 's · 🥀' + p.witherSec +
+          's · ✿' + fmt(p.sell) + '/ud';
+        return shopRow(plantIcon(p), seedName(p), d, seedPrice(p), 'seed:' + p.id, null,
                        (R().inv.seeds[p.id] || 0));
       }).join('');
     }
@@ -1504,22 +1622,33 @@ function renderModal(){
     T.textContent = '💰 ' + t('sellShop');
     S.textContent = t('sellShop') + ' · ' + t('seedResale');
     tabs([t('crops'), t('seeds')]);
-    const inv = MO.tab === 0 ? R().inv.crops : R().inv.seeds;
-    const ids = Object.keys(inv).filter(k => inv[k] > 0);
-    if(!ids.length) B.innerHTML = '<div class="inv-empty">—</div>';
-    else B.innerHTML = ids.map(id => {
+    const rows = [];
+    if(MO.tab === 0){
+      Object.keys(R().inv.gold || {}).filter(k => R().inv.gold[k] > 0)
+        .forEach(id => rows.push([id, R().inv.gold[id], true]));
+      Object.keys(R().inv.crops).filter(k => R().inv.crops[k] > 0)
+        .forEach(id => rows.push([id, R().inv.crops[id], false]));
+    } else {
+      Object.keys(R().inv.seeds).filter(k => R().inv.seeds[k] > 0)
+        .forEach(id => rows.push([id, R().inv.seeds[id], false]));
+    }
+    if(!rows.length) B.innerHTML = '<div class="inv-empty">—</div>';
+    else B.innerHTML = rows.map(([id, qty, golden]) => {
       const p = PLANT_BY_ID[id];
-      const unit = MO.tab === 0 ? cropPrice(p) : Math.round(seedPrice(p) * CONFIG.seedResaleRatio);
-      return '<div class="item"><span class="sw">' + plantIcon(p) + '</span>' +
-        '<div class="tx"><b>' + plantName(p) + '</b><small>✿' + fmt(unit) + ' x ' + inv[id] +
-        ' = ✿' + fmt(unit*inv[id]) + '</small></div>' +
-        '<button class="btn-green" data-sellone="' + id + '">' + t('sell') + '</button></div>';
+      const unit = MO.tab === 0 ? cropPrice(p) * (golden ? CONFIG.goldenValueMul : 1)
+                                : Math.round(seedPrice(p) * CONFIG.seedResaleRatio);
+      return '<div class="item"><span class="sw">' + plantIcon(p, golden) + '</span>' +
+        '<div class="tx"><b>' + (MO.tab === 0 ? plantName(p) : seedName(p)) +
+        (golden ? ' <span class="rar golden">✨ ' + t('golden') + '</span>' : '') +
+        '</b><small>✿' + fmt(unit) + ' x ' + qty + ' = ✿' + fmt(unit*qty) + '</small></div>' +
+        '<button class="btn-green" data-sellone="' + id + '" data-gold="' + (golden?1:0) + '">' +
+        t('sell') + '</button></div>';
     }).join('') + '<div style="text-align:right"><button class="btn-gold" id="sell-all">' +
       t('sellAll') + '</button></div>';
     B.querySelectorAll('[data-sellone]').forEach(b => b.onclick = () => {
-      const id = b.dataset.sellone;
+      const id = b.dataset.sellone, isGold = b.dataset.gold === '1';
       let gain = 0;
-      if(MO.tab === 0) gain = sellCrop(id, R().inv.crops[id]);
+      if(MO.tab === 0) gain = sellCrop(id, (isGold ? R().inv.gold : R().inv.crops)[id], isGold);
       else { const p = PLANT_BY_ID[id], q = R().inv.seeds[id];
              gain = Math.round(seedPrice(p)*CONFIG.seedResaleRatio)*q;
              delete R().inv.seeds[id]; addEssence(gain); }
@@ -1610,6 +1739,27 @@ function renderModal(){
     });
   }
 
+  if(MO.kind === 'lost'){
+    const gain = petalsOnReset();
+    T.textContent = '🥀 ' + t('lostTitle');
+    S.textContent = t('lostText');
+    B.innerHTML =
+      '<div class="item"><span class="sw">' + badgeIcon('#faeec9','🌼') + '</span>' +
+      '<div class="tx"><b>' + t('totalEarned') + ': ✿' + fmt(R().totalEarned) + '</b><small>' +
+      t('willGet') + ': 🌼 ' + gain + '</small></div>' +
+      '<button class="btn-gold" id="lost-prestige"' + (gain > 0 ? '' : ' disabled') + '>' +
+      t('lostNewCycle') + '</button></div>' +
+      '<div class="item"><span class="sw">' + badgeIcon('#e2ecd8','🌱') + '</span>' +
+      '<div class="tx"><b>' + t('lostRestart') + '</b><small>' + t('lostRestartD') + '</small></div>' +
+      '<button class="btn-green" id="lost-restart">' + t('lostRestart') + '</button></div>';
+    B.querySelector('#lost-prestige').onclick = () => { doPrestige(true); };
+    B.querySelector('#lost-restart').onclick = () => {
+      G.run = freshRun(); G.activeSlot = 0;
+      R().slots[0].programId = G.programs[0] ? G.programs[0].id : null;
+      closeModal(); renderAll(); save();
+    };
+  }
+
   if(MO.kind === 'pick'){
     const slot = R().slots[MO.arg];
     T.textContent = '🌱 ' + t('plant');
@@ -1619,8 +1769,8 @@ function renderModal(){
     B.innerHTML = ok.length ? ok.map(id => {
       const p = PLANT_BY_ID[id];
       return '<div class="item"><span class="sw">' + plantIcon(p) + '</span>' +
-        '<div class="tx"><b>' + plantName(p) + '</b><small>x' + R().inv.seeds[id] + ' · ⏱' +
-        p.growSec + 's · ✂' + p.harvests + '</small></div>' +
+        '<div class="tx"><b>' + seedName(p) + '</b><small>x' + R().inv.seeds[id] + ' · ⏱' +
+        p.growSec + 's · ✂' + p.harvests + ' · 🥀' + p.witherSec + 's</small></div>' +
         '<button class="btn-green" data-pick="' + id + '">' + t('plant') + '</button></div>';
     }).join('') : '<div class="inv-empty">' + t('sNoSeeds') + '</div>';
     B.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => {
@@ -1666,7 +1816,8 @@ function wireShopRows(){
     const a = b.dataset.buy;
     const pay = cost => { if(R().essence < cost){ toast(t('sNoEssence'),'warn'); return false; }
                           addEssence(-cost); return true; };
-    if(a === 'insect'){ if(!pay(CONFIG.insecticidePrice)) return; R().inv.insecticide += 5; }
+    if(a === 'insect'){ if(!pay(CONFIG.insecticidePrice)) return; R().inv.insecticide += CONFIG.supplyPack; }
+    else if(a === 'fert'){ if(!pay(CONFIG.fertilizerPrice)) return; R().inv.fertilizer += CONFIG.supplyPack; }
     else if(a.startsWith('seed:')){
       const p = PLANT_BY_ID[a.slice(5)];
       if(!pay(seedPrice(p))) return;
@@ -1702,19 +1853,44 @@ function wireShopRows(){
 function openSeedPicker(slotId){ openModal('pick', slotId); }
 function openPotUpgrades(slotId){ openModal('potup', slotId); }
 
+/* --- Bancarrota: solo cuando ya no queda nada que hacer --- */
+let cheapCache = { tier:-1, lang:'', value:0 };
+function cheapestSeedPrice(){
+  if(cheapCache.tier !== maxTier()){
+    cheapCache = { tier:maxTier(),
+      value: Math.min.apply(null, PLANTS.filter(p => p.tier <= maxTier()).map(seedPrice)) };
+  }
+  return cheapCache.value;
+}
+function isBankrupt(){
+  const r = R();
+  const anyPlant = r.slots.some(sl => sl.plant && !sl.plant.dead);
+  const anySeed  = Object.values(r.inv.seeds).some(v => v > 0);
+  const anyCrop  = Object.values(r.inv.crops).some(v => v > 0) ||
+                   Object.values(r.inv.gold || {}).some(v => v > 0);
+  return !anyPlant && !anySeed && !anyCrop && r.essence < cheapestSeedPrice();
+}
+function checkBankruptcy(){
+  if(!CONFIG.bankruptcyCheck || R().lost) return;
+  if(!isBankrupt()) return;
+  R().lost = true;
+  save();
+  openModal('lost');
+}
+
 /* --- Prestigio --- */
 function petalsOnReset(){ return Math.floor(Math.sqrt(R().totalEarned / CONFIG.petalDivisor)); }
-function doPrestige(){
+function doPrestige(skipConfirm){
   const gain = petalsOnReset();
   if(gain <= 0) return toast(t('sNoPetals'), 'warn');
-  if(!confirm(t('sPrestigeAsk'))) return;
+  if(!skipConfirm && !confirm(t('sPrestigeAsk'))) return;
   G.meta.petals += gain; G.meta.runs++;
   G.run = freshRun();
   G.activeSlot = 0;
   R().slots[0].programId = G.programs[0] ? G.programs[0].id : null;
   closeModal();
   toast(t('sPrestigeDone') + ' 🌼' + gain, 'gold');
-  renderLeft(); renderPalette(); renderProgBar(); save();
+  renderAll(); save();
 }
 
 /* =========================================================================
@@ -1766,7 +1942,7 @@ function renderPalette(){
 
 function defaultCfg(type, extra){
   if(type === 'cond')   return { src:'humidity', op:'<', value:40, vname:'A' };
-  if(type === 'wait')   return { seconds:3 };
+  if(type === 'wait')   return { seconds:3 };   // mínimo 1 s
   if(type === 'repeat') return { times:3 };
   if(type === 'setvar') return { vname:'A', mode:'set', src:'value', value:1 };
   if(type === 'action') return Object.assign({ action:'water', seed:'' }, extra || {});
@@ -1806,7 +1982,7 @@ function renderGraph(){
       h += '</div>';
     }
     if(n.type === 'wait')
-      h += '<div><input type="number" min="0.2" step="0.5" data-cfg="seconds" data-id="' + n.id +
+      h += '<div><input type="number" min="1" step="1" data-cfg="seconds" data-id="' + n.id +
            '" value="' + n.cfg.seconds + '"> ' + t('secs') + '</div>';
     if(n.type === 'repeat')
       h += '<div><input type="number" min="1" step="1" data-cfg="times" data-id="' + n.id +
@@ -1939,7 +2115,10 @@ function attachNodeHandlers(el, n){
   };
   el.querySelectorAll('[data-cfg]').forEach(f => {
     const commit = () => {
-      n.cfg[f.dataset.cfg] = (f.tagName === 'INPUT') ? Number(f.value) : f.value;
+      let v = (f.tagName === 'INPUT') ? Number(f.value) : f.value;
+      if(f.dataset.cfg === 'seconds') v = Math.max(1, Math.round(v) || 1);
+      if(f.dataset.cfg === 'times')   v = Math.max(1, Math.round(v) || 1);
+      n.cfg[f.dataset.cfg] = v;
       if(f.dataset.cfg === 'src' || f.dataset.cfg === 'action') renderGraph();
       save();
     };
@@ -2022,12 +2201,32 @@ $('#btn-clear-links').onclick = () => { curProg().graph.edges = []; drawWires();
 $('#btn-clear').onclick = () => { curProg().graph = emptyGraph();
   R().slots.forEach(s => s.exec = newExec()); renderGraph(); save(); };
 $('#sel-prog').onchange = e => { G.activeProgram = e.target.value; renderGraph(); save(); };
+/* Crear y renombrar se hacen en la propia barra, sin ventanas emergentes */
+function startRename(){
+  const prog = curProg(); if(!prog) return;
+  const sel = $('#sel-prog'), inp = $('#prog-name');
+  inp.value = prog.name;
+  sel.style.display = 'none'; inp.style.display = '';
+  inp.focus(); inp.select();
+  let closed = false;
+  const finish = (keep) => {
+    if(closed) return; closed = true;
+    inp.style.display = 'none'; sel.style.display = '';
+    const v = inp.value.trim();
+    if(keep && v && v !== prog.name){ prog.name = v; renderLeft(); save(); }
+    renderProgBar();
+  };
+  inp.onkeydown = (e) => {
+    if(e.key === 'Enter'){ e.preventDefault(); finish(true); }
+    if(e.key === 'Escape'){ e.preventDefault(); finish(false); }
+  };
+  inp.onblur = () => finish(true);
+}
 $('#btn-prog-new').onclick = () => {
-  const name = prompt(t('progName'), t('newProg') + ' ' + (G.programs.length + 1));
-  if(!name) return;
   const id = 'p' + newId();
-  G.programs.push({ id, name, graph:emptyGraph() });
+  G.programs.push({ id, name: t('newProg') + ' ' + (G.programs.length + 1), graph:emptyGraph() });
   G.activeProgram = id; renderProgBar(); renderGraph(); renderLeft(); save();
+  startRename();
 };
 $('#btn-prog-dup').onclick = () => {
   const src = curProg(); if(!src) return;
@@ -2039,12 +2238,9 @@ $('#btn-prog-dup').onclick = () => {
   const id = 'p' + newId();
   G.programs.push({ id, name:src.name + ' ✧', graph:g });
   G.activeProgram = id; renderProgBar(); renderGraph(); renderLeft(); save();
+  startRename();
 };
-$('#btn-prog-ren').onclick = () => {
-  const p = curProg(); if(!p) return;
-  const n = prompt(t('progName'), p.name); if(!n) return;
-  p.name = n; renderProgBar(); renderLeft(); save();
-};
+$('#btn-prog-ren').onclick = startRename;
 $('#btn-prog-del').onclick = () => {
   if(G.programs.length <= 1) return;
   const p = curProg();
@@ -2073,6 +2269,20 @@ $('#canvas-wrap').addEventListener('click', ev => {
   if(['canvas','canvas-wrap','wires'].includes(ev.target.id)) setLinkFrom(null); });
 window.addEventListener('keydown', ev => { if(ev.key === 'Escape') setLinkFrom(null); });
 
+/* Si el juego corre incrustado en CodeMentor-C, le pasa la puntuación para el ranking */
+function postScore(){
+  if(window.parent === window) return;
+  try{
+    window.parent.postMessage({
+      type: 'sproutflow:score',
+      essence: Math.floor(R().essence),
+      best: Math.floor(G.meta.bestEssence || 0),
+      petals: G.meta.petals,
+      cycles: G.meta.runs,
+    }, '*');
+  }catch(e){ /* otro origen: el ranking simplemente no se actualiza */ }
+}
+
 /* --- Arranque --- */
 if(!load()) freshGame();
 
@@ -2091,6 +2301,8 @@ if(!load()) freshGame();
 
 renderAll();
 setInterval(save, 5000);
+setInterval(postScore, 10000);   // puntuación para el ranking de CodeMentor-C
+postScore();
 window.addEventListener('beforeunload', save);
 requestAnimationFrame(loop);
 </script>
