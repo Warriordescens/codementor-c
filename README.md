@@ -229,7 +229,7 @@ codementor-c/
 
 ## Proceso de Desarrollo Agéntico (Human-in-the-Loop)
 
-CodeMentor C se construyó combinando **agentes de ingeniería en paralelo** con **revisión y dirección humana continua**:
+CodeMentor C se construyó combinando **agentes de ingeniería en paralelo** (Gemini y Claude Code, trabajando desde IntelliJ IDEA Ultimate) con **revisión y dirección humana continua**. El detalle completo, con el reparto entre agentes, las reglas que les pusimos, un registro de decisiones con casos reales y las pruebas de verificación, está en **[docs/agentic-process.md](docs/agentic-process.md)**.
 
 - **Orquestación por dominio:** Se dividió el trabajo entre backend/IA (`classAdvisor.js`, `ai-coach.js`, `analytics.js`), frontend interactivo (`FlowchartCanvas`, `TomorrowPlanModal`, `TeacherDashboard`), i18n (`es/ca/en/sr`) y QA/testing.
 - **Revisión humana de decisiones clave:**
