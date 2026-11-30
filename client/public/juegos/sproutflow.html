@@ -126,6 +126,7 @@ button:disabled{opacity:.42; cursor:not-allowed; transform:none}
 .badge.pest{animation:buzz .5s infinite}
 @keyframes buzz{50%{transform:translate(2px,-2px) rotate(8deg)}}
 .tagline{font-size:9.5px; font-weight:800; color:var(--ink-soft); margin-top:3px}
+.tagline.note{color:#b5793f}
 .empty-slot{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
   gap:6px; color:var(--ink-soft); font-size:11.5px; font-weight:800; text-align:center}
 
@@ -296,6 +297,11 @@ html.dark .prog-name{background:#3a342c; color:var(--ink)}
   <div class="row" id="row-lang"><span data-i="language">Idioma</span>
     <select id="sel-lang"><option value="es">Castellano</option><option value="ca">Català</option><option value="en">English</option><option value="sr">Srpski</option></select>
   </div>
+  <div class="row">
+    <button id="btn-export">⬇ <span data-i="exportSave">Exportar partida</span></button>
+    <button id="btn-import">⬆ <span data-i="importSave">Importar partida</span></button>
+    <input type="file" id="file-import" accept=".json,application/json" style="display:none">
+  </div>
   <div class="row"><button id="btn-reset" style="background:var(--rose)">🗑 <span data-i="reset">Reiniciar</span></button></div>
   <div style="text-align:right"><button class="close" data-i="close">Cerrar</button></div>
 </div></div>
@@ -311,14 +317,19 @@ const CONFIG = {
   /* Ritmo base (por segundo de juego a 1x) */
   humidityLossPerSec: 0.35,     // el agua baja despacio: una maceta aguanta minutos
   growthPerSec: 1.0,            // % de la barra por segundo (se divide por growSec de la planta)
-  paceMultiplier: 1.2,          // sube esto para alargar las partidas (antes 1.8: crecía demasiado lento)
+  paceMultiplier: 1.8,          // sube esto para alargar todavía más las partidas
   waterAmount: 40,
   dayNightSec: 240,             // un ciclo día/noche completo
+
+  /* Fuera de sus condiciones la planta crece despacio, pero crece.
+     Solo quedarse sin agua detiene el crecimiento del todo.            */
+  wrongLightMul: 0.25,
+  tooWetMul: 0.5,
+  tooDryMul: 0.4,
 
   /* Abono: ya no da crecimiento de golpe, acelera durante un rato */
   fertilizeBoostMul: 2.2,       // x2,2 de velocidad de crecimiento mientras dura
   fertilizeBoostSec: 45,
-  nightFertilizeMul: 0.35,      // de noche (sin luz suficiente) una planta abonada sigue creciendo, pero más lento
   fertilizerPrice: 10,          // precio de un lote en la tienda
   supplyPack: 5,                // unidades por lote (abono e insecticida)
 
@@ -346,7 +357,6 @@ const CONFIG = {
     plot:    { space:2, cost:2500,  grow:1.15, icon:'🟫' },
     mystic:  { space:2, cost:30000, grow:1.30, icon:'🔮' }
   },
-  containerSellRatio: 0.5,      // al vender un recipiente recuperas el 50 % de su precio y de sus mejoras
   startSpace: 4,
   spaceStep: 2,                 // huecos que da cada ampliación
   spaceCostBase: 400,           // coste de la 1ª ampliación (se multiplica x1.9)
@@ -712,14 +722,21 @@ const EXTRA2 = {
 };
 Object.keys(EXTRA2).forEach(k => Object.assign(I18N[k], EXTRA2[k]));
 
-/* Textos de vender recipientes y abono nocturno */
 const EXTRA3 = {
-  es:{ sellPot:'Vender recipiente', sellPotD:'Recuperas parte de lo que costó (y de sus mejoras) y liberas su espacio para poner otro.', sellPotAsk:'¿Vender este recipiente? La planta que tenga se perderá.', sPotSold:'Recipiente vendido', sLastPot:'No puedes vender tu último recipiente.', nightBoost:'abono nocturno', vFert:'Abonada' },
-  ca:{ sellPot:'Ven el recipient', sellPotD:'Recuperes part del que va costar (i de les seves millores) i alliberes l\'espai per posar-ne un altre.', sellPotAsk:'Vendre aquest recipient? La planta que tingui es perdrà.', sPotSold:'Recipient venut', sLastPot:'No pots vendre el teu últim recipient.', nightBoost:'adob nocturn', vFert:'Adobada' },
-  en:{ sellPot:'Sell container', sellPotD:'Get back part of what it cost (and its upgrades) and free its space for a different one.', sellPotAsk:'Sell this container? Any plant in it will be lost.', sPotSold:'Container sold', sLastPot:'You cannot sell your last container.', nightBoost:'night fertilizer', vFert:'Fertilized' },
-  sr:{ sellPot:'Prodaj posudu', sellPotD:'Vraćaš deo cene (i njenih unapređenja) i oslobađaš prostor za drugu posudu.', sellPotAsk:'Prodati ovu posudu? Biljka u njoj će biti izgubljena.', sPotSold:'Posuda prodata', sLastPot:'Ne možeš prodati poslednju posudu.', nightBoost:'noćno đubrivo', vFert:'Nađubrena' }
+  es:{ noWater:'sin agua: parada', tooDry:'le falta agua: crece lenta', tooWet:'encharcada: crece lenta', lowLight:'poca luz: crece lenta', pestSlow:'con plaga: crece lenta' },
+  ca:{ noWater:'sense aigua: aturada', tooDry:'li falta aigua: creix lenta', tooWet:'entollada: creix lenta', lowLight:'poca llum: creix lenta', pestSlow:'amb plaga: creix lenta' },
+  en:{ noWater:'no water: stopped', tooDry:'too dry: growing slowly', tooWet:'waterlogged: growing slowly', lowLight:'low light: growing slowly', pestSlow:'pests: growing slowly' },
+  sr:{ noWater:'bez vode: stoji', tooDry:'suvo: raste sporo', tooWet:'prezaliveno: raste sporo', lowLight:'malo svetla: raste sporo', pestSlow:'štetočine: raste sporo' },
 };
 Object.keys(EXTRA3).forEach(k => Object.assign(I18N[k], EXTRA3[k]));
+
+const EXTRA4 = {
+  es:{ exportSave:'Exportar partida', importSave:'Importar partida', sExported:'Partida exportada', sImported:'Partida importada', sImportFail:'Ese archivo no es una partida válida.' },
+  ca:{ exportSave:'Exporta la partida', importSave:'Importa una partida', sExported:'Partida exportada', sImported:'Partida importada', sImportFail:'Aquest fitxer no és una partida vàlida.' },
+  en:{ exportSave:'Export save', importSave:'Import save', sExported:'Save exported', sImported:'Save imported', sImportFail:'That file is not a valid save.' },
+  sr:{ exportSave:'Izvezi partiju', importSave:'Uvezi partiju', sExported:'Partija izvezena', sImported:'Partija uvezena', sImportFail:'Taj fajl nije ispravna partija.' },
+};
+Object.keys(EXTRA4).forEach(k => Object.assign(I18N[k], EXTRA4[k]));
 
 let L = I18N.es;
 const t = k => (L[k] !== undefined ? L[k] : I18N.es[k]);
@@ -1006,8 +1023,7 @@ function makeSlot(i, container){
 function goldenChance(){ return CONFIG.goldenChanceBase + 0.005 * up('goldenLuck'); }
 function makePlantInstance(plantId){
   const p = PLANT_BY_ID[plantId];
-  // Se planta en tierra seca (humedad 0): hay que regarla, a mano o con un programa
-  return { id:plantId, humidity:0, growth:0, ripe:0, ripeGold:0, harvestsLeft:p.harvests,
+  return { id:plantId, humidity:65, growth:0, ripe:0, ripeGold:0, harvestsLeft:p.harvests,
            pest:false, outOfRange:0, ripeTime:0, dead:false, boostUntil:0,
            golden: Math.random() < goldenChance() };   // 1 de cada 100, más con prestigio
 }
@@ -1138,9 +1154,10 @@ function simulate(dt){
     if(pl.boostUntil > R().time) rate *= CONFIG.fertilizeBoostMul;   // abono: acelera un rato
     rate *= (1 + 0.03 * up('growthSpeed'));
     if(pl.pest) rate *= CONFIG.pestGrowthMul;
-    const humOk = inRange(pl.humidity, p.hum);
-    if(pl.humidity <= 0 || !humOk) rate = 0;
-    else if(!lightOk) rate = pl.boostUntil > R().time ? rate * CONFIG.nightFertilizeMul : 0; // sin luz: solo crece si está abonada, y más lento
+    if(!lightOk) rate *= CONFIG.wrongLightMul;                  // de noche, a cámara lenta
+    if(p.hum && pl.humidity > p.hum[1]) rate *= CONFIG.tooWetMul;   // encharcada
+    if(p.hum && pl.humidity < p.hum[0]) rate *= CONFIG.tooDryMul;   // le falta agua
+    if(pl.humidity <= 0) rate = 0;                              // seca del todo: se para
     if(pl.growth < 100 && pl.harvestsLeft > 0) pl.growth = clamp(pl.growth + rate * dt, 0, 100);
 
     // Maduración: al llegar a 100 se produce una unidad y, si quedan tandas, vuelve a crecer
@@ -1179,25 +1196,17 @@ function actWater(slot){
   pl.outOfRange = 0;                       // atenderla la salva: deja de marchitarse
   return true;
 }
-/* Avisos de "sin existencias" de los robots: uno solo hasta que vuelva a haber, para no llenar la pantalla */
-const botStockWarned = {};
-function warnNoStock(key, msg, fromBot){
-  if(fromBot){ if(botStockWarned[key]) return; botStockWarned[key] = true; }
-  toast(msg, 'warn');
-}
-function actFertilize(slot, fromBot){
+function actFertilize(slot){
   const pl = slot.plant; if(!pl || pl.dead) return false;
-  if(R().inv.fertilizer <= 0){ warnNoStock('fertilizer', t('sNoFertilizer'), fromBot); return false; }
-  botStockWarned.fertilizer = false;
+  if(R().inv.fertilizer <= 0){ toast(t('sNoFertilizer'), 'warn'); return false; }
   R().inv.fertilizer--;
   pl.boostUntil = R().time + CONFIG.fertilizeBoostSec;   // acelera, no regala crecimiento
   pl.outOfRange = 0;
   return true;
 }
-function actSpray(slot, fromBot){
+function actSpray(slot){
   const pl = slot.plant; if(!pl || !pl.pest) return false;
-  if(R().inv.insecticide <= 0){ warnNoStock('insecticide', t('sNoInsecticide'), fromBot); return false; }
-  botStockWarned.insecticide = false;
+  if(R().inv.insecticide <= 0){ toast(t('sNoInsecticide'), 'warn'); return false; }
   R().inv.insecticide--; pl.pest = false; return true;
 }
 const ripeCount = pl => (Number(pl.ripe) || 0) + (Number(pl.ripeGold) || 0);
@@ -1213,6 +1222,17 @@ function ripenNow(slot){
   pl.ripeTime = 0;
   pl.growth = pl.harvestsLeft > 0 ? 35 : 100;
   return true;
+}
+/** Por qué una planta no avanza a pleno ritmo; se muestra en su maceta. */
+function growthNote(pl){
+  if(!pl || pl.dead || pl.growth >= 100) return '';
+  const p = PLANT_BY_ID[pl.id];
+  if(pl.humidity <= 0) return '💧 ' + t('noWater');
+  if(p.hum && pl.humidity < p.hum[0]) return '💧 ' + t('tooDry');
+  if(p.hum && pl.humidity > p.hum[1]) return '💦 ' + t('tooWet');
+  if(!inRange(lightNow(), p.light)) return '🌙 ' + t('lowLight');
+  if(pl.pest) return '🐛 ' + t('pestSlow');
+  return '';
 }
 /** ¿Hay algo que recoger, ahora o en cuanto se madure? */
 const canHarvest = pl => !!pl && !pl.dead && (ripeCount(pl) > 0 || (pl.growth >= 100 && pl.harvestsLeft > 0));
@@ -1282,14 +1302,13 @@ function readSource(slot, ex, cfg){
     case 'light':    return lightNow();
     case 'var':      return ex.vars[cfg.vname || 'A'] || 0;
     case 'pest':     return (pl && pl.pest) ? 1 : 0;
-    case 'fert':     return (pl && !pl.dead && pl.boostUntil > R().time) ? 1 : 0;   // abono activo ahora mismo
     case 'ready':    return canHarvest(pl) ? 1 : 0;
     case 'empty':    return (!pl || pl.dead) ? 1 : 0;
     case 'value':    return Number(cfg.value) || 0;
   }
   return 0;
 }
-const BOOL_SRC = { pest:1, ready:1, empty:1, fert:1 };
+const BOOL_SRC = { pest:1, ready:1, empty:1 };
 
 function evalCond(slot, ex, node){
   const v = readSource(slot, ex, node.cfg);
@@ -1310,9 +1329,9 @@ function runNode(slot, g, node, now, ex){
     case 'action': {
       const a = node.cfg.action;
       if(a === 'water')     actWater(slot);
-      if(a === 'fertilize') actFertilize(slot, true);
+      if(a === 'fertilize') actFertilize(slot);
       if(a === 'harvest')   actHarvest(slot, true);
-      if(a === 'spray')     actSpray(slot, true);
+      if(a === 'spray')     actSpray(slot);
       if(a === 'plant')     actPlant(slot, node.cfg.seed || null);
       if(a === 'sell')      sellAllCrops();
       return gEdge(g,node.id,'out')?.to || null;
@@ -1385,9 +1404,8 @@ let leftSig = '';
 function leftSignature(){
   return G.tab + '|' + G.lang + '|' + R().slots.map(s =>
     s.container + (s.plant ? s.plant.id + (s.plant.dead?'D':'') + ripeCount(s.plant) +
-    (canHarvest(s.plant) ? '!' : '') +
-    (s.plant.pest?'P':'') + (s.plant.golden?'G':'') + s.plant.harvestsLeft +
-    (s.plant.boostUntil > R().time ? 'F' + (inRange(lightNow(), PLANT_BY_ID[s.plant.id].light) ? '' : 'N') : '') : '-') +
+    (canHarvest(s.plant) ? '!' : '') + growthNote(s.plant) +
+    (s.plant.pest?'P':'') + (s.plant.golden?'G':'') + s.plant.harvestsLeft : '-') +
     (s.programId||'') + Object.values(s.ups).join('')
   ).join(',') + '|' + JSON.stringify(R().inv) + '|' + R().space + '|' + G.activeSlot;
 }
@@ -1444,8 +1462,9 @@ function greenhouseHTML(){
            '✂ ' + pl.harvestsLeft +
            (ripeTotal > 0 ? ' · ✨ ' + ripeTotal + ' ' + t('ready')
                           : (canHarvest(pl) ? ' · ✨ ' + t('ready') : '')) +
-           (pl.boostUntil > R().time ? ' · 🧪 <span data-boost="' + slot.id + '">' + Math.ceil(pl.boostUntil - R().time) + 's</span>' +
-             (inRange(lightNow(), p.light) ? '' : ' <span title="' + t('nightBoost') + '">🌙</span>') : '') + '</div>';
+           (pl.boostUntil > R().time ? ' · 🧪 ' + Math.ceil(pl.boostUntil - R().time) + 's' : '') +
+           '</div>' +
+           (growthNote(pl) ? '<div class="tagline note">' + growthNote(pl) + '</div>' : '');
       h += '<div class="acts">' +
            '<button class="btn-water" data-act="water" data-slot="' + slot.id + '">💧</button>' +
            '<button class="btn-green" data-act="harvest" data-slot="' + slot.id + '"' +
@@ -1570,10 +1589,6 @@ function paintLive(){
   document.querySelectorAll('[data-val]').forEach(el => {
     const pl = R().slots[+el.dataset.slot].plant;
     el.textContent = Math.round(pl ? (el.dataset.val === 'hum' ? pl.humidity : pl.growth) : 0) + '%';
-  });
-  document.querySelectorAll('[data-boost]').forEach(el => {
-    const pl = R().slots[+el.dataset.boost].plant;
-    el.textContent = pl ? Math.max(0, Math.ceil(pl.boostUntil - R().time)) + 's' : '';
   });
   document.querySelectorAll('[data-danger]').forEach(row => {
     const slot = R().slots[+row.dataset.danger], pl = slot.plant;
@@ -1818,16 +1833,6 @@ function renderModal(){
         '<button class="' + (has ? '' : 'btn-green') + '" data-potup="' + k + '"' + (has ? ' disabled' : '') +
         '>' + (has ? '✔' : '✿' + fmt(U.cost)) + '</button></div>';
     }).join('');
-    const refund = containerRefund(slot);
-    const canSell = R().slots.length > 1;
-    B.innerHTML += '<div class="item"><span class="sw">' + badgeIcon('#f3dede', '💰') + '</span>' +
-      '<div class="tx"><b>' + t('sellPot') + '</b><small>' + (canSell ? t('sellPotD') : t('sLastPot')) + '</small></div>' +
-      '<button data-sellpot="1"' + (canSell ? '' : ' disabled') + '>+✿' + fmt(refund) + '</button></div>';
-    B.querySelectorAll('[data-sellpot]').forEach(b => b.onclick = () => {
-      if(R().slots.length <= 1) return toast(t('sLastPot'), 'warn');
-      if(slot.plant && !slot.plant.dead && !confirm(t('sellPotAsk'))) return;
-      sellContainer(MO.arg);
-    });
     B.querySelectorAll('[data-potup]').forEach(b => b.onclick = () => {
       const k = b.dataset.potup, U = CONFIG.potUpgrades[k];
       if(R().essence < U.cost) return toast(t('sNoEssence'), 'warn');
@@ -1890,23 +1895,6 @@ function wireShopRows(){
 
 function openSeedPicker(slotId){ openModal('pick', slotId); }
 function openPotUpgrades(slotId){ openModal('potup', slotId); }
-
-/* --- Vender recipientes: libera espacio para poner uno distinto --- */
-function containerRefund(slot){
-  const ups = Object.keys(slot.ups).filter(k => slot.ups[k]).reduce((a,k) => a + CONFIG.potUpgrades[k].cost, 0);
-  return Math.round((CONFIG.containers[slot.container].cost + ups) * CONFIG.containerSellRatio);
-}
-function sellContainer(index){
-  if(R().slots.length <= 1) return;
-  const slot = R().slots[index]; if(!slot) return;
-  R().essence += containerRefund(slot);   // es un reembolso: no cuenta como ganancia para los pétalos
-  addEssence(0);                          // refresca el contador
-  R().slots.splice(index, 1);
-  R().slots.forEach((s, i) => { s.id = i; });          // los ids son la posición en el array
-  G.activeSlot = Math.min(G.activeSlot, R().slots.length - 1);
-  closeModal(); toast(t('sPotSold'), 'good');
-  renderLeft(); save();
-}
 
 /* --- Bancarrota: solo cuando ya no queda nada que hacer --- */
 let cheapCache = { tier:-1, lang:'', value:0 };
@@ -2027,7 +2015,7 @@ function renderGraph(){
 
     if(n.type === 'cond'){
       const srcs = [['humidity',t('vHumidity')],['growth',t('vGrowth')],['light',t('vLight')],
-                    ['pest',t('vPest')],['fert',t('vFert')],['ready',t('vReady')],['empty',t('vEmpty')],['var',t('vVar')]];
+                    ['pest',t('vPest')],['ready',t('vReady')],['empty',t('vEmpty')],['var',t('vVar')]];
       h += '<div>' + sel('src', n.id, srcs, n.cfg.src);
       if(n.cfg.src === 'var') h += sel('vname', n.id, [['A','A'],['B','B']], n.cfg.vname);
       if(!BOOL_SRC[n.cfg.src]){
@@ -2314,6 +2302,46 @@ document.querySelectorAll('.close').forEach(b => b.onclick = () =>
 document.querySelectorAll('.overlay').forEach(o => o.onclick = ev => {
   if(ev.target === o) o.classList.remove('on'); });
 $('#sel-lang').onchange = e => { G.lang = e.target.value; applyLang(); save(); };
+
+/* Exportar e importar la partida: así se pasa del escritorio al navegador y al revés */
+$('#btn-export').onclick = () => {
+  save();
+  const data = localStorage.getItem(CONFIG.saveKey) || JSON.stringify({ G, uid });
+  const url = URL.createObjectURL(new Blob([data], { type:'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'sproutflow-' + new Date().toISOString().slice(0,10) + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+  toast(t('sExported'), 'good');
+};
+$('#btn-import').onclick = () => $('#file-import').click();
+$('#file-import').onchange = (ev) => {
+  const file = ev.target.files && ev.target.files[0];
+  ev.target.value = '';
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    let previous = null;
+    try{
+      const parsed = JSON.parse(String(reader.result));
+      if(!parsed || !parsed.G || !parsed.G.run || !Array.isArray(parsed.G.run.slots))
+        throw new Error('formato');
+      previous = localStorage.getItem(CONFIG.saveKey);
+      localStorage.setItem(CONFIG.saveKey, String(reader.result));
+      if(!load()) throw new Error('carga');
+      document.querySelectorAll('.overlay').forEach(o => o.classList.remove('on'));
+      renderAll();
+      toast(t('sImported'), 'good');
+    }catch(err){
+      if(previous !== null) localStorage.setItem(CONFIG.saveKey, previous);   // deja la partida como estaba
+      load(); renderAll();
+      toast(t('sImportFail'), 'bad');
+    }
+  };
+  reader.onerror = () => toast(t('sImportFail'), 'bad');
+  reader.readAsText(file);
+};
 $('#btn-reset').onclick = () => {
   if(!confirm(t('sResetAsk'))) return;
   localStorage.removeItem(CONFIG.saveKey);
